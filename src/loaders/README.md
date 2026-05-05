@@ -134,3 +134,28 @@ For production data captured in lat/lon/alt, project to UTM (Zone 39N for Qatar)
 2. If the format is part of a new dataset variant, the dataset adapter (see [data/datasets/README.md](../data/README.md)) is the only consumer that needs to change. Branches/fusion/export remain untouched.
 3. Update the table at the top of this README.
 4. Add a smoke test under `tests/io/`.
+
+## Roadmap Tasks
+
+This section tracks task-level work that lands in `loaders/`. See the [root README Roadmap](../../README.md#roadmap) for phase-level acceptance criteria and ordering.
+
+### Phase 2 — Extended BEV channels (OSM + trajectory)
+
+Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
+
+| Task | Status | Acceptance | Cross-folder dependencies |
+|---|---|---|---|
+| **Add `loaders.osm_channel`** — query OSM road geometry (Overpass API or pre-downloaded `.osm.pbf` for the dataset region) for a given UTM bbox; rasterize to a `(H, W) uint8` road-mask + `(H, W) uint8` heading channel (heading encoded as `(sin(2θ) + 1) * 127.5`). | ⬜ | Returns matching arrays for known fixture bboxes; deterministic for a fixed OSM snapshot | `data.transforms.bev_project` consumes the channels |
+| **Add `loaders.trajectory_density_channel`** — aggregate every available trajectory (3DHD `Trajectories/<run>/<run>.json`, future production trajectories) within the sample's UTM bbox; rasterize as `(H, W) uint8` density (capped) + `(H, W) uint8` heading. | ⬜ | Density grows with overlapping trajectories; heading channel encodes flow direction; fixture test with 2 crossing trajectories produces predictable map | `data.transforms.bev_project` consumes the channels |
+| **Cache OSM tiles** — fetching from Overpass per sample is slow; download once per dataset region, persist as `<dataset_root>/HD_BEV_OSM/`. Mirror `HD_BEV/` directory structure. | ⬜ | Cold cache builds in N seconds; warm cache loads from disk | None (loaders-only) |
+| **Cache trajectory rasterizations** — same idea; pre-render once per sample at dataset-prep time. | ⬜ | Cache hit returns identical arrays to cold render | `scripts/prepare_dataset.py` invokes the precompute path |
+| **Document OSM tag set used** — which OSM tags map to "road"? `highway=*` minus `footway`/`pedestrian`/etc. Spell it out in the loaders README so future deployments can configure. | ⬜ | Docstring + README table list the included/excluded tags | None |
+
+**Out of scope for Phase 2**: actually wiring the new channels into the backbone — that's the ground-branch's job (see [src/branches/ground/README.md](../branches/ground/README.md) Phase 2 tasks).
+
+### Phase 6 — Production data ingestion
+
+| Task | Status | Acceptance | Cross-folder dependencies |
+|---|---|---|---|
+| **Camera-frame loader** — read production-format camera JSON (intrinsics, extrinsics, image path); return as a structured dataclass consumable by `branches.camera`. | ⬜ | Loads a 1-frame production fixture; intrinsics matrix matches expected shape | `data.datasets.production` (calls the loader); `branches.camera` (consumes the output) |
+| **Multi-camera support** — production captures may have N cameras (front, side, …). Loader returns `list[CameraFrame]` with per-camera extrinsics. | ⬜ | N-camera fixture loads correctly; missing-camera samples return `[]` (modality dropout handles it) | Phase 5 modality dropout |

@@ -128,20 +128,60 @@ python scripts/train_ground.py --config <cfg> --max-iters 1 --dry-run
   `marking_line_detector`, `marking_line_classifier`, `marking_polygon_detector`,
   `marking_polygon_classifier`) compute against rasterized BEV targets and produce gradients.
 
-## What's left
+## Roadmap Tasks
 
-- `BranchTrainer.fit()` still iterates per-sample inside the inner loop and calls
-  `branch.compute_loss(sample)` one sample at a time. Refactor to call
-  `GroundBranch.compute_loss_batch(samples)` so the dense BEV stack actually rides through one
-  backbone forward per batch instead of B forwards.
-- Real `validate()` implementation — `GroundTrainer.validate` is still a no-op; the base
-  implementation returns `{}`. Should run `evaluate.py` metrics against val-split GT (RE/PR/F1
-  per `kind`).
-- MAE pre-training inner loop (ground branch) — `run_mae_phase` raises `NotImplementedError`.
-- Weakly-supervised pre-training inner loop (ground branch) — `run_weakly_supervised_phase`
-  raises `NotImplementedError`.
-- Aerial branch trainer plumbs through but `AerialBranch.compute_loss` raises
-  `NotImplementedError`; knowledge-distillation inner loop is also pending.
-- Per-head loss weights (`configs/training/train_ground.yaml > loss_weights`) are not yet
-  consumed by the ground branch's `compute_loss_batch`.
-- No real smoke train on 3DHD has run yet — gradient flow is only verified on synthetic samples.
+This section tracks training-loop work. See the [root README Roadmap](../../README.md#roadmap) for phase-level acceptance.
+
+Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
+
+### Phase 0 — Per-class metrics in `validate()` (ground-branch MVP)
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Per-class precision / recall / F1 in `evaluate.py`** — geometric matching: distance-to-line for `MARKING_LINE` (per 3DHDNet §V-A criteria), IoU for `MARKING_POLYGON`, point distance for `CURB`. Match GT and predictions, compute confusion matrix per `kind`. | ⬜ | Synthetic test: 5 GT polylines + 5 close predictions → F1 = 1.0; 5 GT + 5 random predictions → F1 ≈ 0 | `core.geometry` (uses `representative_point` / `planar_envelope`) |
+| **Topology-edge precision / recall / F1 in `evaluate.py`** — match predicted `MapElement(RELATION)` edges to GT edges by endpoint-distance + `relation_type` equality. Reported separately from per-class line/polygon metrics so the weak Phase 0 topology baseline is legible. | ⬜ | Synthetic Y-junction: 2 GT successor edges + 2 close predictions → edge F1 = 1.0; 2 GT + 2 random → edge F1 ≈ 0 | `core.geometry`, `branches/ground/README.md` Phase 0 (`road_topology` head) |
+| **Wire metrics into `BranchTrainer.validate()`** — replace the per-head val-loss-only return value with `{val_loss/<head>: float, val_f1/<kind>: float, val_pr/<kind>: float, val_re/<kind>: float}`. | ⬜ | `validate()` returns the rich metrics dict; `fit()` logs them per epoch | None (within training/) |
+| **`docs/baselines/phase_0.md`** — Markdown report committed after the first full training run: hyperparams, train/val loss curves (PNG), per-class F1/PR/RE table on val split. | ⬜ | File exists, has the metrics, can serve as comparison anchor for Phases 1+ | `branches/ground/README.md` Phase 0 (training to convergence) |
+
+### Phase 3 — Trainer awareness of cross-modal heads
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Trainer awareness of cross-modal heads** — `compute_loss_batch` runs each branch's `forward_features` once, then dispatches the union to all enabled heads (each head pulls from its `attend_to` subset). | ⬜ | One backbone-forward per branch per batch (verified by counting backbone calls); per-head losses summed with `loss_weights` | `branches/README.md` Phase 3; `fusion/README.md` Phase 3 |
+| **MAE pre-training (ground)** — masked-patch reconstruction on unlabeled BEV crops. Discard decoder; keep encoder weights. Lands once the `forward_features` contract is stable. | ⬜ | MAE training produces an encoder checkpoint; loaded in supervised phase improves downstream F1 vs from-scratch baseline | `branches/ground/README.md` |
+| **Weakly-supervised pre-training (ground)** — train on noisy single-trajectory labels with label-noise-tolerant losses. Drops between MAE and supervised phases. | ⬜ | Phase produces a checkpoint that outperforms the from-scratch baseline by ≥ 1 F1 point on at least one class | `branches/ground/README.md` |
+
+### Phase 4 — Aerial-branch knowledge-distillation schedule
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Aerial branch knowledge-distillation phase** — teacher pass on aerial backbone produces `S_h` / `S_l` confidence sets; refined GT supervises a student model. THMA Eqs. 2-4. | ⬜ | Distillation phase produces a checkpoint whose val F1 ≥ teacher's on at least one element type | `branches/aerial/README.md` Phase 4 |
+
+### Phase 5 — Modality dropout
+
+**Recommended approach** (decided in roadmap discussion):
+- **Inference**: auto from `Sample.modalities_present`. No config knob; running a branch on absent input is nonsensical.
+- **Training**: BOTH paths active.
+  - Auto-from-data is the *default*: when `Sample.modalities_present` lacks `camera`, the camera branch is skipped (and the camera-related heads get zero-features in attention).
+  - Config-driven override: `training.dropout_p: dict[str, float]` enables ablation experiments (e.g. "drop camera 30% of the time even when it's present").
+- **Group-level only**: drop the entire branch, never partial within a branch (no random per-pixel masks).
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **`Sample.modalities_present: set[str]`** — populated by each dataset adapter. 3DHD: `{"ground", "aerial"}`. Production: `{"ground", "aerial", "camera"}`. | ⬜ | `data.sample` updated; existing tests pass; new test verifies the field is populated correctly per dataset | `data/README.md` Phase 4 |
+| **Trainer skips absent branches** — `compute_loss_batch` (or its query-based successor) only invokes `branch.forward_features(...)` for branches in `modalities_present`. | ⬜ | Mixed-batch test: 1 sample without camera + 1 sample with camera → forward succeeds; per-batch gradient flows only through present-modality branches | `branches/<all>/README.md` Phase 4 |
+| **Config dropout for ablation** — `training.dropout_p: {camera: 0.3}` randomly drops camera in 30% of training batches even when present. Inference path ignores this knob. | ⬜ | `dropout_p=1.0` reproduces auto-from-data behavior; `dropout_p=0.0` always uses the modality | None |
+| **Cross-attention masking in fusion** — when a branch is dropped, its features are zero-length; the attention mask handles this gracefully (queries attend to remaining branches). | ⬜ | Forward with absent camera → camera-attending queries still produce sensible (degraded) outputs | `fusion/README.md` Phase 5 |
+
+## What's wired today
+
+- `BranchTrainer` loop (DataLoader, optimizer, grad-clip, per-epoch checkpoints).
+- Phase dispatch (`run_phase` on each subclass).
+- Per-head checkpoint save/load via `training.checkpoints.load_checkpoint`/`save_checkpoint`.
+- Training-DB schema for active learning is owned by `review/training_db.py`.
+- Ground branch supervised path: `GroundBranch.compute_loss_batch` runs one backbone forward per batch and computes per-head losses against rasterized BEV targets. Gradient flow verified on real 3DHD samples (3-iter smoke train, loss decreased: 1.94 → 1.62).
+- `BranchTrainer.fit()` calls `compute_loss_batch` (true-batched), consumes `loss_weights` from YAML, and logs per-head loss every `log_every_n_steps`.
+- `BranchTrainer.validate()` returns per-head val loss averaged across the val set (not yet F1/PR/RE — Phase 0 task).
+- MAE / weakly-supervised pre-training inner loops still raise `NotImplementedError` (Phase 3 tasks).
+- Aerial branch `compute_loss` is `NotImplementedError` (Phase 4 task).
+- Per-class fine-tuner (`HeadFineTuner`) skeleton exists in `head_finetuner.py`; full implementation is Phase 7.

@@ -48,6 +48,7 @@ curbs       marking_line_detector   marking_polygon_detector
 | `ground_2_5d:marking_line_classifier` | [heads/marking_line.py](heads/marking_line.py) | `MARKING_LINE` (with `attributes.kind`) | Per-class: `solid`, `dashed`, `stop_line`. |
 | `ground_2_5d:marking_polygon_detector` | [heads/marking_polygon.py](heads/marking_polygon.py) | `MARKING_POLYGON` | Binary mask: "any polygon-shaped marking pixel". |
 | `ground_2_5d:marking_polygon_classifier` | [heads/marking_polygon.py](heads/marking_polygon.py) | `MARKING_POLYGON` (with `attributes.kind`) | Per-class: `pedestrian_crossing`, `chevron`, 8 arrow types. |
+| `ground_2_5d:road_topology` | [heads/road_topology.py](heads/road_topology.py) (planned, Phase 0) | `RELATION` (lane successor / merge / split edges); also `LANE` centerlines as a side-output | Predicts road-region affinity + per-pixel heading from BEV; post-processes to lane centerlines + connectivity. **Acknowledged-weak baseline** — BEV alone can't reliably recover topology. Phase 2's OSM + trajectory channels are expected to lift this substantially. |
 
 ### Why `stop_line` is under the line classifier (not polygon)
 
@@ -127,11 +128,58 @@ The detector and existing classifiers stay frozen; only the new class's `Conv2d`
 - `transformers` is in [environment.yml](../../../environment.yml).
 - Smoke tests under `tests/branches/` exercise the backbone forward, per-class classifier independence, and a single supervised step that reduces loss vs. its initial value.
 
-## What's left
+## Roadmap Tasks
 
-- `forward_inference` polyline extraction is the coarse `elements_from_mask` MVP (bounding-box → 2-vertex polyline). Real skeletonization → polyline tracing is follow-up work.
-- Per-head loss weights from `configs/training/train_ground.yaml > loss_weights` are not yet applied in `compute_loss_batch` — the trainer currently sums losses uniformly.
-- `BranchTrainer.fit()` still iterates per-sample inside the batch loop; switching it to call `compute_loss_batch` directly is the next refactor (see [training/README.md](../../training/README.md)).
-- `GroundTrainer.validate()` is still a stub — real per-class precision/recall/F1 against val GT not implemented.
-- MAE pre-training and weakly-supervised pre-training inner loops still raise `NotImplementedError` in [trainer_ground.py](../../training/trainer_ground.py).
-- No real smoke train on 3DHD has been run yet; gradient flow has only been verified on synthetic samples.
+This section tracks task-level work that lands in `branches/ground/`. See the [root README Roadmap](../../../README.md#roadmap) for phase-level acceptance criteria and ordering.
+
+Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
+
+### Phase 0 — Ground-branch MVP on 3DHD
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Train ground branch to convergence on 3DHD train split** — full multi-epoch run with the existing `train_ground.yaml`. Document the run in `docs/baselines/phase_0.md`: hyperparams, total epochs, train/val loss curves, per-class F1. | ⬜ | Training completes without crashing; per-class F1 stable across last 3 epochs (no continuing decline) | `training` (validate metrics), `loaders` (data loading), `evaluate.py` |
+| **Implement `road_topology` head** — new `heads/road_topology.py` registered as `ground_2_5d:road_topology`. Architecture: 1×1 conv from feature pyramid → 3 channels (road affinity logit + heading-sin + heading-cos). Post-process: threshold + skeletonize → centerlines; connect endpoints across centerlines using heading similarity + spatial proximity → `MapElement(RELATION)` edges with `attributes.relation_type ∈ {successor, merge, split}`. Centerlines emitted as `MapElement(LANE)` side-output. | ⬜ | Head registers; `forward_inference` returns a non-empty (possibly nonsense) RELATION list on a synthetic BEV; gradient flow verified | `core.element_types` (verify `RELATION` + `LANE` are present; add `relation_type` taxonomy if missing), `loaders.hd_map` (parse `Lanes_*.json` + `Relations.json` as targets) |
+| **Topology target generator + loss** — extend `targets.py` with `build_road_topology_targets(samples)` rasterizing road-region masks + heading from `Lanes_Ordinary.json` / `Lanes_Temporary.json` centerlines; edge supervision from `Relations.json`. Loss: dice + masked-BCE on the affinity channel; cosine loss on heading; binary edge-classification loss for connectivity. | ⬜ | Synthetic Y-junction GT produces a target with the expected branching topology; loss decreases on a 3-iter overfit test | `loaders.hd_map` (Relations parser), `training.losses` |
+| **Per-edge precision / recall metric** — `evaluate.py` adds `topology_edge_pr_re_f1` matching predicted edges to GT edges by endpoint distance + relation_type equality. | ⬜ | Synthetic test: 5 GT edges + 5 close predictions → F1 = 1.0; 5 GT + 5 random → F1 ≈ 0; metric reported per epoch in `validate()` | `core.geometry`, `training.evaluate` |
+| **Document the weak baseline** — explicit note in `docs/baselines/phase_0.md` that road topology is expected to underperform; record the achieved edge F1 as the floor that Phase 2 should beat. | ⬜ | Section in baseline doc names the metric, the achieved value, and the rationale (BEV-only inputs lack road-network priors) | None |
+
+### Phase 1 — Vector outputs (ground branch's slice)
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Replace `elements_from_mask` MVP with skeletonize → polyline-trace** — current implementation emits 2-vertex polylines from connected-component bounding boxes. Use morphological skeletonization (e.g. `skimage.morphology.skeletonize`) → graph traversal → ordered polyline. | ⬜ | Synthetic curved-line mask produces a polyline that follows the curve to within 1 px / vertex; `tests/branches/test_head_base.py::test_elements_from_mask_horizontal_stripe_emits_polyline` still passes | None |
+| **Curve-aware polyline simplification** — Douglas–Peucker (`shapely`) to reduce vertex count after tracing; configurable `epsilon_m` per kind. | ⬜ | Round-trip a synthetic 100-pixel polyline; vertex count after simplification < 10 with `epsilon_m=0.05` | None |
+| **Polygon contour extraction** — for `MARKING_POLYGON` heads, replace bbox-rectangle output with `cv2.findContours` / `skimage.measure.find_contours`. Emit ordered polygon vertices, simplified via Douglas–Peucker. | ⬜ | Synthetic curved-polygon mask produces a closed polygon that approximates the contour to within 1 px / vertex | None |
+| **Re-train + verify no regression vs Phase 0** — same training schedule with vector outputs enabled; per-class F1 ≥ Phase 0 baseline. | ⬜ | `docs/baselines/phase_1.md` shows per-class F1 ≥ Phase 0 within noise | `training` (validate metrics) |
+
+### Phase 2 — 3DHD with extended BEV channels (ground-branch consumer side)
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Widen `SegFormerBackbone` first conv** — accept arbitrary `in_channels`. Default 3 (current behavior) preserved; 7 supported (intensity, max-z, min-z, OSM road, OSM heading, traj density, traj heading). | ⬜ | Forward `(B, 7, 1024, 1024)` → `(B, 256, 1024, 1024)`; pretrained-weight loading handles channel mismatch by averaging RGB filter across input channels | None (within ground branch) |
+| **Wire BEV channels into `data.transforms.bev_project`** — accept additional channel sources from the dataset adapter; output shape becomes `(H, W, C)` with `C` from config. | ⬜ | `bev_image` shape matches the configured channel count; tests cover both 3-channel (legacy) and 7-channel paths | `loaders.osm_channel`, `loaders.trajectory_density_channel`, `data.sample` (channel count not hardcoded) |
+| **Per-channel target rasterization** — current `targets.py` is single-class-per-pixel; verify it still works with multi-channel BEV (it doesn't read the BEV image, only writes target masks, so should be a no-op). | ⬜ | `tests/branches/test_targets.py` passes unchanged | None |
+| **Channel-ablation training runs** — 4 runs: `(intensity+heights only)`, `(+ OSM)`, `(+ trajectory)`, `(+ both)`. Same training schedule, same val split. | ⬜ | All 4 runs converge; metrics tabulated in `docs/baselines/phase_2.md` | Channels above |
+| **Document per-channel F1 delta** — which classes improve most from OSM (lane lines? curbs?), which from trajectory? | ⬜ | `docs/baselines/phase_2.md` has per-class delta table; informative even if some channels don't help | None |
+| **Re-evaluate `road_topology` against the Phase 0 weak baseline** — same head, same loss, retrained with 7-channel BEV. OSM gives the actual road graph; trajectory density gives observed driving lanes. Topology edge precision/recall is the most channel-sensitive metric; this is the cleanest signal that the new channels do something. | ⬜ | Edge F1 (OSM-on vs OSM-off) ≥ 2× the Phase 0 floor — or, if not, a documented finding (e.g. OSM coverage gaps in the Hamburg val region) | `loaders.osm_channel`, `loaders.trajectory_density_channel` |
+| **Per-channel ablation specifically for `road_topology`** — because topology is the hypothesis-test for the new channels, ablate it separately: `(BEV only)` vs `(+ OSM)` vs `(+ trajectory)` vs `(+ both)`. Other heads' ablation runs share the same checkpoints but the topology numbers get their own table. | ⬜ | `docs/baselines/phase_2.md` has a dedicated road-topology ablation table; OSM contribution and trajectory contribution are individually attributable | None |
+
+### Phase 3 — Query-based fusion + per-head cross-modal heads (ground branch's slice)
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Refactor `GroundBranch` to expose backbone features** (no heads attached) — heads move to `branches.heads` (cross-modal); ground branch becomes a pure feature extractor consumed by query fusion. | ⬜ | `GroundBranch.forward_features(sample) -> Tensor` returns the feature pyramid; tests verify output shape | `branches/README.md` Phase 3 (branch / head decoupling); `fusion/README.md` Phase 3 |
+| **Migrate per-class fine-tune flow to query-based** — the `freeze_all_except_class` API stays, but it now operates on the cross-modal head's per-class query weights, not the ground-branch's `PerClassClassifier`. | ⬜ | Per-class fine-tune still updates only the target class's weights | `branches/README.md`, `training.head_finetuner` |
+| **Drop the `BinaryDetectorHead` / `PerClassClassifierHead` BEV concretes** — replaced by `QueryHead` in the cross-modal branches package. | ⬜ | Tests for the new heads pass; old test files deleted or repurposed | `branches/README.md` |
+
+## What's wired today
+
+- [backbone.py](backbone.py) — `SegFormerBackbone` over HuggingFace `transformers.SegformerModel` (MiT-B0…B5, ImageNet-pretrained by default) + all-MLP decoder. Returns `(B, decoder_channels, H, W)` at input resolution.
+- [targets.py](targets.py) — UTM → VRF → BEV-pixel rasterizer. `build_targets_batch(samples, line_classes, poly_classes)` returns the per-head and per-class binary masks the trainer feeds into the losses. Frame matches `data/transforms/bev_project.project_to_bev`.
+- [heads/_classifier.py](heads/_classifier.py) — `PerClassClassifier` shared helper with `add_class` / `freeze_class` / `freeze_all_except`.
+- [heads/base.py](heads/base.py) — `GroundHead` with `branch_name` class attr + `bev_pixel_to_utm` static method; `BinaryDetectorHead` and `PerClassClassifierHead` BEV concretes (delete in Phase 3); `elements_from_mask` MVP polyline extractor used by all 5 heads' `forward_inference`.
+- [heads/curbs.py](heads/curbs.py), [heads/marking_line.py](heads/marking_line.py), [heads/marking_polygon.py](heads/marking_polygon.py) — all 5 heads (`curbs`, `marking_line_detector`, `marking_line_classifier`, `marking_polygon_detector`, `marking_polygon_classifier`) implemented as 1×1 convs on the SegFormer feature map. Detectors share `training.losses.dice_bce_loss`; per-class classifiers share `training.losses.masked_per_class_bce` (gated by the detector target).
+- [branch.py](branch.py) — `forward(sample)`, `forward_batch(bev)`, `compute_loss_batch(samples)` all functional; gradient flow verified on real 3DHD samples (3-iter smoke train, loss decreased).
+- `transformers` is in [environment.yml](../../../environment.yml).
+- Smoke tests under `tests/branches/` exercise backbone forward, per-class classifier independence, and a single supervised step that reduces loss.

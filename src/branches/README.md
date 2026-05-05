@@ -4,7 +4,7 @@ Two reference branches:
 
 | Registry name | Path | Domain | Backbone (planned) | Heads |
 |---|---|---|---|---|
-| `ground_2_5d` | [ground/](ground/) | Ground elements (2.5D BEV) | SegFormer + MAE pre-train + weakly-supervised fine-tune; **detect-then-classify** with per-class independent weights | `curbs`, `marking_line_detector`, `marking_line_classifier`, `marking_polygon_detector`, `marking_polygon_classifier` |
+| `ground_2_5d` | [ground/](ground/) | Ground elements (2.5D BEV) | SegFormer + MAE pre-train + weakly-supervised fine-tune; **detect-then-classify** with per-class independent weights | `curbs`, `marking_line_detector`, `marking_line_classifier`, `marking_polygon_detector`, `marking_polygon_classifier`, `road_topology` (Phase 0, weak baseline) |
 | `aerial_3d` | [aerial/](aerial/) | Aerial / vertical elements (3D PC) | Voxel encoder + 3D U-Net + knowledge distillation | `traffic_sign`, `pole`, `construction` |
 
 > Directory names are `ground/` and `aerial/` (not `2_5d/` and `3d/`) because Python identifiers can't start with a digit. The branch *registry names* (`ground_2_5d`, `aerial_3d`) preserve the dimensionality for clarity in configs and logs.
@@ -53,3 +53,36 @@ Manually, the steps are:
 5. Add a config entry under `configs/branches/<branch>.yaml > heads: <head_name>`.
 6. Add a confidence threshold under `configs/pipeline.yaml > confidence.thresholds.<element_type>`.
 7. Update the head list in this README's branch table and in the branch's own README.
+
+## Roadmap Tasks
+
+This section tracks work that lives in `branches/` but is cross-branch — primarily the Phase 3 refactor that moves heads out of per-branch packages into a cross-modal `branches.heads` package, and the Phase 4 wiring of aerial + camera as feature extractors. See the [root README Roadmap](../../README.md#roadmap) for phase-level acceptance criteria.
+
+Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
+
+### Phase 3 — Cross-modal heads scaffold (per-branch heads → per-element-type heads)
+
+The "heads belong to a branch" model is wrong for multi-modal detection. A lane-marking head needs ground BEV (where markings are visible top-down) AND camera RGB (where color is recoverable). A traffic-sign head needs aerial 3D (3D position) AND camera RGB (face content). Bolting cross-branch coordination onto the current per-branch hierarchy means every head reaches into other branches' internals — that's worse than the current state.
+
+**The refactor**: heads move from `branches/<branch>/heads/` to a top-level `branches/heads/` package. Each head declares which branch features its queries cross-attend to (`attend_to: list[str]`). Branches become pure feature extractors.
+
+**Single-modality at this point.** Phase 3 lays the infrastructure — only ground exists, so every head's `attend_to` is `["ground"]` until Phase 4 lands aerial + camera and flips the lists.
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **New `QueryHead` base class** in `branches/base.py` — replaces `DetectorHead` and `ClassifierHead`. Fields: `name`, `output_element_types`, `attend_to`, `decoder_kind` (`polyline` / `polygon` / `point_attrs` / `lane_graph`), `classes` (per-class binary classifiers retained for fine-tune compatibility). | ⬜ | ABC defined; default abstract methods enforce the cross-attention contract; existing tests in `tests/branches/` updated | `core` (no schema change), `fusion/README.md` Phase 3 |
+| **New `branches/heads/` package** — file per head, organized by **element type / decoder shape** rather than by branch. Initial heads: `lane_marking.py`, `curbs.py`, `marking_polygon.py` (covers chevron + arrows + zebra), `traffic_sign.py`, `traffic_light.py`, `pole.py`, `construction.py`, `road_topology.py` (migrated from the Phase 0 ground-branch head; gains learnable cross-attention here). Aerial-/camera-only heads ship as scaffolds with `attend_to=["ground"]` until Phase 4. | ⬜ | All 8 heads register; per-head `attend_to` lists are config-driven (overridable from YAML) | `fusion/README.md` Phase 3, `branches/ground/README.md` Phase 0 (the head's first incarnation) |
+| **Move per-class classifier weights** — the active-learning `freeze_all_except_class` API stays. Now lives on `QueryHead` and operates on per-class query-decoder weights. | ⬜ | `head.freeze_all_except_class("arrow_left")` works; only the target class's weights have `requires_grad=True` after the call | `training.head_finetuner` |
+| **Delete `BinaryDetectorHead` / `PerClassClassifierHead` BEV concretes** — replaced by `QueryHead`. | ⬜ | `branches/ground/heads/_classifier.py` (the `PerClassClassifier` helper) survives but is private to the new query-decoder implementation | `branches/ground/README.md` Phase 3 |
+| **Branch ABC: `forward_features(sample) -> Tensor`** — replaces per-branch `forward(sample)`. Each branch returns its native-space features. Heads pull from `branches[name].forward_features(sample)` selectively. Ground branch implements first; aerial / camera follow in Phase 4. | ⬜ | Ground branch implements `forward_features`; tests verify the contract | `branches/ground/README.md` Phase 3 |
+| **Update head registry naming** — keys become `head:<element_type>:<class>` rather than `<branch>:<head>`. E.g. `head:lane_marking:solid` instead of `ground_2_5d:marking_line_classifier:solid`. | ⬜ | Registry lookup works; existing config YAML keys updated; `tests/branches/test_registry_population.py` covers the new keys | `core/registry.py` (no API change, just key conventions) |
+
+### Phase 4 — Aerial + Camera branches plug into the scaffold
+
+Both branches conform to the `Branch.forward_features(sample) -> Tensor` contract established in Phase 3. The heads from Phase 3 already exist and gain access to richer features when these land.
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Aerial branch implements `forward_features`** — voxel encoder + 3D U-Net land here. | ⬜ | `AerialBranch.forward_features(sample)` returns the documented voxel feature volume | `branches/aerial/README.md` Phase 4 |
+| **Camera branch implements `forward_features`** — 2D image backbone (ResNet50 / ViT-B), camera-frame loader, intrinsics/extrinsics handling. | ⬜ | `CameraBranch.forward_features(sample)` returns the documented per-camera feature tensor | `branches/camera/README.md` Phase 4 |
+| **`attend_to` flips on multi-modal heads** — `traffic_sign`, `traffic_light`, `pole` → `[aerial, camera]`; `lane_marking`, `curbs`, `marking_polygon` → `[ground, camera]`; `road_topology` → `[ground, aerial]`. Per-head config YAMLs updated. | ⬜ | Smoke test verifies queries cross-attend to the expected modalities; per-class F1 on ground-only baseline retained as a regression check | `branches/aerial/README.md` Phase 4, `branches/camera/README.md` Phase 4 |

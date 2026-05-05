@@ -72,13 +72,31 @@ Heads emit `MapElement.geometry` in VRF (the voxel grid is VRF-anchored). The br
 - `forward` / `compute_loss` raise `NotImplementedError` with pointers to this README.
 - Trainer plumbing in [training/trainer_3d.py](../../training/trainer_3d.py) is wired but stops at the model-forward step.
 
-## What's left
+## Roadmap Tasks
 
-Replace the `NotImplementedError` bodies in:
-- [encoder.py](encoder.py) — two-stage 2D-conv → max → scatter
-- [backbone.py](backbone.py) — 3D U-Net (down/up blocks, channel mults from the paper)
-- [heads/traffic_sign.py](heads/traffic_sign.py) — anchor-based existence + regression head
-- [heads/pole.py](heads/pole.py) — apex-base regression head
-- [heads/construction.py](heads/construction.py) — multi-geometry head (point + line + polygon)
-- [branch.py](branch.py) — `forward` (encoder → backbone → enabled heads → flatten + back-project), `compute_loss` (sum focal + smooth-L1 per head)
-- Knowledge-distillation wrapper in `training/trainer_3d.py`
+This branch is **deferred to Phase 4** (lands alongside the camera branch, after the query-based fusion + cross-modal head scaffold from Phase 3 is in place). The original plan was to implement anchor-based heads first; we'd then have rewritten them under query fusion. To avoid throwaway code, the aerial branch implementation lands directly under the query-based architecture.
+
+That means:
+- `heads/traffic_sign.py`, `heads/pole.py`, `heads/construction.py` (currently `NotImplementedError` skeletons) will be deleted in Phase 3 — heads aren't per-branch under the query-fusion architecture.
+- The aerial branch's job becomes "produce voxel features" — no heads, no anchor regression.
+- Anchor-based outputs disappear entirely; everything becomes vector outputs (Phase 1 root-README acceptance).
+
+Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
+
+### Phase 4 — Aerial branch as a feature extractor under query-based fusion
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Implement `encoder.py`** — voxel feature encoder (3DHDNet §IV-A two-stage variant: 2D conv → max → repeat → concat → 2D conv → max → scatter). 256/256-channel default. | ⬜ | Forward an `(M, K_max, 4)` voxel-features tensor + `(M, 3)` indices → returns a dense `(B, C, Nx, Ny, Nz)` voxel grid; tests cover the scatter step | None (within branch) |
+| **Implement `backbone.py`** — 3D U-Net per 3DHDNet §IV-A: 3 down blocks `(3, 5, 5)` layers @ `(64, 128, 256)` channels; 3 up blocks back to original resolution; final concat across resolutions yields `(B, 768, Nx, Ny, Nz)`. | ⬜ | Backbone forward `(B, 256, 152, 100, 24)` → `(B, 768, 152, 100, 24)`; smoke test with random inputs | None |
+| **`AerialBranch.forward_features(sample)`** — encoder → backbone, return the dense voxel feature volume. No heads, no per-sample post-processing. | ⬜ | Production-shaped sample produces matching-shape feature volume; integrates with the query-fusion attention layer | `fusion/README.md` Phase 3 |
+| **Delete the anchor-based head skeletons** — `heads/traffic_sign.py`, `heads/pole.py`, `heads/construction.py`. Heads move to `branches.heads` (cross-modal) under Phase 3. | ⬜ | Files removed; no broken imports anywhere | `branches/README.md` Phase 3 |
+| **Knowledge distillation training schedule** — teacher pass on aerial backbone produces `S_h` / `S_l` confidence sets (post-fusion-output, not pre); refined GT `S_r = (S_g ∩ S_l) ∪ S_h` (THMA Eqs. 2-4) supervises a student. Implemented at the trainer level once the per-head queries are stable. | ⬜ | Distillation trainer can produce a student model whose val F1 ≥ teacher's on at least one element type | `training/README.md` Phase 4 |
+| **`attend_to` flips on aerial-relevant heads** — `traffic_sign`, `traffic_light`, `pole`, `road_topology` change their `attend_to` from `["ground"]` (Phase 3 placeholder) to include `"aerial"` once features are available. | ⬜ | Per-head config YAMLs updated; smoke test verifies queries cross-attend to aerial features | `branches/README.md` Phase 3, `fusion/README.md` Phase 3 |
+| **Document modality-dropout interaction** — when no LiDAR is in a sample (uncommon but possible), the aerial branch is dropped; the fusion layer's traffic_sign / pole / sign queries still get camera features and degrade gracefully. | ⬜ | Sample with `voxel_grid=None` flows through inference without crashing; per-class metrics show expected drop in pole / sign F1 vs all-modalities | `training/README.md` Phase 5 |
+
+### Out of scope for this README
+
+- Per-element-type heads (`traffic_sign`, `pole`, etc.) — those become cross-modal heads under [src/branches/README.md](../README.md) Phase 3.
+- Anchor-based regression — deprecated.
+- Bbox outputs — deprecated. Signs/lights become point + size/yaw attributes (root README, Phase 1).
