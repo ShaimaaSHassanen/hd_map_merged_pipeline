@@ -56,20 +56,13 @@ Modeled after Tencent's THMA system (`2212.11123v1.pdf` in repo root) using the 
 - **Add a new dataset source:** [src/data/README.md](../src/data/README.md). Use the `data-source-author` agent.
 - **Add a new export format:** [src/export/README.md](../src/export/README.md). Use the `exporter-author` agent.
 - **Train a branch:** [src/training/README.md](../src/training/README.md). Use the `branch-trainer` agent.
-- **Sync docs after a change:** use the `doc-keeper` agent (or `/update-docs`).
+- **Sync docs after a change:** use the `doc-keeper` agent (or `/update-docs`). Also covers `.claude/agents/*.md` + `.claude/commands/*.md` drift, not just READMEs.
 - **Sync tests after a change:** use the `test-keeper` agent — pairs with the `doc-keeper`.
+- **Audit roadmap progress + pick the next PR:** use the `roadmap-tracker` agent (or `/roadmap-status`). Forward-looking complement to `doc-keeper`'s backward-looking sync.
 - **Map a schema-change blast radius:** use the `schema-keeper` agent before editing `MapElement`, `ElementType`, etc.
 - **Inspect a dataset on disk:** use the `dataset-explorer` agent.
 - **Find duplicate logic / extraction opportunities:** use the `code-reuse-scout` agent — read-only; produces a report. **Run after every medium-or-larger refactor or feature** (rule of thumb: any change touching ≥ 3 files or adding a new module). Pairs with `doc-keeper` and `test-keeper` as the standard post-feature triad.
 
 ## Implementation status
 
-The 2.5D ground branch supervised loop is wired end-to-end (SegFormer backbone + 5 heads with
-detect-then-classify + target rasterizer + per-head losses). `GroundBranch.forward` (single
-sample), `forward_batch` (dense BEV stack), and `compute_loss_batch` (per-batch target
-rasterization + per-head losses) all work; gradient flow is verified by smoke tests on synthetic
-data. Pending: `BranchTrainer.fit` still loops per-sample inside the batch loop (should call
-`compute_loss_batch` directly); `GroundTrainer.validate` is empty; no real smoke train on 3DHD
-has run yet. The 3D aerial branch (`branches/aerial/`) is still skeleton — its `forward` /
-`compute_loss` raise `NotImplementedError`. MAE / weakly-supervised pre-training phases are also
-pending.
+Run `/roadmap-status` — the `roadmap-tracker` agent reconciles every phase's task checkboxes against the actual code state and writes a fresh report. The roadmap itself lives in [root README → Roadmap](../README.md#roadmap); per-task status lives in each sub-folder's `## Roadmap Tasks` section.
