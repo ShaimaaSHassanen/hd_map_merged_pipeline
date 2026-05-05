@@ -25,16 +25,17 @@ log = logging.getLogger(__name__)
 
 # Mapping table — defines which OSM key/value tags each element type emits. Unsupported types
 # fall through to a generic ``hd_map_pipeline:type=<value>`` tag and a warning.
+# Per-shape default Lanelet2 tags. The exporter additionally writes a `kind` tag from
+# `MapElement.attributes.kind` when present (e.g. `kind=stop_line`, `kind=arrow_left`) — this is
+# how per-class info from the detect-then-classify heads survives into the export.
 _ELEMENT_TYPE_TAGS: dict[ElementType, dict[str, str]] = {
-    ElementType.LANE_MARKING: {"type": "line_thin", "subtype": "solid"},
-    ElementType.STOP_LINE: {"type": "stop_line"},
-    ElementType.ZEBRA_CROSSING: {"type": "zebra_marking"},
-    ElementType.CURB: {"type": "curbstone", "subtype": "high"},
+    ElementType.MARKING_LINE: {"type": "line_thin"},
+    ElementType.MARKING_POLYGON: {"type": "road_marking"},
+    ElementType.CURB: {"type": "curbstone"},
     ElementType.LANE: {"type": "line_thin", "subtype": "lane_centerline"},
     ElementType.TRAFFIC_SIGN: {"type": "traffic_sign"},
     ElementType.TRAFFIC_LIGHT: {"type": "traffic_light"},
     ElementType.POLE: {"type": "pole"},
-    ElementType.MARKING_POLYGON: {"type": "road_marking"},
     ElementType.CONSTRUCTION_OBSTACLE: {"type": "construction_obstacle"},
     ElementType.CONSTRUCTION_SITE: {"type": "construction_zone"},
     ElementType.RELATION: {"type": "relation"},

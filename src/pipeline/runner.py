@@ -120,8 +120,9 @@ class PipelineRunner:
 
 def build_runner_from_config(cfg: dict) -> PipelineRunner:
     """Construct a runner from a parsed YAML config dict — used by `scripts/run_inference.py`."""
-    DatasetCls = registry.get_dataset(cfg["dataset"]["name"])
-    dataset = DatasetCls(_dataset_config_from(cfg["dataset"]))
+    from data.datasets.base import dataset_from_config
+
+    dataset = dataset_from_config(cfg["dataset"])
 
     branches = []
     for branch_cfg in cfg.get("branches", []):
@@ -140,22 +141,6 @@ def build_runner_from_config(cfg: dict) -> PipelineRunner:
         skip_branch_inference=bool(cfg.get("skip_branch_inference", False)),
     )
     return PipelineRunner(dataset=dataset, branches=branches, exporters=exporters, config=runner_cfg)
-
-
-def _dataset_config_from(cfg: dict):
-    """Map a dataset YAML block to the right dataset config dataclass."""
-    name = cfg["name"]
-    DatasetCls = registry.get_dataset(name)
-    # Each dataset class declares its config dataclass via __init__ signature; here we trust the
-    # caller to have aligned the YAML with the dataclass fields.
-    import inspect
-    config_param = inspect.signature(DatasetCls.__init__).parameters.get("config")
-    if config_param is None:
-        raise TypeError(f"Dataset {name} __init__ has no 'config' parameter")
-    ConfigCls = config_param.annotation
-    fields = {k: v for k, v in cfg.items() if k != "name"}
-    fields["root"] = Path(fields["root"])
-    return ConfigCls(**fields)
 
 
 __all__ = ["PipelineRunner", "RunnerConfig", "build_runner_from_config"]

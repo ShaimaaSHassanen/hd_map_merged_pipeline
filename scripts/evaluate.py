@@ -16,7 +16,7 @@ from omegaconf import OmegaConf
 
 import branches  # noqa: F401
 import data.datasets  # noqa: F401
-from core.registry import registry
+from data.datasets.base import dataset_from_config
 from utils.logging import setup_logging
 
 
@@ -31,13 +31,7 @@ def main() -> int:
     raw = OmegaConf.to_container(OmegaConf.load(args.config), resolve=True)
     raw["split"] = args.split
 
-    DatasetCls = registry.get_dataset(raw["name"])
-    fields = {k: v for k, v in raw.items() if k != "name"}
-    fields["root"] = Path(fields["root"])
-    if "crop" in fields and isinstance(fields["crop"], dict):
-        from core.geometry import CropExtent3D
-        fields["crop"] = CropExtent3D(**fields["crop"])
-    dataset = DatasetCls(DatasetCls.__init__.__annotations__["config"](**fields))
+    dataset = dataset_from_config(raw)
 
     counts: Counter[str] = Counter()
     for i in range(min(args.limit, len(dataset))):

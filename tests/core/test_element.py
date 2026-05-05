@@ -40,3 +40,13 @@ def test_oriented_box_corners_shape():
     box = _box(yaw=0.5)
     corners = box.corners()
     assert corners.shape == (8, 3)
+
+
+def test_dropped_element_types_are_gone():
+    """STOP_LINE / ZEBRA_CROSSING are no longer ElementType members — they're now ``kind``s."""
+    members = {m.name for m in ElementType}
+    assert "STOP_LINE" not in members
+    assert "ZEBRA_CROSSING" not in members
+    # And LANE_MARKING was renamed to MARKING_LINE.
+    assert "LANE_MARKING" not in members
+    assert "MARKING_LINE" in members

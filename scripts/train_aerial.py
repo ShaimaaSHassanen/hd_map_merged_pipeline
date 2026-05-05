@@ -16,8 +16,8 @@ from omegaconf import OmegaConf
 
 import branches  # noqa: F401
 import data.datasets  # noqa: F401
-from core.geometry import CropExtent3D
 from core.registry import registry
+from data.datasets.base import dataset_from_config
 from training.trainer_aerial import AerialTrainer
 from training.trainer_base import TrainerConfig
 from utils.logging import setup_logging
@@ -34,8 +34,8 @@ def main() -> int:
     setup_logging()
     raw = OmegaConf.to_container(OmegaConf.load(args.config), resolve=True)
 
-    train_dataset = _build_dataset(raw["dataset"])
-    val_dataset = _build_dataset(raw.get("val_dataset")) if raw.get("val_dataset") else None
+    train_dataset = dataset_from_config(raw["dataset"])
+    val_dataset = dataset_from_config(raw["val_dataset"]) if raw.get("val_dataset") else None
 
     BranchCls = registry.get_branch(raw["branch"]["name"])
     branch_kwargs = {k: v for k, v in raw["branch"].items() if k != "name"}
@@ -51,21 +51,12 @@ def main() -> int:
         ckpt_dir=Path(raw["trainer"].get("ckpt_dir", "checkpoints")),
         max_iters=args.max_iters or raw["trainer"].get("max_iters"),
         dry_run=args.dry_run or bool(raw["trainer"].get("dry_run", False)),
+        loss_weights={k: float(v) for k, v in (raw.get("loss_weights") or {}).items()},
     )
 
     trainer = AerialTrainer(branch=branch, train_dataset=train_dataset, val_dataset=val_dataset, config=cfg)
     trainer.run_phase(args.phase)
     return 0
-
-
-def _build_dataset(cfg: dict):
-    DatasetCls = registry.get_dataset(cfg["name"])
-    fields = {k: v for k, v in cfg.items() if k != "name"}
-    fields["root"] = Path(fields["root"])
-    if "crop" in fields and isinstance(fields["crop"], dict):
-        fields["crop"] = CropExtent3D(**fields["crop"])
-    config_param = DatasetCls.__init__.__annotations__["config"]
-    return DatasetCls(config_param(**fields))
 
 
 if __name__ == "__main__":

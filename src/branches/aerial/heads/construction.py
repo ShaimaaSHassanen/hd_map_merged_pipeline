@@ -27,8 +27,7 @@ class ConstructionHead(AerialHead):
         raise NotImplementedError("ConstructionHead inference not implemented yet")
 
     def compute_loss(self, features: Any, sample: Sample) -> torch.Tensor:
-        if not sample.has_gt:
-            raise ValueError("ConstructionHead.compute_loss requires sample.gt_elements")
+        sample.require_gt(where="ConstructionHead.compute_loss")
         raise NotImplementedError("ConstructionHead loss not implemented yet")
 
 

@@ -20,6 +20,18 @@ class Point3D:
     def as_array(self) -> np.ndarray:
         return np.array([self.x, self.y, self.z], dtype=np.float64)
 
+    def representative_point(self) -> np.ndarray:
+        """A single ``(3,)`` array representing this geometry's location — the point itself."""
+        return self.as_array()
+
+    def planar_envelope(self, padding: float = 0.5) -> tuple[float, float, float, float]:
+        """An axis-aligned 2D ``(x_min, y_min, x_max, y_max)`` enclosing this geometry, padded.
+
+        Used by spatial indices (shapely STRtrees) and cross-branch dedup. Padding ensures
+        zero-area geometries (a single point) get a non-degenerate envelope.
+        """
+        return self.x - padding, self.y - padding, self.x + padding, self.y + padding
+
 
 @dataclass(frozen=True)
 class Polyline3D:
@@ -32,6 +44,20 @@ class Polyline3D:
         if self.points.ndim != 2 or self.points.shape[1] != 3:
             raise ValueError(f"Polyline3D points must be shape (N, 3); got {self.points.shape}")
 
+    def representative_point(self) -> np.ndarray:
+        """Centroid of the polyline's vertices (``(3,)`` array)."""
+        return self.points.mean(axis=0)
+
+    def planar_envelope(self, padding: float = 0.0) -> tuple[float, float, float, float]:
+        xy = self.points[:, :2]
+        x_min, y_min = xy.min(axis=0)
+        x_max, y_max = xy.max(axis=0)
+        if x_min == x_max:
+            x_max += 1e-3
+        if y_min == y_max:
+            y_max += 1e-3
+        return float(x_min - padding), float(y_min - padding), float(x_max + padding), float(y_max + padding)
+
 
 @dataclass(frozen=True)
 class Polygon3D:
@@ -43,6 +69,20 @@ class Polygon3D:
     def __post_init__(self) -> None:
         if self.points.ndim != 2 or self.points.shape[1] != 3:
             raise ValueError(f"Polygon3D points must be shape (N, 3); got {self.points.shape}")
+
+    def representative_point(self) -> np.ndarray:
+        """Centroid of the polygon's vertices (``(3,)`` array)."""
+        return self.points.mean(axis=0)
+
+    def planar_envelope(self, padding: float = 0.0) -> tuple[float, float, float, float]:
+        xy = self.points[:, :2]
+        x_min, y_min = xy.min(axis=0)
+        x_max, y_max = xy.max(axis=0)
+        if x_min == x_max:
+            x_max += 1e-3
+        if y_min == y_max:
+            y_max += 1e-3
+        return float(x_min - padding), float(y_min - padding), float(x_max + padding), float(y_max + padding)
 
 
 @dataclass(frozen=True)
@@ -79,6 +119,15 @@ class OrientedBox3D:
         c, s = np.cos(self.yaw), np.sin(self.yaw)
         rot = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
         return (rot @ local.T).T + self.center.as_array()
+
+    def representative_point(self) -> np.ndarray:
+        """The box center (``(3,)`` array)."""
+        return self.center.as_array()
+
+    def planar_envelope(self, padding: float = 0.1) -> tuple[float, float, float, float]:
+        r = max(self.width, self.depth) / 2 + padding
+        c = self.center
+        return c.x - r, c.y - r, c.x + r, c.y + r
 
 
 Geometry = Point3D | Polyline3D | Polygon3D | OrientedBox3D

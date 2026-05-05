@@ -28,8 +28,7 @@ class PoleHead(AerialHead):
         raise NotImplementedError("PoleHead inference not implemented yet")
 
     def compute_loss(self, features: Any, sample: Sample) -> torch.Tensor:
-        if not sample.has_gt:
-            raise ValueError("PoleHead.compute_loss requires sample.gt_elements")
+        sample.require_gt(where="PoleHead.compute_loss")
         raise NotImplementedError("PoleHead loss not implemented yet")
 
 

@@ -1,4 +1,4 @@
-"""Verify all 6 heads + 2 branches are registered on package import."""
+"""Verify all branches + heads are registered on package import."""
 from core.registry import registry
 
 
@@ -11,9 +11,13 @@ def test_all_branches_and_heads_registered():
 
     head_names = registry.heads()
     expected_heads = {
-        "ground_2_5d:lane_marking",
-        "ground_2_5d:marking_attributes",
-        "ground_2_5d:stop_line_zebra",
+        # Ground branch (detect-then-classify)
+        "ground_2_5d:curbs",
+        "ground_2_5d:marking_line_detector",
+        "ground_2_5d:marking_line_classifier",
+        "ground_2_5d:marking_polygon_detector",
+        "ground_2_5d:marking_polygon_classifier",
+        # Aerial branch
         "aerial_3d:traffic_sign",
         "aerial_3d:pole",
         "aerial_3d:construction",

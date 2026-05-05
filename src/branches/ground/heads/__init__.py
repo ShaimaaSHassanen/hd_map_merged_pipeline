@@ -1,3 +1,3 @@
-from branches.ground.heads import lane_marking, marking_attributes, stop_line_zebra  # noqa: F401
+from branches.ground.heads import curbs, marking_line, marking_polygon  # noqa: F401  (registry)
 
-__all__ = ["lane_marking", "marking_attributes", "stop_line_zebra"]
+__all__ = ["curbs", "marking_line", "marking_polygon"]

@@ -1,7 +1,8 @@
 # `training/` — branch trainers + per-head fine-tuner
 
-End-to-end training infrastructure. The model code itself lives in `branches/` (currently
-stubbed); this directory owns the loop, optimizer, checkpointing, and phase scheduling.
+End-to-end training infrastructure. The ground branch trains end-to-end; the aerial branch model
+code is still stubbed. This directory owns the loop, optimizer, checkpointing, and phase
+scheduling.
 
 ## Trainers
 
@@ -66,7 +67,7 @@ Top-level keys:
 | Key | Meaning |
 |---|---|
 | `branch` | Branch registry name (e.g. `ground_2_5d`) |
-| `head` | Head short-name (e.g. `lane_marking`) |
+| `head` | Head short-name (e.g. `marking_line_classifier`) |
 | `training_db` | Path to the JSONL emitted by the review loop |
 | `trainer` | Same `TrainerConfig` schema as above; LR usually smaller (`5e-5`) |
 
@@ -77,9 +78,12 @@ Per-head `.pt` files under `<ckpt_dir>/<branch_name>/<head_name>.pt`, with sibli
 ```
 checkpoints/
 ├── ground_2_5d/
-│   ├── lane_marking.pt
-│   ├── lane_marking.json
-│   ├── marking_attributes.pt
+│   ├── curbs.pt
+│   ├── curbs.json
+│   ├── marking_line_detector.pt
+│   ├── marking_line_classifier.pt
+│   ├── marking_polygon_detector.pt
+│   ├── marking_polygon_classifier.pt
 │   └── ...
 └── aerial_3d/
     ├── traffic_sign.pt
@@ -97,11 +101,17 @@ The runner loads the latest checkpoint per head at inference time via `Branch.lo
 - `smooth_l1` — Huber loss for regression
 - `dice_loss` — for segmentation heads
 
-Per-head losses combine these (e.g. ground heads use `Dice + CE`, aerial heads use `focal + smooth_L1` per 3DHDNet §IV-C).
+Per-head losses combine these. Ground-branch detectors (`curbs`, `marking_line_detector`,
+`marking_polygon_detector`) use `Dice + BCE`. The per-class classifiers
+(`marking_line_classifier`, `marking_polygon_classifier`) use **detector-masked BCE** — per-class
+BCE only contributes loss where the detector target is positive, so background pixels don't
+flood the gradient. The classifier-loss helpers live alongside the heads in
+`branches/ground/heads/marking_line.py` / `marking_polygon.py`. Aerial heads are planned to use
+`focal + smooth_L1` per 3DHDNet §IV-C.
 
 ## Dry-run mode
 
-`TrainerConfig.dry_run = True` short-circuits before model-forward — used by training smoke tests so the surrounding plumbing (DataLoader, optimizer, ckpt path setup) can be exercised without hitting the `NotImplementedError` in `branch.compute_loss`.
+`TrainerConfig.dry_run = True` short-circuits before model-forward — used by training smoke tests so the surrounding plumbing (DataLoader, optimizer, ckpt path setup) can be exercised without instantiating heavy backbones or hitting the aerial branch's `NotImplementedError`.
 
 ```bash
 python scripts/train_ground.py --config <cfg> --max-iters 1 --dry-run
@@ -113,10 +123,25 @@ python scripts/train_ground.py --config <cfg> --max-iters 1 --dry-run
 - Phase dispatch (`run_phase` on each subclass).
 - Per-head checkpoint save/load.
 - Training-DB schema for active learning is owned by `review/training_db.py`.
+- Ground branch supervised path: `GroundBranch.compute_loss` (single sample) and
+  `compute_loss_batch` (batched) are both functional. Per-head losses (`curbs`,
+  `marking_line_detector`, `marking_line_classifier`, `marking_polygon_detector`,
+  `marking_polygon_classifier`) compute against rasterized BEV targets and produce gradients.
 
 ## What's left
 
-- Real `validate()` implementation that runs `evaluate.py` metrics against val-split GT (RE/PR/F1 per element type).
-- MAE pre-training inner loop (ground branch).
-- Knowledge-distillation inner loop (aerial branch).
-- Both depend on the underlying branch model code being implemented — see the per-branch READMEs.
+- `BranchTrainer.fit()` still iterates per-sample inside the inner loop and calls
+  `branch.compute_loss(sample)` one sample at a time. Refactor to call
+  `GroundBranch.compute_loss_batch(samples)` so the dense BEV stack actually rides through one
+  backbone forward per batch instead of B forwards.
+- Real `validate()` implementation — `GroundTrainer.validate` is still a no-op; the base
+  implementation returns `{}`. Should run `evaluate.py` metrics against val-split GT (RE/PR/F1
+  per `kind`).
+- MAE pre-training inner loop (ground branch) — `run_mae_phase` raises `NotImplementedError`.
+- Weakly-supervised pre-training inner loop (ground branch) — `run_weakly_supervised_phase`
+  raises `NotImplementedError`.
+- Aerial branch trainer plumbs through but `AerialBranch.compute_loss` raises
+  `NotImplementedError`; knowledge-distillation inner loop is also pending.
+- Per-head loss weights (`configs/training/train_ground.yaml > loss_weights`) are not yet
+  consumed by the ground branch's `compute_loss_batch`.
+- No real smoke train on 3DHD has run yet — gradient flow is only verified on synthetic samples.

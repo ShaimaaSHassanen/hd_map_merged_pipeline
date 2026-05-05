@@ -50,6 +50,54 @@ class Head(nn.Module, ABC):
         """
 
 
+class DetectorHead(Head):
+    """Cross-branch base for binary "is X here?" detector heads.
+
+    Concrete subclasses live in each branch's ``heads/base.py`` (e.g. ``BinaryDetectorHead`` for
+    the BEV branch uses ``nn.Conv2d`` + pixel-to-UTM back-projection; a future ``VoxelDetectorHead``
+    for the aerial branch will use ``nn.Conv3d`` + voxel-to-UTM back-projection).
+
+    The shared contract: forward returns a single-channel logit tensor of branch-specific
+    spatial shape; loss is ``training.losses.dice_bce_loss``.
+
+    This base is a **marker** — it carries no implementation today, but it's the hook point for
+    cross-branch behavior we'll add later (e.g., a uniform `freeze_detector()` helper for
+    active-learning fine-tunes).
+    """
+
+    pass
+
+
+class ClassifierHead(Head):
+    """Cross-branch base for per-class binary classifier heads.
+
+    Concrete subclasses (BEV / voxel) hold a per-class ``nn.ModuleDict`` of independent
+    classifiers — **no softmax coupling**. Adding a new class registers a new sub-module;
+    fine-tuning that class only adjusts its own weights.
+
+    Provides a uniform per-class freeze API used by ``training/head_finetuner.py`` so the
+    fine-tuner doesn't need to know which subclass it's working with.
+    """
+
+    classes: list[str] = []
+
+    def freeze_all_except_class(self, class_name: str) -> None:
+        """Freeze every learnable parameter except those needed to update ``class_name``.
+
+        Default implementation expects a ``self.classifier`` attribute exposing
+        ``freeze_all_except`` (matches the contract of
+        ``branches.ground.heads._classifier.PerClassClassifier``). Subclasses can override if
+        they manage class-specific parameters elsewhere.
+        """
+        classifier = getattr(self, "classifier", None)
+        if classifier is None or not hasattr(classifier, "freeze_all_except"):
+            raise NotImplementedError(
+                f"{type(self).__name__} doesn't expose a per-class classifier — "
+                "override freeze_all_except_class to define how to freeze parameters."
+            )
+        classifier.freeze_all_except(class_name)
+
+
 class Branch(nn.Module, ABC):
     """A detection branch — backbone + multiple heads.
 
@@ -78,9 +126,17 @@ class Branch(nn.Module, ABC):
     def compute_loss(self, sample: Sample) -> dict[str, torch.Tensor]:
         """Training path: per-head loss tensors keyed by head name (so trainers can weight them)."""
 
-    @abstractmethod
     def load_weights(self, ckpt_dir: Path) -> None:
-        """Load per-head checkpoints from ``<ckpt_dir>/<branch.name>/<head.name>.pt``."""
+        """Load per-head checkpoints from ``<ckpt_dir>/<branch.name>/<head_name>.pt``.
+
+        Concrete subclasses can override if they need branch-specific behavior, but the default
+        per-head iteration covers everything we have today. Uses
+        ``training.checkpoints.load_checkpoint`` so the path / file conventions live in one place.
+        """
+        from training.checkpoints import load_checkpoint
+
+        for head_name, head in self.heads.items():
+            load_checkpoint(head, ckpt_dir, branch=self.name, head=head_name, strict=False)
 
     def fine_tune_head(self, head_name: str, training_db: Any) -> None:
         """Active-learning hook: fine-tune one head from review-feedback samples in the training DB.
@@ -90,4 +146,4 @@ class Branch(nn.Module, ABC):
         raise NotImplementedError(f"{self.name} does not implement per-head fine-tuning yet")
 
 
-__all__ = ["Branch", "Head"]
+__all__ = ["Branch", "ClassifierHead", "DetectorHead", "Head"]

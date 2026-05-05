@@ -15,15 +15,13 @@ Each exporter ships a mapping table at the top of its file. Lanelet2:
 
 | `ElementType` | Lanelet2 tag |
 |---|---|
-| `LANE_MARKING` | `type=line_thin, subtype=solid` |
-| `STOP_LINE` | `type=stop_line` |
-| `ZEBRA_CROSSING` | `type=zebra_marking` |
-| `CURB` | `type=curbstone, subtype=high` |
+| `MARKING_LINE` | `type=line_thin` (+ `kind` tag from `attributes.kind`: `solid` / `dashed` / `stop_line`) |
+| `MARKING_POLYGON` | `type=road_marking` (+ `kind` tag: `pedestrian_crossing` / `chevron` / `arrow_*`) |
+| `CURB` | `type=curbstone` |
 | `LANE` | `type=line_thin, subtype=lane_centerline` |
 | `TRAFFIC_SIGN` | `type=traffic_sign` (+ `width`, `height`, `yaw` tags) |
 | `TRAFFIC_LIGHT` | `type=traffic_light` |
 | `POLE` | `type=pole` |
-| `MARKING_POLYGON` | `type=road_marking` |
 | `CONSTRUCTION_OBSTACLE` | `type=construction_obstacle` |
 | `CONSTRUCTION_SITE` | `type=construction_zone` |
 

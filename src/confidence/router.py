@@ -24,7 +24,7 @@ class ConfidenceRouter:
         export: list[MapElement] = []
         review: list[MapElement] = []
         for el in descriptor.elements:
-            threshold = self.thresholds.for_type(el.element_type)
+            threshold = self.thresholds.for_element(el)
             if el.confidence >= threshold:
                 export.append(el)
             else:

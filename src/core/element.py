@@ -45,6 +45,16 @@ class MapElement:
         if not 0.0 <= self.confidence <= 1.0:
             raise ValueError(f"confidence must be in [0, 1]; got {self.confidence}")
 
+    @property
+    def kind(self) -> str | None:
+        """The class label (sub-type within the element_type umbrella), or None if unset.
+
+        Reads ``attributes.get("kind")``. Used by per-class confidence routing
+        (``ThresholdConfig.for_element``), per-class exporter tag emission, and the
+        per-class fine-tune flow.
+        """
+        return (self.attributes or {}).get("kind")
+
     def with_confidence(self, confidence: float) -> MapElement:
         """Return a copy with a new confidence value (immutable update for routing/fusion)."""
         return MapElement(

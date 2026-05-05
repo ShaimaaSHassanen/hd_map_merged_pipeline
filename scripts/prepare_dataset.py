@@ -13,9 +13,8 @@ from pathlib import Path
 
 from omegaconf import OmegaConf
 
-# Force registry side-effects so dataset names resolve.
-import data.datasets  # noqa: F401
-from core.registry import registry
+import data.datasets  # noqa: F401  (registry side-effects)
+from data.datasets.base import dataset_from_config
 from utils.logging import setup_logging
 
 
@@ -27,21 +26,9 @@ def main() -> int:
     args = parser.parse_args()
 
     setup_logging()
-    cfg = OmegaConf.load(args.config)
-    cfg = OmegaConf.to_container(cfg, resolve=True)
+    cfg = OmegaConf.to_container(OmegaConf.load(args.config), resolve=True)
 
-    DatasetCls = registry.get_dataset(cfg["name"])
-    config_param = DatasetCls.__init__.__annotations__["config"]
-    fields = {k: v for k, v in cfg.items() if k != "name"}
-    fields["root"] = Path(fields["root"])
-
-    # Map ``crop`` dict → CropExtent3D
-    if "crop" in fields and isinstance(fields["crop"], dict):
-        from core.geometry import CropExtent3D
-
-        fields["crop"] = CropExtent3D(**fields["crop"])
-
-    dataset = DatasetCls(config_param(**fields))
+    dataset = dataset_from_config(cfg)
     print(f"Dataset: {cfg['name']}, total samples: {len(dataset)}")
 
     for i in range(min(args.limit, len(dataset))):

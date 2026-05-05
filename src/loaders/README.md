@@ -13,6 +13,7 @@ All on-disk formats from 3DHD CityScenes (and our compatible production format) 
 | [split_index.py](split_index.py) | `Dataset/{train,val,test}.json` (3DHD) or `samples.json` (production) | `list[SamplePose]` |
 | [bev_image.py](bev_image.py) | `HD_BEV/<run>/<ID:06d>.png` (PNG) **or** projects from `PointCloud` | `np.ndarray (1024, 1024, 3) uint8` |
 | [coords.py](coords.py) | — | `CRSConverter` (used only by custom adapters; built-ins assume on-disk == working CRS) |
+| [taxonomies/](taxonomies/) | — | Per-dataset class-name → canonical `kind` mappings + polygon-to-line conversion rules |
 
 ## Coordinate systems
 
@@ -35,6 +36,29 @@ crs: "EPSG:32639"
 ```
 
 If you genuinely need in-pipeline projection (e.g. tiles in one CRS, working frame in another), write a custom dataset adapter that constructs a `CRSConverter` ([coords.py](coords.py)) explicitly in `__getitem__`. The built-in adapters skip this step for simplicity.
+
+## Per-dataset taxonomy
+
+HD-map datasets disagree on class names. 3DHD calls a chevron `shaded_area_marking`; another dataset might call it `chevron` or `hatched_area`. The pipeline operates on a single canonical taxonomy (`solid`, `dashed`, `pedestrian_crossing`, `chevron`, `arrow_*`, …); per-dataset taxonomies translate on ingest.
+
+Each dataset ships its own taxonomy module under [taxonomies/](taxonomies/):
+
+| File | Dataset |
+|---|---|
+| [taxonomies/three_dhd.py](taxonomies/three_dhd.py) | `THREE_DHD_TAXONOMY` — used by `ThreeDHDDataset` |
+
+A taxonomy carries two pieces:
+
+- **`kind_map`** — `{on_disk_cls: canonical_kind}`. Anything not in the map passes through unchanged. e.g. 3DHD: `solid_line → solid`, `zebra_marking → pedestrian_crossing`, `shaded_area_marking → chevron`.
+- **`polygon_to_line_kinds`** — canonical kinds whose entries should be promoted from polygon → centerline polyline at parse time. Used when the source dataset stores a conceptually line-shaped element as a polygon (e.g. 3DHD's `stop_line`). Lets the line detector share features across all line-shaped markings even when the source is polygon-encoded.
+
+To add a new dataset:
+
+1. Create `loaders/taxonomies/<dataset>.py` exporting an `HDMapTaxonomy` instance.
+2. Pass it to `HDMap.from_directory(..., taxonomy=...)` from your dataset adapter.
+3. Add a row to the table above.
+
+The default (no taxonomy) is identity — `cls` passes through unchanged and no polygon-to-line conversion happens.
 
 ## On-disk format spec
 

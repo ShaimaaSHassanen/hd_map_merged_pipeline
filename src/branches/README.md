@@ -4,12 +4,12 @@ Two reference branches:
 
 | Registry name | Path | Domain | Backbone (planned) | Heads |
 |---|---|---|---|---|
-| `ground_2_5d` | [ground/](ground/) | Ground elements (2.5D BEV) | SegFormer + MAE pre-train + weakly-supervised fine-tune | `lane_marking`, `marking_attributes`, `stop_line_zebra` |
+| `ground_2_5d` | [ground/](ground/) | Ground elements (2.5D BEV) | SegFormer + MAE pre-train + weakly-supervised fine-tune; **detect-then-classify** with per-class independent weights | `curbs`, `marking_line_detector`, `marking_line_classifier`, `marking_polygon_detector`, `marking_polygon_classifier` |
 | `aerial_3d` | [aerial/](aerial/) | Aerial / vertical elements (3D PC) | Voxel encoder + 3D U-Net + knowledge distillation | `traffic_sign`, `pole`, `construction` |
 
 > Directory names are `ground/` and `aerial/` (not `2_5d/` and `3d/`) because Python identifiers can't start with a digit. The branch *registry names* (`ground_2_5d`, `aerial_3d`) preserve the dimensionality for clarity in configs and logs.
 
-Both branches' `forward` / `compute_loss` are currently `NotImplementedError` — see each branch's README for the implementation plan.
+The ground branch's `forward` / `forward_batch` / `compute_loss_batch` are wired end-to-end (SegFormer backbone + 5 heads + target rasterizer + per-head losses). The aerial branch's `forward` / `compute_loss` still raise `NotImplementedError` — see each branch's README for status and the implementation plan.
 
 ## Branch / Head ABCs
 

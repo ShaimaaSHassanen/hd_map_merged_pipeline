@@ -1,53 +1,129 @@
 """2.5D ground branch — operates on the BEV image to detect ground elements.
 
-Skeleton only: ``forward`` and ``compute_loss`` raise ``NotImplementedError``. The trainer can
-still build the full DataLoader / optimizer plumbing around it (it short-circuits cleanly when
-the branch raises). See [README.md](README.md) for the implementation plan.
+Wires the SegFormer backbone + 5 heads (curbs + line/polygon detectors + line/polygon
+classifiers). ``forward`` runs single-sample inference; ``forward_batch`` runs the dense BEV
+forward batched (used by the trainer); ``compute_loss_batch`` computes per-head losses with
+target rasterization done up-front per batch.
 """
 from __future__ import annotations
 
-from pathlib import Path
+import inspect
 from typing import Any
 
 import torch
 
-from branches.base import Branch, Head
+from branches.base import Branch
 from branches.ground.backbone import SegFormerBackbone
+from branches.ground.targets import build_targets_batch
 from core.element import MapElement
 from core.registry import register_branch, registry
+from data.collate import bev_to_tensor, module_device
 from data.sample import Sample
+from training.losses import dice_bce_loss, masked_per_class_bce
 
 
 @register_branch("ground_2_5d")
 class GroundBranch(Branch):
     name = "ground_2_5d"
 
-    def __init__(self, enabled_heads: list[str], backbone_variant: str = "MiT-B2") -> None:
+    def __init__(
+        self,
+        enabled_heads: list[str],
+        backbone_variant: str = "MiT-B2",
+        head_kwargs: dict[str, dict] | None = None,
+        backbone_pretrained: bool = True,
+    ) -> None:
         super().__init__(enabled_heads=enabled_heads)
-        self.backbone = SegFormerBackbone(variant=backbone_variant)
+        self.backbone = SegFormerBackbone(variant=backbone_variant, pretrained=backbone_pretrained)
+        head_kwargs = head_kwargs or {}
         for head_name in enabled_heads:
             HeadCls = registry.get_head(f"{self.name}:{head_name}")
-            self.register_head(HeadCls())
+            kwargs = dict(head_kwargs.get(head_name, {}))
+            # Inject backbone output channels if the head accepts ``in_channels`` and the caller
+            # didn't override it.
+            sig = inspect.signature(HeadCls.__init__)
+            if "in_channels" in sig.parameters and "in_channels" not in kwargs:
+                kwargs["in_channels"] = self.backbone.out_channels
+            self.register_head(HeadCls(**kwargs))
 
     def forward(self, sample: Sample) -> list[MapElement]:
-        raise NotImplementedError(
-            "GroundBranch.forward is not implemented yet. See branches/ground/README.md for the plan."
-        )
+        """Single-sample inference path. The pipeline runner calls this per sample."""
+        bev = bev_to_tensor(sample.bev_image, device=module_device(self))
+        features = self.backbone(bev)
+        elements: list[MapElement] = []
+        for head in self.heads.values():
+            elements.extend(head.forward_inference(features, sample))
+        return elements
+
+    def forward_batch(self, bev_batch: torch.Tensor) -> dict[str, Any]:
+        """Run the backbone + all enabled heads on a batched BEV tensor ``(B, 3, H, W)``.
+
+        Returns a dict of raw head outputs:
+        - ``curbs``: ``(B, 1, H, W)`` logits (if curbs head enabled)
+        - ``marking_line_detector``: ``(B, 1, H, W)`` logits
+        - ``marking_line_classifier``: ``{class: (B, 1, H, W) logits}``
+        - ``marking_polygon_detector``: ``(B, 1, H, W)`` logits
+        - ``marking_polygon_classifier``: ``{class: (B, 1, H, W) logits}``
+        """
+        features = self.backbone(bev_batch)
+        out: dict[str, Any] = {}
+        for head_name, head in self.heads.items():
+            out[head_name] = head(features)
+        return out
+
+    def compute_loss_batch(self, samples: list[Sample], device: torch.device | None = None) -> dict[str, torch.Tensor]:
+        """Per-head supervised loss on a batch of ``Sample``s. Returns ``{head_name: scalar}``."""
+        if not samples:
+            raise ValueError("compute_loss_batch requires a non-empty samples list")
+        for s in samples:
+            s.require_gt(where="GroundBranch.compute_loss_batch")
+
+        device = device or module_device(self)
+        bev = torch.cat([bev_to_tensor(s.bev_image, device=device) for s in samples], dim=0)
+
+        # Pull the classifier classes from the registered heads (so adding a class only requires
+        # updating the head's `classes` list and re-registering).
+        line_classes = list(getattr(self.heads["marking_line_classifier"], "classes", [])) if "marking_line_classifier" in self.heads else []
+        poly_classes = list(getattr(self.heads["marking_polygon_classifier"], "classes", [])) if "marking_polygon_classifier" in self.heads else []
+
+        targets = build_targets_batch(samples, line_classes, poly_classes)
+        targets = {
+            k: (v.to(device) if isinstance(v, torch.Tensor) else {ck: cv.to(device) for ck, cv in v.items()})
+            for k, v in targets.items()
+        }
+
+        outputs = self.forward_batch(bev)
+
+        losses: dict[str, torch.Tensor] = {}
+        if "curbs" in outputs:
+            losses["curbs"] = dice_bce_loss(outputs["curbs"], targets["curbs"].unsqueeze(1))
+
+        if "marking_line_detector" in outputs:
+            losses["marking_line_detector"] = dice_bce_loss(
+                outputs["marking_line_detector"], targets["marking_line"].unsqueeze(1)
+            )
+        if "marking_line_classifier" in outputs:
+            losses["marking_line_classifier"] = masked_per_class_bce(
+                outputs["marking_line_classifier"],
+                targets["marking_line_classes"],
+                targets["marking_line"],
+            )
+
+        if "marking_polygon_detector" in outputs:
+            losses["marking_polygon_detector"] = dice_bce_loss(
+                outputs["marking_polygon_detector"], targets["marking_polygon"].unsqueeze(1)
+            )
+        if "marking_polygon_classifier" in outputs:
+            losses["marking_polygon_classifier"] = masked_per_class_bce(
+                outputs["marking_polygon_classifier"],
+                targets["marking_polygon_classes"],
+                targets["marking_polygon"],
+            )
+
+        return losses
 
     def compute_loss(self, sample: Sample) -> dict[str, torch.Tensor]:
-        if not sample.has_gt:
-            raise ValueError("compute_loss requires sample.gt_elements (training mode)")
-        raise NotImplementedError(
-            "GroundBranch.compute_loss is not implemented yet. See branches/ground/README.md."
-        )
-
-    def load_weights(self, ckpt_dir: Path) -> None:
-        ckpt_dir = Path(ckpt_dir)
-        for head_name, head in self.heads.items():
-            ckpt = ckpt_dir / self.name / f"{head_name}.pt"
-            if not ckpt.exists():
-                continue
-            head.load_state_dict(torch.load(ckpt, map_location="cpu"))
+        return self.compute_loss_batch([sample])
 
 
 __all__ = ["GroundBranch"]

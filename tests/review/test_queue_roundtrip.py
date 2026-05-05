@@ -19,7 +19,7 @@ def test_roundtrip_all_geometry_kinds(tmp_path: Path):
             source=SourceInfo(branch="aerial_3d", head="traffic_sign", sample_id="OP_1/000001"),
         ),
         MapElement(
-            element_type=ElementType.LANE_MARKING,
+            element_type=ElementType.MARKING_LINE,
             geometry=Polyline3D(points=np.array([[0, 0, 0], [1, 1, 0]], dtype=np.float64)),
             confidence=0.7,
         ),
@@ -41,5 +41,5 @@ def test_roundtrip_all_geometry_kinds(tmp_path: Path):
     assert loaded[0].attributes["cls"] == "267"
     assert loaded[0].source.branch == "aerial_3d"
     np.testing.assert_allclose(loaded[0].descriptor, [0.1, 0.2, 0.3], atol=1e-6)
-    assert loaded[1].element_type is ElementType.LANE_MARKING
+    assert loaded[1].element_type is ElementType.MARKING_LINE
     assert loaded[2].element_type is ElementType.MARKING_POLYGON

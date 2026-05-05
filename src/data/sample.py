@@ -51,5 +51,17 @@ class Sample:
     def key(self) -> str:
         return self.sample_pose.key
 
+    def require_gt(self, *, where: str) -> list[MapElement]:
+        """Return ``self.gt_elements``, raising a uniform ``ValueError`` if the sample is
+        inference-only.
+
+        Used by every supervised path that needs GT — replaces the otherwise-duplicated
+        ``if not sample.has_gt: raise ValueError("...")`` guard scattered across heads,
+        branches, and target builders.
+        """
+        if self.gt_elements is None:
+            raise ValueError(f"{where} requires sample.gt_elements (training mode)")
+        return self.gt_elements
+
 
 __all__ = ["Sample", "VoxelGrid"]

@@ -54,7 +54,12 @@ dataset:
 
 branches:
   - name: ground_2_5d
-    enabled_heads: [lane_marking, marking_attributes, stop_line_zebra]
+    enabled_heads:
+      - curbs
+      - marking_line_detector
+      - marking_line_classifier
+      - marking_polygon_detector
+      - marking_polygon_classifier
   - name: aerial_3d
     enabled_heads: [traffic_sign, pole, construction]
 
@@ -63,9 +68,14 @@ exporters: [lanelet2, nds]
 confidence:
   default: 0.7
   thresholds:
+    # per-class (preferred)
+    solid: 0.65
+    dashed: 0.65
+    arrow_left: 0.85
+    pedestrian_crossing: 0.7
+    # per-shape fallback
     traffic_sign: 0.85
     pole: 0.75
-    lane_marking: 0.65
 
 fusion:
   distance_threshold_m: 0.5

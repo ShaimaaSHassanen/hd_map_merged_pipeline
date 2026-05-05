@@ -21,6 +21,7 @@ dependencies:
       - pydantic
       - lxml
       - loguru
+      - transformers
       - pytest
       - pytest-cov
       - ruff

@@ -18,8 +18,36 @@ val_dataset:
 
 branch:
   name: ground_2_5d
-  enabled_heads: [lane_marking, marking_attributes, stop_line_zebra]
   backbone_variant: MiT-B2
+  enabled_heads:
+    - curbs
+    - marking_line_detector
+    - marking_line_classifier
+    - marking_polygon_detector
+    - marking_polygon_classifier
+  head_kwargs:
+    marking_line_classifier:
+      classes: [solid, dashed, stop_line]
+    marking_polygon_classifier:
+      classes:
+        - pedestrian_crossing
+        - chevron
+        - arrow_left
+        - arrow_straight
+        - arrow_right
+        - arrow_straight_left
+        - arrow_straight_right
+        - arrow_deflection_left
+        - arrow_deflection_right
+        - arrow_left_right
+
+# Per-head loss weights for the multi-task loss (sum_i w_i * L_i).
+loss_weights:
+  curbs: 1.0
+  marking_line_detector: 1.0
+  marking_line_classifier: 0.5
+  marking_polygon_detector: 1.0
+  marking_polygon_classifier: 0.5
 
 trainer:
   epochs: 10

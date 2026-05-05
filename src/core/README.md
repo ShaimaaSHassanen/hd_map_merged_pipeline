@@ -11,7 +11,7 @@ Framework-level abstractions that everything else depends on. **No ML, no IO, no
 | `MapElement` | [element.py](element.py) | The canonical element type that flows through branches → fusion → confidence → export. |
 | `SourceInfo` | [element.py](element.py) | Provenance: which branch + head, which sample. |
 | `UnifiedDescriptor` | [descriptor.py](descriptor.py) | THMA Eq. (1) wrapper — list of `MapElement`s plus the `(s_i, V_i)` activation/descriptor matrix. |
-| `ConfidenceScore` / `ThresholdConfig` | [confidence.py](confidence.py) | Normalized scores and per-type routing thresholds. |
+| `ConfidenceScore` / `ThresholdConfig` | [confidence.py](confidence.py) | Normalized scores and per-class (with per-shape fallback) routing thresholds. |
 | `BBox2D` / `CropExtent3D` | [geometry.py](geometry.py) | Geometric helpers for region queries and VRF crops (defaults match 3DHDNet §III-C). |
 
 `MapElement` is sacrosanct — every branch head emits it, every exporter consumes it. Schema changes should go through the `schema-keeper` agent.
@@ -23,12 +23,12 @@ Framework-level abstractions that everything else depends on. **No ML, no IO, no
 ```python
 from core import register_branch, register_head, register_dataset, register_exporter, registry
 
-@register_head("2_5d:lane_marking")
-class LaneMarkingHead(Head2_5D):
+@register_head("ground_2_5d:marking_line_detector")
+class MarkingLineDetector(GroundHead):
     ...
 
 # Later, the runner:
-HeadCls = registry.get_head("2_5d:lane_marking")
+HeadCls = registry.get_head("ground_2_5d:marking_line_detector")
 ```
 
 The runner consumes registry names from config — never import head/branch/dataset/exporter classes directly into orchestration code.
@@ -40,10 +40,26 @@ The runner consumes registry names from config — never import head/branch/data
 - Use `MapElement.with_confidence(new_value)` for routing — it preserves identity (`element_id`) so the review loop can match elements back.
 - `ElementType` values are lowercase snake_case strings; serialization uses the string value.
 
-## Adding a new element type
+## ElementType taxonomy
 
-1. Add the variant to `ElementType` in [element_types.py](element_types.py).
-2. Update `GROUND_TYPES` / `AERIAL_TYPES` if the new type fits one branch's domain.
-3. Add a default threshold in `configs/pipeline.yaml` under `confidence.thresholds`.
-4. Update the relevant exporter's `_ELEMENT_TYPE_TO_FORMAT` mapping (silently dropping unsupported types is fine; warn-log them).
-5. Have the `schema-keeper` agent map dependents before merging.
+`ElementType` values are **geometry-shape umbrellas**, not fine-grained class names. Sub-class info lives in `MapElement.attributes.kind`:
+
+| ElementType | Shape | Source files / examples | `kind` values |
+|---|---|---|---|
+| `MARKING_LINE` | polyline | `Markings_Line.json` (+ `stop_line` polygons converted to centerlines) | `solid`, `dashed`, `stop_line`, … |
+| `MARKING_POLYGON` | polygon | `Markings_Polygon_*.json` | `pedestrian_crossing`, `chevron`, `arrow_left`, …, `arrow_left_right`, `negation`, `symbol`, `text` |
+| `CURB` | polyline | `Curbs.json` | (kind unset; `attributes.cls` carries `high_curb` / `low_curb`) |
+| `LANE` | polyline | reserved for the future `lane_inference/` post-processor | n/a |
+| `TRAFFIC_SIGN` / `TRAFFIC_LIGHT` | oriented box | `Signs.json` / `Lights.json` | sign class string in `attributes.cls` |
+| `POLE` | point | `Poles.json` | n/a |
+| `CONSTRUCTION_OBSTACLE` / `CONSTRUCTION_SITE` | point/line/polygon | `CS_Obstacles_*.json` / `Construction_Sites.json` | n/a |
+| `RELATION` | (degenerate point) | `Relations.json` | relation class in attributes |
+
+Per-class confidence thresholds in `configs/pipeline.yaml` are keyed by `kind` first, falling back to `element_type.value`. See [confidence/README.md](../confidence/README.md).
+
+## Adding a new element type or class
+
+1. **New `kind` (most common)**: just add a default threshold under `configs/pipeline.yaml > confidence.thresholds`. Heads emit `MapElement(element_type=<umbrella>, attributes={"kind": "<new_class>"})`. For per-class fine-tuning, see the per-class classifier in [branches/ground/heads/_classifier.py](../branches/ground/heads/_classifier.py).
+2. **New `ElementType` (rare)**: add the variant to [element_types.py](element_types.py), update `GROUND_TYPES` / `AERIAL_TYPES`, add a default threshold, update relevant exporter mapping tables.
+3. **New on-disk class name from a different dataset**: add the mapping to that dataset's taxonomy module under [loaders/taxonomies/](../loaders/taxonomies/) — see [loaders/README.md](../loaders/README.md#per-dataset-taxonomy).
+4. Have the `schema-keeper` agent map dependents before merging.

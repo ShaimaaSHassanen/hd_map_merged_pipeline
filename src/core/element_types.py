@@ -2,18 +2,24 @@ from enum import Enum
 
 
 class ElementType(str, Enum):
-    """Canonical catalog of map element types the pipeline can detect, fuse, score, and export.
+    """Canonical catalog of map element shapes the pipeline can detect, fuse, score, and export.
 
-    Mirrors the on-disk 3DHD HD_Map/*.json schema. New types must be added here before they can
-    flow through the pipeline (heads declare which types they emit; exporters declare which they
-    map). String-valued so values are stable across serialization.
+    Mirrors the on-disk 3DHD HD_Map/*.json schema as geometry-shape umbrellas:
+    - ``MARKING_LINE`` covers all polylines from ``Markings_Line.json`` (solid lines, dashed
+      lines, stop lines, double-solid, …). Sub-class lives in ``MapElement.attributes.kind``.
+    - ``MARKING_POLYGON`` covers all polygons from ``Markings_Polygon_*.json`` (arrows,
+      zebra crossings, chevrons, text, symbols, negations). Sub-class lives in
+      ``MapElement.attributes.kind``.
+    - ``CURB`` covers polylines from ``Curbs.json``.
+    - ``LANE`` is reserved for lane centerlines emitted by the future deterministic
+      ``lane_inference/`` post-processor; no head emits it directly.
+
+    String-valued so values are stable across serialization.
     """
 
     # 2.5D ground elements (BEV branch)
-    LANE_MARKING = "lane_marking"
+    MARKING_LINE = "marking_line"
     MARKING_POLYGON = "marking_polygon"
-    STOP_LINE = "stop_line"
-    ZEBRA_CROSSING = "zebra_crossing"
     CURB = "curb"
     LANE = "lane"
 
@@ -30,10 +36,8 @@ class ElementType(str, Enum):
 
 GROUND_TYPES = frozenset(
     {
-        ElementType.LANE_MARKING,
+        ElementType.MARKING_LINE,
         ElementType.MARKING_POLYGON,
-        ElementType.STOP_LINE,
-        ElementType.ZEBRA_CROSSING,
         ElementType.CURB,
         ElementType.LANE,
     }

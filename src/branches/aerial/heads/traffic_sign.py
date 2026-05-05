@@ -25,8 +25,7 @@ class TrafficSignHead(AerialHead):
         raise NotImplementedError("TrafficSignHead inference not implemented yet")
 
     def compute_loss(self, features: Any, sample: Sample) -> torch.Tensor:
-        if not sample.has_gt:
-            raise ValueError("TrafficSignHead.compute_loss requires sample.gt_elements")
+        sample.require_gt(where="TrafficSignHead.compute_loss")
         raise NotImplementedError("TrafficSignHead loss not implemented yet")
 
 

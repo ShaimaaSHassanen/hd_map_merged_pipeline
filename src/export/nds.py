@@ -22,15 +22,13 @@ log = logging.getLogger(__name__)
 
 
 _ELEMENT_TYPE_TO_NDS_LAYER: dict[ElementType, str] = {
-    ElementType.LANE_MARKING: "lane.attributes",
-    ElementType.STOP_LINE: "lane.markings",
-    ElementType.ZEBRA_CROSSING: "lane.markings",
+    ElementType.MARKING_LINE: "lane.markings",
+    ElementType.MARKING_POLYGON: "lane.markings",
     ElementType.CURB: "lane.boundaries",
     ElementType.LANE: "road.geometry",
     ElementType.TRAFFIC_SIGN: "road.signs",
     ElementType.TRAFFIC_LIGHT: "road.signs",
     ElementType.POLE: "road.poles",
-    ElementType.MARKING_POLYGON: "lane.markings",
     ElementType.CONSTRUCTION_OBSTACLE: "road.obstacles",
     ElementType.CONSTRUCTION_SITE: "road.obstacles",
     ElementType.RELATION: "road.relations",

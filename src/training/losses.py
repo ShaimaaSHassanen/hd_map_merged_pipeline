@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import torch
-from torch import nn
 from torch.nn import functional as F
 
 
@@ -48,4 +47,52 @@ def dice_loss(
     return loss
 
 
-__all__ = ["dice_loss", "focal_loss", "smooth_l1"]
+def dice_bce_loss(logits: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+    """Dice + BCE for binary segmentation. Generic — used by every per-pixel binary detector
+    head (curbs, marking_line_detector, marking_polygon_detector, …).
+    """
+    bce = F.binary_cross_entropy_with_logits(logits, target)
+    probs = torch.sigmoid(logits)
+    dice = dice_loss(probs, target)
+    return bce + dice
+
+
+def masked_per_class_bce(
+    per_class_logits: dict[str, torch.Tensor],
+    per_class_targets: dict[str, torch.Tensor],
+    gate_target: torch.Tensor,
+) -> torch.Tensor:
+    """Per-class BCE gated by a binary mask. Generic detect-then-classify loss.
+
+    For every class in ``per_class_logits``, computes ``BCE(logits, target)`` per pixel, then
+    multiplies by the gate mask (e.g. the detector's *target* mask, so background pixels don't
+    flood the gradient — only pixels where the detector should fire contribute to the
+    classifier loss). Returns the mean across classes.
+
+    ``per_class_logits`` and ``per_class_targets`` must have matching keys. Tensor shapes:
+    - logits / targets per class: ``(B, 1, H, W)``
+    - gate_target: ``(B, H, W)`` (gets unsqueezed internally)
+
+    The gate's ``mask.sum().clamp(min=1.0)`` denominator handles the all-negatives edge case
+    (a sample with no positive detector pixels contributes 0 to the loss).
+    """
+    if not per_class_logits:
+        return torch.zeros((), device=gate_target.device, dtype=gate_target.dtype)
+    mask = (gate_target > 0.5).float().unsqueeze(1)
+    losses = []
+    for cls_name, logits in per_class_logits.items():
+        target = per_class_targets[cls_name].unsqueeze(1)
+        per_pixel = F.binary_cross_entropy_with_logits(logits, target, reduction="none")
+        masked = per_pixel * mask
+        denom = mask.sum().clamp(min=1.0)
+        losses.append(masked.sum() / denom)
+    return torch.stack(losses).mean()
+
+
+__all__ = [
+    "dice_bce_loss",
+    "dice_loss",
+    "focal_loss",
+    "masked_per_class_bce",
+    "smooth_l1",
+]

@@ -5,8 +5,6 @@ through end-to-end with `--dry-run`. See [README.md](README.md) for the implemen
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import torch
 
 from branches.aerial.backbone import AerialBackbone3D
@@ -35,19 +33,9 @@ class AerialBranch(Branch):
         )
 
     def compute_loss(self, sample: Sample) -> dict[str, torch.Tensor]:
-        if not sample.has_gt:
-            raise ValueError("compute_loss requires sample.gt_elements (training mode)")
+        sample.require_gt(where="AerialBranch.compute_loss")
         raise NotImplementedError(
             "AerialBranch.compute_loss is not implemented yet. See branches/aerial/README.md."
         )
-
-    def load_weights(self, ckpt_dir: Path) -> None:
-        ckpt_dir = Path(ckpt_dir)
-        for head_name, head in self.heads.items():
-            ckpt = ckpt_dir / self.name / f"{head_name}.pt"
-            if not ckpt.exists():
-                continue
-            head.load_state_dict(torch.load(ckpt, map_location="cpu"))
-
 
 __all__ = ["AerialBranch"]

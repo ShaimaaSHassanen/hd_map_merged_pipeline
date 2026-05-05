@@ -2,75 +2,136 @@
 
 Registry name: **`ground_2_5d`**.
 
-Operates on the 3-channel BEV image (intensity, max-z, min-z @ 0.05 m/px) to detect ground elements: lane markings, marking attributes/color, stop lines, and zebra crossings. Modeled after THMA's BEV branch (§"Automatic Ground Element Detection").
+Operates on the 3-channel BEV image (intensity, max-z, min-z @ 0.05 m/px) to detect ground elements: curbs and ground markings (lines, polygons, arrows, crossings, …). Modeled after THMA's BEV branch (§"Automatic Ground Element Detection"), with a **detect-then-classify** architecture so per-class fine-tuning doesn't disturb the shared detector or other classes.
+
+## Architecture: detect-then-classify
+
+Five heads, all sharing the SegFormer backbone's feature pyramid:
+
+```
+                BEV (1024×1024×3)
+                       │
+                       ▼
+              SegFormer (MiT-B2)
+                       │
+                       ▼
+              feature pyramid F1..F4
+                       │
+   ┌───────────────────┼────────────────────┐
+   ▼                   ▼                    ▼
+curbs       marking_line_detector   marking_polygon_detector
+                       │                    │
+                       ▼                    ▼
+              marking_line_classifier   marking_polygon_classifier
+              (per-class binary         (per-class binary
+               sigmoids, indep weights)  sigmoids, indep weights)
+              · solid                   · pedestrian_crossing
+              · dashed                  · chevron
+              · stop_line               · arrow_left
+                                        · arrow_straight
+                                        · arrow_right
+                                        · arrow_straight_left
+                                        · arrow_straight_right
+                                        · arrow_deflection_left
+                                        · arrow_deflection_right
+                                        · arrow_left_right
+```
+
+**Key invariant** (the [_classifier.py](heads/_classifier.py) `PerClassClassifier`): each per-class head is its own `nn.Conv2d(C, 1, 1)`. Independent weights; **no softmax coupling**. Adding a new class registers a new sub-module + fine-tunes only its weights. Detector and existing class classifiers stay frozen.
 
 ## Heads
 
-| Registry name | File | Element types | Description |
+| Registry name | File | Element type | What it emits / does |
 |---|---|---|---|
-| `ground_2_5d:lane_marking` | [heads/lane_marking.py](heads/lane_marking.py) | `LANE_MARKING` | Lane line types — solid / dashed / bike / pedestrian polylines |
-| `ground_2_5d:marking_attributes` | [heads/marking_attributes.py](heads/marking_attributes.py) | `LANE_MARKING`, `MARKING_POLYGON` | Color (white / yellow), subtype, dashed/solid |
-| `ground_2_5d:stop_line_zebra` | [heads/stop_line_zebra.py](heads/stop_line_zebra.py) | `STOP_LINE`, `ZEBRA_CROSSING` | Polygon ground markings |
+| `ground_2_5d:curbs` | [heads/curbs.py](heads/curbs.py) | `CURB` | Single binary detector over `Curbs.json` (high + low). |
+| `ground_2_5d:marking_line_detector` | [heads/marking_line.py](heads/marking_line.py) | `MARKING_LINE` | Binary mask: "any line-shaped marking pixel". Gates the classifier's loss. |
+| `ground_2_5d:marking_line_classifier` | [heads/marking_line.py](heads/marking_line.py) | `MARKING_LINE` (with `attributes.kind`) | Per-class: `solid`, `dashed`, `stop_line`. |
+| `ground_2_5d:marking_polygon_detector` | [heads/marking_polygon.py](heads/marking_polygon.py) | `MARKING_POLYGON` | Binary mask: "any polygon-shaped marking pixel". |
+| `ground_2_5d:marking_polygon_classifier` | [heads/marking_polygon.py](heads/marking_polygon.py) | `MARKING_POLYGON` (with `attributes.kind`) | Per-class: `pedestrian_crossing`, `chevron`, 8 arrow types. |
+
+### Why `stop_line` is under the line classifier (not polygon)
+
+3DHD stores `stop_line` as a polygon in `Markings_Polygon_Ordinary.json`. We promote it to a centerline polyline at parse time (in [loaders/hd_map.py](../../loaders/hd_map.py) via the taxonomy's `polygon_to_line_kinds` rule) and route it through `marking_line_*`. Reasons:
+
+- A stop line is visually a thick solid line oriented perpendicular to driving direction — it shares features with `solid` lines.
+- Putting it under the line detector means more training data for that detector and simpler classifier output (a single class can be predicted by orientation + thickness).
+- The original polygon vertices are preserved on `attributes.source_polygon_utm` for fidelity.
+
+The polygon dataset's stop_line is the only conversion of this kind today. To add another (e.g. a future dataset stores `chevron` as polylines), update that dataset's taxonomy.
 
 ## Configuration — `configs/branches/ground.yaml`
 
 | Key | Default | Meaning |
 |---|---|---|
 | `name` | `ground_2_5d` | Branch registry name |
-| `backbone_variant` | `MiT-B2` | SegFormer variant (`MiT-B0`/`B1`/`B2`/`B3`/`B4`/`B5`) |
-| `enabled_heads` | `[lane_marking, marking_attributes, stop_line_zebra]` | Which heads to instantiate |
-| `heads.<name>.enabled` | `true` | Per-head opt-in (future per-head hyperparams nested here) |
+| `backbone_variant` | `MiT-B2` | SegFormer encoder variant |
+| `enabled_heads` | `[curbs, marking_line_detector, marking_line_classifier, marking_polygon_detector, marking_polygon_classifier]` | Which heads to instantiate |
+| `heads.<name>.enabled` | `true` | Per-head opt-in |
+| `heads.marking_line_classifier.classes` | `[solid, dashed, stop_line]` | Per-class binary heads to register |
+| `heads.marking_polygon_classifier.classes` | (10 classes — see config) | Per-class binary heads to register |
+
+Per-class confidence thresholds live in `configs/pipeline.yaml > confidence.thresholds` keyed by `kind`. See [confidence/README.md](../../confidence/README.md).
 
 ## Implementation plan
 
 ### Backbone
 
-[backbone.py](backbone.py) — **SegFormer** (Xie et al. 2021), MiT-B2 default. THMA argues SegFormer's hierarchical transformer encoder + lightweight MLP decoder gives larger receptive fields than CNN encoders without the cost. Fixed input size: BEV at 1024×1024×3.
-
-Output: a feature pyramid `[F1, F2, F3, F4]` at strides 4, 8, 16, 32 (channels e.g. 64, 128, 320, 512). Heads concatenate / interpolate as needed.
+[backbone.py](backbone.py) — **SegFormer** (MiT-B2 default). MVP: wrap HuggingFace `transformers.SegformerModel` (ImageNet-pretrained) with a small MLP decoder mimicking THMA's "lightweight MLP decoder". Output: per-pixel feature map at full resolution.
 
 ### Pre-training schedule (THMA-style)
 
-1. **Self-supervised pre-training (MAE)** — train an encoder–decoder masked autoencoder on a large pool of unlabeled BEV crops (3DHD covers >127 km of road; also pull from the production data once available). Random patch masking (75%), pixel-recon loss. After pre-training, discard the decoder and keep the encoder weights as backbone init.
-2. **Weakly-supervised fine-tune** — train on noisy labels generated from single-trajectory 3DHD samples (no multi-pass merging). Loss tolerates label noise (e.g. label smoothing, generalized Dice).
-3. **Supervised fine-tune** — train on the full multi-pass 3DHD HD_Map labels. Per-head losses summed with learned task weights.
+1. **Self-supervised (MAE)** — masked-patch reconstruction on unlabeled BEV crops. Discard the decoder; keep the encoder weights.
+2. **Weakly-supervised** — train on noisy single-trajectory labels with label-noise-tolerant losses.
+3. **Supervised** — full multi-pass HD_Map labels. Multi-task loss with per-head weights.
 
-`training/trainer_2_5d.py` orchestrates these as configurable phases.
+[../../training/trainer_ground.py](../../training/trainer_ground.py) orchestrates the phases.
 
-### Per-head decoders
+### Detectors
 
-Each head is a lightweight MLP-decoder branch that consumes the SegFormer feature pyramid:
+Each detector is a small MLP/conv head on the SegFormer feature pyramid producing a single-channel logit map at full resolution. Loss: `Dice + BCE`.
 
-- **Lane Marking** — semantic segmentation mask + a vectorization step (e.g. polyline fitting via least-squares per connected component) to emit `Polyline3D` elements.
-- **Marking Attributes** — classification head conditioned on lane-marking outputs (one feature vector per detected marking, predicts color + subtype). Stores results in `MapElement.attributes`.
-- **Stop Line / Zebra** — instance segmentation → polygon contour extraction → `Polygon3D` elements.
+### Per-class classifiers
 
-### Loss
+Each classifier is a `PerClassClassifier` ([heads/_classifier.py](heads/_classifier.py)) with one `Conv2d(C, 1, 1)` per class. Independent weights. Loss: per-class focal-BCE, **masked to detector-positive pixels** so unrelated background pixels don't flood the gradient.
 
-Multi-task loss with learned per-head weights (`L = Σ wᵢ Lᵢ`). Per-head:
-- Segmentation heads: `Dice + CE`
-- Classification head: `weighted CE`
-- Vectorization step: training-time L1 on polyline endpoints + Chamfer distance on intermediate vertices.
+### Inference flow
 
-### Confidence
+1. Backbone → feature pyramid.
+2. Detector → binary mask → connected components = candidate instances.
+3. Per-instance, run all per-class classifiers; per-class score = mean over instance pixels.
+4. Argmax (with per-class threshold) assigns the instance's `kind`.
+5. Rasterize instance back to polyline (line) / polygon (polygon), back-project to UTM via `Sample.sample_pose`, emit `MapElement`.
 
-Per-pixel softmax max → mean over each detected element's mask. `MapElement.confidence` ∈ [0, 1].
+### Adding a new ground-marking class
 
-### Inference geometry
+```bash
+# 1. Add to the appropriate classifier's class list in configs/branches/ground.yaml.
+# 2. Add a per-class threshold to configs/pipeline.yaml > confidence.thresholds.
+# 3. (If needed) add a kind mapping to the dataset's taxonomy under loaders/taxonomies/.
+# 4. Fine-tune only the new class's classifier weights:
+python scripts/train_head.py --config configs/training/finetune_head.yaml \
+    branch=ground_2_5d head=marking_line_classifier \
+    head.new_class=double_solid
+```
 
-Heads emit `MapElement.geometry` in the **VRF** frame initially. The branch back-projects into UTM using `Sample.sample_pose` (yaw + UTM translation) before returning to the runner. WGS84 lat/lon is computed lazily by exporters (see `loaders/coords.py`).
+The detector and existing classifiers stay frozen; only the new class's `Conv2d` learns. See [_classifier.py::PerClassClassifier.freeze_all_except](heads/_classifier.py).
 
 ## What's wired today
 
-- `GroundBranch` skeleton + 3 head skeletons, all registered to the registry.
-- `forward` and `compute_loss` raise `NotImplementedError` with pointers to this README.
-- Trainer plumbing in [training/trainer_2_5d.py](../../training/trainer_2_5d.py) is wired but stops at the model-forward step (training smoke test passes with `--dry-run`).
+- [backbone.py](backbone.py) — `SegFormerBackbone` over HuggingFace `transformers.SegformerModel` (MiT-B0…B5, ImageNet-pretrained by default) + all-MLP decoder. Returns `(B, decoder_channels, H, W)` at input resolution.
+- [targets.py](targets.py) — UTM → VRF → BEV-pixel rasterizer. `build_targets_batch(samples, line_classes, poly_classes)` returns the per-head and per-class binary masks the trainer feeds into the losses. Frame matches `data/transforms/bev_project.project_to_bev`.
+- [heads/_classifier.py](heads/_classifier.py) — `PerClassClassifier` shared helper with `add_class` / `freeze_class` / `freeze_all_except`.
+- [heads/base.py](heads/base.py) — `GroundHead` with `branch_name` class attr + `bev_pixel_to_utm` static method (inverse of `targets.utm_to_bev_pixels`); `elements_from_mask` MVP polyline extractor used by all 5 heads' `forward_inference`.
+- [heads/curbs.py](heads/curbs.py), [heads/marking_line.py](heads/marking_line.py), [heads/marking_polygon.py](heads/marking_polygon.py) — all 5 heads (`curbs`, `marking_line_detector`, `marking_line_classifier`, `marking_polygon_detector`, `marking_polygon_classifier`) implemented as 1×1 convs on the SegFormer feature map. Detectors share `training.losses.dice_bce_loss`; per-class classifiers share `training.losses.masked_per_class_bce` (gated by the detector target).
+- [branch.py](branch.py) — `forward(sample)` runs the single-sample inference path; `forward_batch(bev)` runs the dense backbone+heads on a batched BEV tensor; `compute_loss_batch(samples)` rasterizes targets and returns `{head_name: scalar_tensor}` ready for `loss.backward()`. `compute_loss(sample)` delegates to the batch path.
+- `transformers` is in [environment.yml](../../../environment.yml).
+- Smoke tests under `tests/branches/` exercise the backbone forward, per-class classifier independence, and a single supervised step that reduces loss vs. its initial value.
 
 ## What's left
 
-Replace the `NotImplementedError` bodies in:
-- [backbone.py](backbone.py) — SegFormer encoder + MLP decoder
-- [heads/lane_marking.py](heads/lane_marking.py) — segmentation + polyline fitting
-- [heads/marking_attributes.py](heads/marking_attributes.py) — classifier + attribute fill-in
-- [heads/stop_line_zebra.py](heads/stop_line_zebra.py) — instance segmentation + polygon extraction
-- [branch.py](branch.py) — `forward` (run backbone, dispatch to enabled heads, concat results) and `compute_loss` (sum per-head losses)
+- `forward_inference` polyline extraction is the coarse `elements_from_mask` MVP (bounding-box → 2-vertex polyline). Real skeletonization → polyline tracing is follow-up work.
+- Per-head loss weights from `configs/training/train_ground.yaml > loss_weights` are not yet applied in `compute_loss_batch` — the trainer currently sums losses uniformly.
+- `BranchTrainer.fit()` still iterates per-sample inside the batch loop; switching it to call `compute_loss_batch` directly is the next refactor (see [training/README.md](../../training/README.md)).
+- `GroundTrainer.validate()` is still a stub — real per-class precision/recall/F1 against val GT not implemented.
+- MAE pre-training and weakly-supervised pre-training inner loops still raise `NotImplementedError` in [trainer_ground.py](../../training/trainer_ground.py).
+- No real smoke train on 3DHD has been run yet; gradient flow has only been verified on synthetic samples.
