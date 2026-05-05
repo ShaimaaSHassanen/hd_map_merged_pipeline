@@ -1,0 +1,35 @@
+# Training schedule for the 2.5D ground branch.
+# Run as:
+#   python scripts/train_ground.py --config configs/training/train_ground.yaml --phase mae
+#   python scripts/train_ground.py --config configs/training/train_ground.yaml --phase weakly_supervised
+#   python scripts/train_ground.py --config configs/training/train_ground.yaml --phase supervised
+
+dataset:
+  name: three_dhd
+  root: ${oc.env:HD_MAP_DATASET_ROOT}
+  split: train
+  crs: "EPSG:32632"
+
+val_dataset:
+  name: three_dhd
+  root: ${oc.env:HD_MAP_DATASET_ROOT}
+  split: val
+  crs: "EPSG:32632"
+
+branch:
+  name: ground_2_5d
+  enabled_heads: [lane_marking, marking_attributes, stop_line_zebra]
+  backbone_variant: MiT-B2
+
+trainer:
+  epochs: 10
+  batch_size: 2
+  num_workers: 0
+  learning_rate: 2e-4
+  weight_decay: 0.0
+  grad_clip: 5.0
+  ckpt_dir: ${oc.env:HD_MAP_CHECKPOINT_DIR,./checkpoints}
+  log_every_n_steps: 50
+  val_every_n_epochs: 1
+  max_iters: null
+  dry_run: false

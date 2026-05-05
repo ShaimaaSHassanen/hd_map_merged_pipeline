@@ -1,0 +1,49 @@
+# End-to-end pipeline configuration consumed by `scripts/run_inference.py`.
+# Override at the CLI with Hydra-style dotted keys, e.g.
+#   python scripts/run_inference.py --config configs/pipeline.yaml dataset.split=test
+#
+# `skip_branch_inference: true` lets the foundation smoke test produce empty exports without
+# hitting NotImplementedError in branch.forward(). Flip to false once branches are implemented.
+
+dataset:
+  name: three_dhd
+  root: ${oc.env:HD_MAP_DATASET_ROOT}
+  split: test
+  crs: "EPSG:32632"
+  pose_min_spacing_m: 2.0
+  voxel_size_m: 0.4
+  max_points_per_voxel: 100
+  bin_scale: 1000.0
+  bin_offset_x: 500000.0
+  bin_offset_y: 5000000.0
+  bin_offset_z: 0.0
+
+branches:
+  - name: ground_2_5d
+    enabled_heads: [lane_marking, marking_attributes, stop_line_zebra]
+  - name: aerial_3d
+    enabled_heads: [traffic_sign, pole, construction]
+
+exporters: [lanelet2, nds]
+
+confidence:
+  default: 0.7
+  thresholds:
+    traffic_sign: 0.85
+    traffic_light: 0.85
+    pole: 0.75
+    lane_marking: 0.65
+    stop_line: 0.7
+    zebra_crossing: 0.7
+    construction_obstacle: 0.6
+    construction_site: 0.6
+    marking_polygon: 0.7
+    curb: 0.7
+    lane: 0.75
+    relation: 0.8
+
+fusion:
+  distance_threshold_m: 0.5
+
+out_dir: outputs/run_001
+skip_branch_inference: true  # flip to false when branches are implemented

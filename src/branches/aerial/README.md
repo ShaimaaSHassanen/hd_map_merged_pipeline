@@ -1,0 +1,84 @@
+# `branches/aerial/` — 3D aerial branch
+
+Registry name: **`aerial_3d`**.
+
+Operates on the 40 cm cubic voxel grid to detect aerial / vertical elements: traffic signs (incl. vertically stacked stacks), pole-like objects (lampposts, trees, bollards, pillars), and construction obstacles (cones, fences, delineators, site outlines). Inspired by 3DHDNet (Plachetka et al. 2022).
+
+## Heads
+
+| Registry name | File | Element types | Description |
+|---|---|---|---|
+| `aerial_3d:traffic_sign` | [heads/traffic_sign.py](heads/traffic_sign.py) | `TRAFFIC_SIGN` | Sign detection w/ vertical-stack disambiguation |
+| `aerial_3d:pole` | [heads/pole.py](heads/pole.py) | `POLE` | Lampposts, trees, bollards, pillars |
+| `aerial_3d:construction` | [heads/construction.py](heads/construction.py) | `CONSTRUCTION_OBSTACLE`, `CONSTRUCTION_SITE` | Cones, fences, delineators, site outlines |
+
+## Configuration — `configs/branches/aerial.yaml`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `name` | `aerial_3d` | Branch registry name |
+| `voxel_size_m` | `0.4` | Cubic voxel edge in meters (3DHDNet §IV-A) |
+| `max_points_per_voxel` | `100` | Cap K per voxel; encoder pads up to this |
+| `enabled_heads` | `[traffic_sign, pole, construction]` | Which heads to instantiate |
+| `heads.<name>.enabled` | `true` | Per-head opt-in (future per-head hyperparams nested here) |
+
+## Implementation plan
+
+### Encoder
+
+[encoder.py](encoder.py) — voxel feature encoder (3DHDNet §IV-A). Two-stage:
+1. 1×1 2D conv (`in=10, out=128`) → max along the points-per-voxel axis → repeat → concat → 1×1 conv (`in=256, out=256`) → max → scatter back into a dense `(Nx, Ny, Nz, 256)` voxel grid.
+2. Per-point input is augmented with `(intensity, x, y, z, x - mean_x, y - mean_y, z - mean_z, x - voxel_center_x, y - voxel_center_y, z - voxel_center_z)` — 10 features.
+
+`max_points_per_voxel` defaults to 100 (3DHDNet uses K=100). Voxel size 40 cm cubic (configurable).
+
+### Backbone
+
+[backbone.py](backbone.py) — 3D U-Net.
+- **Down**: 3 blocks with `(3, 5, 5)` 3D-conv layers and `(64, 128, 256)` channels; strides `(2, 2, 2)` between blocks.
+- **Up**: 3 transposed-conv blocks back to original resolution, output 256 channels each.
+- All-3D throughout — preserves vertical-stack discrimination (the whole point vs PointPillars / VoxelNet which collapse the z-axis).
+- Final concatenation across upsample resolutions yields a feature volume of `(Nx, Ny, Nz, 768)` consumed by heads.
+
+### Detection / regression heads
+
+Per-element 1×1×1 3D conv on the feature volume, producing one anchor per voxel:
+- **Existence**: 1 channel sigmoid.
+- **Regression**: 7 channels (Δx_pos, Δy_pos, Δz_pos, h, w, sin(2φ), cos(2φ)) per 3DHDNet Eqs. (1)-(3).
+
+For traffic signs, the 2-encoded yaw avoids the front/back ambiguity (LiDAR alone can't tell). For poles, only apex + base are predicted; yaw isn't used. For construction obstacles, mixed geometry — the head emits per-element type accordingly.
+
+### Knowledge distillation (THMA Eqs. 2–4)
+
+A teacher pass produces high-confidence (`S_h`) and low-confidence (`S_l`) outputs. Refined GT is `S_r = (S_g ∩ S_l) ∪ S_h` — drop GT entries the teacher missed AND keep the teacher's own confident detections that GT lacks. Implemented in [training/trainer_3d.py](../../training/trainer_3d.py) as a `DistillTrainer` wrapper around the standard student-only trainer.
+
+### Loss
+
+- **Existence**: focal loss (Lin et al. 2017) — `α=0.25, β=2`. Handles class imbalance.
+- **Regression**: smooth L1 (Huber) on the 7 regression channels.
+- Combined: `L = w_existence · L_focal + w_reg · L_smooth_l1`. Default `w_existence=2/3, w_reg=1/3` per 3DHDNet §IV-C.
+
+### Confidence
+
+Per-anchor sigmoid existence × NMS-survival flag → ∈ [0, 1]. NMS uses 3DHDNet's "DtL + z-overlap" criterion (line-segment-distance for the planar component, vertical-overlap for stacked signs).
+
+### Inference geometry
+
+Heads emit `MapElement.geometry` in VRF (the voxel grid is VRF-anchored). The branch back-projects to UTM using `Sample.sample_pose` before returning.
+
+## What's wired today
+
+- `AerialBranch` skeleton + 3 head skeletons, all registered.
+- `forward` / `compute_loss` raise `NotImplementedError` with pointers to this README.
+- Trainer plumbing in [training/trainer_3d.py](../../training/trainer_3d.py) is wired but stops at the model-forward step.
+
+## What's left
+
+Replace the `NotImplementedError` bodies in:
+- [encoder.py](encoder.py) — two-stage 2D-conv → max → scatter
+- [backbone.py](backbone.py) — 3D U-Net (down/up blocks, channel mults from the paper)
+- [heads/traffic_sign.py](heads/traffic_sign.py) — anchor-based existence + regression head
+- [heads/pole.py](heads/pole.py) — apex-base regression head
+- [heads/construction.py](heads/construction.py) — multi-geometry head (point + line + polygon)
+- [branch.py](branch.py) — `forward` (encoder → backbone → enabled heads → flatten + back-project), `compute_loss` (sum focal + smooth-L1 per head)
+- Knowledge-distillation wrapper in `training/trainer_3d.py`

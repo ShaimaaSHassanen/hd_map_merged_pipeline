@@ -1,0 +1,28 @@
+# 3DHD CityScenes dataset config — training/dev mode (full GT HD map).
+# Used by `scripts/prepare_dataset.py`, `scripts/train_*.py`, and inference when
+# `--dataset three_dhd` is passed.
+
+name: three_dhd
+root: ${oc.env:HD_MAP_DATASET_ROOT}
+split: train
+crs: "EPSG:32632"           # UTM32N — Hamburg, Germany (3DHD's native frame)
+pose_min_spacing_m: 2.0     # 3DHDNet §III-C
+voxel_size_m: 0.4
+max_points_per_voxel: 100
+enable_voxelization: true
+enable_bev: true
+
+# .bin tile coordinate scaling (3DHD defaults)
+bin_scale: 1000.0
+bin_offset_x: 500000.0
+bin_offset_y: 5000000.0
+bin_offset_z: 0.0
+
+# VRF crop extents (3DHDNet §III-C)
+crop:
+  x_min: -10.0
+  x_max: 50.8
+  y_min: -20.0
+  y_max: 20.0
+  z_min: -2.0
+  z_max: 7.6

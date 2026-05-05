@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Env
+.env
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Project artifacts
+checkpoints/
+outputs/
+logs/
+review_queue/
+training_db/
+*.log
+
+# Datasets are external — never commit
+data/raw/
+data/processed/
+*.bin
+!tests/**/*.bin

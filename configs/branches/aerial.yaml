@@ -1,0 +1,18 @@
+# Aerial branch (3D PC) configuration.
+
+name: aerial_3d
+voxel_size_m: 0.4
+max_points_per_voxel: 100
+
+enabled_heads:
+  - traffic_sign
+  - pole
+  - construction
+
+heads:
+  traffic_sign:
+    enabled: true
+  pole:
+    enabled: true
+  construction:
+    enabled: true

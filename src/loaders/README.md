@@ -1,0 +1,112 @@
+# `loaders/` — native readers for the on-disk dataset format
+
+All on-disk formats from 3DHD CityScenes (and our compatible production format) are implemented natively in this directory. **No dependency on the external 3dhd_devkit.**
+
+## Modules
+
+| File | Reads | Returns |
+|---|---|---|
+| [pointcloud_tile.py](pointcloud_tile.py) | `HD_PointCloud_Tiles/HH_NNN.bin` | `dict[str, np.ndarray]` (`x, y, z, intensity, is_ground`) |
+| [tile_index.py](tile_index.py) | `HD_Map_MetaData/HDPC_TileDefinition.json` | `TileIndex` (planar-point → tile name lookup via STRtree) |
+| [hd_map.py](hd_map.py) | `HD_Map/*.json` (16 files) | `HDMap` (`MapElement` list + spatial index) |
+| [trajectory.py](trajectory.py) | `Trajectories/<run>/<run>.json` | `list[Pose]` |
+| [split_index.py](split_index.py) | `Dataset/{train,val,test}.json` (3DHD) or `samples.json` (production) | `list[SamplePose]` |
+| [bev_image.py](bev_image.py) | `HD_BEV/<run>/<ID:06d>.png` (PNG) **or** projects from `PointCloud` | `np.ndarray (1024, 1024, 3) uint8` |
+| [coords.py](coords.py) | — | `CRSConverter` (used only by custom adapters; built-ins assume on-disk == working CRS) |
+
+## Coordinate systems
+
+The pipeline operates in a metric, planar CRS — voxelization (40 cm), BEV projection (0.05 m/px), and VRF crops are all in meters. Geographic lat/lon is never accepted internally; the `.bin` format is intrinsically planar (int32-scaled).
+
+Each dataset config declares **one** CRS — the frame the dataset returns and the pipeline operates in. Built-in adapters assume the on-disk `.bin` tiles are in this same CRS:
+
+| Source | CRS | Spec passed to `read_tile` |
+|---|---|---|
+| 3DHD CityScenes (Hamburg) | `EPSG:32632` (UTM32N) | `BinTileSpec.three_dhd()` (default) |
+| Production — Qatar | `EPSG:32639` (UTM39N) | `BinTileSpec.utm_zone(39, "N")` |
+| Production — lat/lon at capture | not supported on disk | project to UTM at capture time, then pick the matching `BinTileSpec.utm_zone(...)` |
+
+```yaml
+# configs/dataset/3dhd_cityscenes.yaml
+crs: "EPSG:32632"
+
+# configs/dataset/production.yaml (Qatar)
+crs: "EPSG:32639"
+```
+
+If you genuinely need in-pipeline projection (e.g. tiles in one CRS, working frame in another), write a custom dataset adapter that constructs a `CRSConverter` ([coords.py](coords.py)) explicitly in `__getitem__`. The built-in adapters skip this step for simplicity.
+
+## On-disk format spec
+
+### Point-cloud tile (`.bin`)
+
+Structure-of-arrays binary. All little-endian. Scale and offsets are dataset-specific; pass a `BinTileSpec` to `read_tile` to choose them.
+
+| Field | Dtype | Bytes per point | Decoding |
+|---|---|---|---|
+| `n_points` (header) | `<u4` | 4 (once) | Number of points in this tile |
+| `x` | `<i4` | 4 | `x_int / spec.scale + spec.offset_x` |
+| `y` | `<i4` | 4 | `y_int / spec.scale + spec.offset_y` |
+| `z` | `<i4` | 4 | `z_int / spec.scale + spec.offset_z` |
+| `intensity` | `<u2` | 2 | Reflection intensity, `i / 2**16` → [0, 1] |
+| `is_ground` | `u1` | 1 | Ground-classification flag (bool) |
+
+Total file size = `4 + n_points * 15` bytes.
+
+`BinTileSpec.three_dhd()` provides the 3DHD defaults (`scale=1000`, `offset_x=500_000`, `offset_y=5_000_000`, CRS UTM32N). For other UTM zones use `BinTileSpec.utm_zone(N, "N"|"S")`.
+
+### `HDPC_TileDefinition.json`
+
+```json
+[{"name": "HH_001", "points_utm": [[x1, y1], [x2, y2], ...]}, ...]
+```
+
+Each entry's `points_utm` is a closed polygon footprint of one tile in UTM32N.
+
+### Sample / split files
+
+`Dataset/{train,val,test}.json` (3DHD) and `samples.json` (production) share the same per-entry schema:
+
+```json
+{"ID": 1, "run_name": "OP_1",
+ "loc_data": {"Latitude_deg": 53.549, "Longitude_deg": 9.979, "Altitude_m": 56.5,
+              "Yaw_deg": 161.49, "X_m": 564929.23, "Y_m": 5933808.76},
+ "bev_path": "HD_BEV/OP_1/000001.png"}
+```
+
+`bev_path` is optional. If absent or the PNG is missing, the BEV loader projects from the point cloud at runtime.
+
+### HD_Map JSON files
+
+Each file holds a JSON list. Per-entry keys vary by element type — see [hd_map.py](hd_map.py)'s `_FILE_PARSERS` for the per-file mapping. Common patterns:
+
+- **Point + box** (Signs, Lights): `id, x_utm, y_utm, z_utm, yaw_utm, height, width, …`
+- **Polyline** (Curbs, Lanes_Ordinary, Markings_Line): `id, points_utm: [[x, y, z], ...], …`
+- **Polygon** (Markings_Polygon_*, Construction_Sites): `id, points_utm: [[x, y, z], ...], …`
+- **Point** (Poles, CS_Obstacles_Point): `id, x_utm, y_utm, z_utm, …`
+
+The element type is determined by the file name (not by an inline type field).
+
+### BEV PNG
+
+`HD_BEV/<run_name>/<ID:06d>.png` — 1024×1024 RGB. Per the THMA spec:
+- Channel R: reflection intensity, normalized to 0–255
+- Channel G: max-z elevation in the pixel's column, normalized to 0–255
+- Channel B: min-z elevation, normalized to 0–255
+- 0.05 m/pixel, image rotated so vehicle heading is "up"
+
+## Coordinate frames
+
+Everything in `io/` returns coordinates in **UTM32N** (the dataset's native frame). Conversion to:
+
+- **WGS84 lat/lon** — only at export time, via `pyproj` / `utm`.
+- **VRF** (vehicle reference frame, x-forward y-left z-up) — done in `data/transforms/crop.py`, not here.
+
+For production data captured in lat/lon/alt, project to UTM (Zone 39N for Qatar) at ingestion in your custom dataset adapter — never store lat/lon in `MapElement.geometry`.
+
+## Adding a new file format
+
+1. Add a new module here that returns a documented native type (numpy array, dataclass, or `MapElement` list).
+2. If the format is part of a new dataset variant, the dataset adapter (see [data/datasets/README.md](../data/README.md)) is the only consumer that needs to change. Branches/fusion/export remain untouched.
+3. Update the table at the top of this README.
+4. Add a smoke test under `tests/io/`.

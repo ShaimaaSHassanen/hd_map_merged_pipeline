@@ -1,0 +1,20 @@
+# Ground branch (2.5D BEV) configuration.
+# Heads listed under `enabled_heads` are instantiated by GroundBranch.__init__; the rest stay
+# registered but inactive. Add a new head by writing the file + decorator + config entry here.
+
+name: ground_2_5d
+backbone_variant: MiT-B2
+
+enabled_heads:
+  - lane_marking
+  - marking_attributes
+  - stop_line_zebra
+
+heads:
+  lane_marking:
+    enabled: true
+    # Future per-head hyperparams go here (channel counts, decoder depth, …).
+  marking_attributes:
+    enabled: true
+  stop_line_zebra:
+    enabled: true

@@ -1,0 +1,8 @@
+# Lanelet2 exporter options.
+# `source_crs` is the working CRS the pipeline runs in (UTM); the exporter projects to WGS84
+# at write time because Lanelet2 OSM-XML uses lat/lon nodes.
+
+name: lanelet2
+source_crs: "EPSG:32632"   # 3DHD default; set to EPSG:32639 for Qatar production
+output_extension: ".osm"
+include_attribute_tags: true   # write hd_map_pipeline:attr:* tags from MapElement.attributes

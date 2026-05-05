@@ -1,0 +1,18 @@
+# Per-head fine-tune driven by review feedback. Used by `scripts/train_head.py`.
+# Backbone is frozen; only the named head's parameters are updated.
+
+branch: ground_2_5d
+head: lane_marking
+
+training_db: outputs/run_001/training_db/labels.jsonl
+
+trainer:
+  epochs: 3
+  batch_size: 2
+  num_workers: 0
+  learning_rate: 5e-5            # smaller than from-scratch — light fine-tune
+  weight_decay: 0.0
+  grad_clip: 1.0
+  ckpt_dir: ${oc.env:HD_MAP_CHECKPOINT_DIR,./checkpoints}
+  max_iters: null
+  dry_run: false

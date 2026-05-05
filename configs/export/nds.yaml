@@ -1,0 +1,7 @@
+# NDS exporter options.
+# Currently a placeholder — emits a directory bundle with JSON shards per NDS layer. Replace
+# with real binary NDS encoding once the format mapping is finalized.
+
+name: nds
+output_dir_extension: ".nds"
+schema_version: "0.1.0"

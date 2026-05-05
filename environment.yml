@@ -1,0 +1,27 @@
+name: hdmp
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pytorch
+  - torchvision
+  - pytorch-cuda=12.1
+  - numpy
+  - shapely
+  - pillow
+  - tqdm
+  - pyproj
+  - utm
+  - pip
+  - pip:
+      - omegaconf
+      - hydra-core
+      - pydantic
+      - lxml
+      - loguru
+      - pytest
+      - pytest-cov
+      - ruff
+      - mypy
