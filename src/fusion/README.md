@@ -5,6 +5,26 @@ Two stages:
 1. **`build_unified_descriptor`** ([descriptor_fusion.py](descriptor_fusion.py)) — concatenate per-branch element lists into a single `UnifiedDescriptor` (THMA Eq. 1).
 2. **`deduplicate_across_branches`** ([deduplication.py](deduplication.py)) — drop elements detected by both branches (e.g. low signs near the ground-aerial boundary), keeping the higher-confidence one.
 
+## Concepts (Phase 1+ end state)
+
+Today's `fusion/` is a **post-processing layer**: branches independently produce `MapElement`s, and we merge + dedup after the fact. Phase 1 inverts this to **query-based fusion at the feature level** — the architectural shift that the rest of this README's Roadmap Tasks describes.
+
+- **Query** — a learnable vector `(D,)` representing "this is a thing of element-type X I'm looking for at slot N." Each head owns its own bank of queries (e.g. lane-marking head has 100 queries; sign head has 50). Queries are randomly initialized and updated during training to specialize on distinct instances of their element type.
+
+- **Cross-attention** — the operation that lets a query "look at" feature tensors from one or more branches and pull out the information it needs. Standard Transformer multi-head attention: queries are `Q`, branch features are `K` and `V`. After attention, each query has absorbed context from the modalities it cares about.
+
+- **`attend_to`** — the per-head list of modality names whose features participate as `K` / `V` in that head's cross-attention. Lane markings might `attend_to=["ground", "camera"]` (visible from above + close-up); poles might `attend_to=["aerial", "camera"]` (vertical structure + texture). **The single mechanism behind cross-modal selectivity** — change one list and a head's modality mix changes, no branch / trainer code touched.
+
+- **Decoder** — the module that turns a fused query vector into a structured `MapElement`. Per element type:
+  - Polyline decoder (`decoders/polyline.py`) — query → N vertices in BEV pixel space + per-vertex confidence (lane markings, curbs).
+  - Polygon decoder (`decoders/polygon.py`) — query → M vertices, closed loop (crosswalks, arrows).
+  - Point + attributes decoder (`decoders/point_attrs.py`) — query → 3D point + `(size_m, yaw_deg)` (signs, lights, poles).
+  - Lane-graph decoder (`decoders/lane_graph.py`) — query pairs → graph edge type (predecessor / successor / merge / split).
+
+- **Why this is a better factoring** — under query-based fusion, the *decoder* is the only part of the head that knows the element type's geometry; the *cross-attention* is reusable across all heads. Adding a new element type ≈ writing a new decoder + new query bank + setting `attend_to`. The branch never has to know.
+
+- **Why dedup stays** — query banks are independent per head, so two queries from different heads can collide on the same physical object (rare but possible). The legacy `deduplicate_across_branches` stays as a cheap final guard.
+
 ## Dedup rules
 
 Element-type-grouped greedy NMS by confidence:

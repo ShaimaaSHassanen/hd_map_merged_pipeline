@@ -39,17 +39,17 @@ graph LR
     KD -.->|pretrained init| AerialBackbone
     ImgNet -.->|pretrained init| CamBackbone
 
-    %% Modality dropout & Fusion
-    GroundBackbone & AerialBackbone & CamBackbone --> Dropout{Modality dropout}
+    %% Cross-modal fusion (with training-time modality dropout)
+    GroundBackbone & AerialBackbone & CamBackbone --> Fusion{Multi-modal fusion}
 
     subgraph "Query-Based Fusion"
-        Dropout --> QLane[Line marking queries<br/>attend: ground + cam]
-        Dropout --> QCurb[Curb queries<br/>attend: ground + aerial + cam]
-        Dropout --> QSign[Sign queries<br/>attend: aerial + cam]
-        Dropout --> QLight[Light queries<br/>attend: aerial + cam]
-        Dropout --> QPole[Pole queries<br/>attend: aerial + cam]
-        Dropout --> QArrow[Polygon marking queries<br/>attend: ground + cam]
-        Dropout --> QTopo[Road topology queries<br/>attend: ground + aerial]
+        Fusion --> QLane[Line marking queries<br/>attend: ground + cam]
+        Fusion --> QCurb[Curb queries<br/>attend: ground + aerial + cam]
+        Fusion --> QSign[Sign queries<br/>attend: aerial + cam]
+        Fusion --> QLight[Light queries<br/>attend: aerial + cam]
+        Fusion --> QPole[Pole queries<br/>attend: aerial + cam]
+        Fusion --> QArrow[Polygon marking queries<br/>attend: ground + cam]
+        Fusion --> QTopo[Road topology queries<br/>attend: ground + aerial]
     end
 
     %% Decoders, Exporting, and Fine-Tuning Subsection
@@ -77,7 +77,7 @@ graph LR
 
     %% Styling
     style PreProc fill:#f9f,stroke:#333,stroke-width:2px
-    style Dropout fill:#fcf,stroke:#333,stroke-width:2px
+    style Fusion fill:#fcf,stroke:#333,stroke-width:2px
     style Conf fill:#f9f,stroke:#333,stroke-width:2px
     style ChangeDet fill:#f9f,stroke:#333,stroke-width:2px
     style FineTune fill:#bbf,stroke:#333,stroke-width:2px
@@ -224,10 +224,84 @@ The root README is intentionally brief. Each subsystem has its own README with t
 | Pipeline | [src/pipeline/README.md](src/pipeline/README.md) | Runner stages + extension points |
 | Scripts | [scripts/README.md](scripts/README.md) | Every CLI script with example invocations |
 
-## Reference papers
+## Concepts at a glance
 
-- Tang et al. (2022). *THMA: Tencent HD Map AI System for Creating HD Map Annotations.* arXiv:2212.11123.
-- Plachetka et al. (2022). *3DHD CityScenes: High-Definition Maps in High-Density Point Clouds.*
+Skim this once and the section deep-dives read more easily. Concepts are grouped by where they live in the pipeline, in flow order. All terms describe the **end state** of the roadmap; phase-specific implementation details live in section READMEs.
+
+### Data ingestion
+
+- **Modality** — one kind of input data: BEV image, 3D LiDAR voxel grid, RGB camera frame. The pipeline is multi-modal — the same physical location is observed through several at once.
+- **`Sample`** — the unified per-frame data record. Holds pose + point cloud + voxel grid + BEV image + camera frames + (optional) GT labels. Both training data (3DHD CityScenes, with GT) and production data (raw captures, no GT) yield this same shape — branches and downstream stages don't care which.
+
+### Feature extraction
+
+- **Branch** — a per-modality feature extractor. A branch reads its modality from a `Sample`, runs a backbone, and outputs a feature tensor. Branches don't produce map elements directly — they produce features that heads consume. One branch per modality (`GroundBranch`, `AerialBranch`, `CameraBranch`).
+- **Backbone** — the trainable network inside a branch (SegFormer for ground, 3D U-Net for aerial, ResNet/ViT for camera). Initialized from pre-training (see below) before supervised training.
+
+### Pre-training (training-time only — initializes backbone weights, not part of inference flow)
+
+- **SSL (Self-Supervised Learning)** — umbrella term for training methods that don't need GT labels. Used to bootstrap a backbone before supervised training.
+- **MAE (Masked Auto-Encoder)** — concrete SSL technique: mask out patches of a BEV crop and train the network to reconstruct them. Pre-trains the ground backbone on unlabeled data.
+- **KD (Knowledge Distillation)** — pre-training signal where a smaller "student" network learns to mimic a larger "teacher" network. Pre-trains the aerial branch.
+- **ImageNet pre-training** — standard 2D image-classification weights used to initialize the camera backbone.
+
+### Fusion
+
+- **Query** — a learnable vector representing "this is a slot for an instance of element-type X." Each head owns its own bank of queries (e.g. lane-marking head has 100 queries; sign head has 50). Queries are randomly initialized and learn during training to specialize on distinct instances of their element type.
+- **Cross-attention** — the operation where queries pull information from branch feature tensors. Standard Transformer multi-head attention with queries as `Q` and branch features as `K` / `V`. After cross-attention, each query has absorbed context from the modalities its head selected.
+- **Head** — a per-element-type detector. A head owns a bank of queries, picks which modalities those queries cross-attend to, runs the attention, then decodes the fused queries to `MapElement`s. Heads are modality-agnostic — adding a new element type means writing a new head + decoder, not touching any branch.
+- **Fusion** — the umbrella term for the query-based cross-modal stage above + a final geometric dedup pass that catches the rare case of two heads producing colliding queries on the same physical object.
+
+### Decoding
+
+- **Decoder** — the module that converts a fused query vector into a structured `MapElement`. One per geometry kind:
+  - Polyline decoder — lane markings, curbs.
+  - Polygon decoder — crosswalks, arrows.
+  - Point + attributes decoder — signs, lights, poles (point + size + yaw).
+  - Lane-graph decoder — lane topology edges (predecessor / successor / merge / split).
+- **`MapElement`** — the canonical detected-feature schema flowing through fusion → confidence routing → export. A polyline / polygon / point-with-attributes / graph edge tagged with an element type and confidence.
+
+### Confidence routing
+
+- **Confidence routing** — per-class threshold check on each `MapElement`. High-confidence elements pass to HD map export; low-confidence ones queue for human review.
+
+### HD map export
+
+- **HD map export** — writing the final `MapElement`s out as an industry-standard HD-map file. Each format has its own exporter that maps the canonical `MapElement` schema to that format's native types (e.g. `MARKING_LINE` → Lanelet2 `LineString`).
+- **Lanelet2 / NDS / OpenDRIVE** — the three supported export formats. Lanelet2 + NDS are the primary targets; OpenDRIVE lands in Phase 8.
+- **Change detection** — final-state-only behavior: when an existing HD map is supplied alongside the new predictions, export emits per-element diffs (`NEW` / `MODIFIED` / `UNCHANGED` / `REMOVED`) rather than a fresh tile from scratch. (Phase 9.)
+
+### Active-learning loop
+
+- **Active-learning loop** — the closed loop from confidence routing back into training. Low-confidence detections go to a human-review queue; reviewed labels become per-head training data; the next fine-tune updates only the head whose class was reviewed. No softmax coupling between classes, so fine-tuning one class can't disturb the others.
+
+## Data flow in one paragraph
+
+A `Sample` (BEV + voxel + camera frames, plus pose) lands in each branch in parallel; each branch's backbone produces a feature tensor for its modality. Every head's queries cross-attend to the subset of modality features that head needs and absorb their context. Each head's per-decoder converts those fused queries into structured `MapElement`s (polylines / polygons / points-with-attributes / graph edges). Fusion concatenates every head's `MapElement`s into one descriptor and does a final geometric dedup. Per-class confidence routes high-confidence elements through HD map export (Lanelet2 / NDS / OpenDRIVE — optionally as `NEW` / `MODIFIED` / `UNCHANGED` / `REMOVED` diffs against an existing map) and low-confidence ones to a human-review queue. Reviewed labels feed a per-head fine-tune that doesn't touch other classes' weights — closing the active-learning loop.
+
+## Abbreviations
+
+| Term | Meaning |
+|---|---|
+| **HD map** | High-Definition map — centimeter-accurate vector representation of the road environment (lane geometry, signs, signals, topology). The output of this pipeline. |
+| **BEV** | Bird's-Eye View — top-down 2.5D rasterization of LiDAR + intensity + height channels. Input to the ground branch. |
+| **LiDAR** | Light Detection And Ranging — the 3D point-cloud sensor whose output feeds the aerial branch. |
+| **VRF** | Vehicle Reference Frame — coordinate frame centered on the ego-vehicle (x-forward, y-left). All branches operate in VRF; export converts back to UTM. |
+| **UTM** | Universal Transverse Mercator — the absolute-world coordinate system the dataset and exports use. |
+| **CRS** | Coordinate Reference System — generic term covering UTM, EPSG codes, etc. |
+| **GT** | Ground Truth — the labeled HD map that supervised training targets. Present in 3DHD CityScenes; absent in production capture. |
+| **PR / RE / F1** | Precision / Recall / F1-score — the per-class detection metrics tracked in `docs/baselines/phase_<N>.md` and TensorBoard. |
+| **3DHD CityScenes** | The open-source training dataset (Volkswagen). LiDAR + GT HD map + ego trajectories. |
+| **THMA** | Tencent HD Map AI System — the architectural reference paper this pipeline is modeled after. |
+| **3DHDNet** | Plachetka et al.'s 3D-branch architecture — design inspiration for `AerialBranch`. |
+| **MAE** | Masked Auto-Encoder — self-supervised pre-training of the ground backbone on unlabeled BEV crops. |
+| **KD** | Knowledge Distillation — teacher-student pre-training of the aerial branch. |
+| **SSL** | Self-Supervised Learning (umbrella term covering MAE). |
+| **SegFormer / MiT** | The transformer-based segmentation backbone used for the ground branch. `MiT-B0`, `MiT-B2` etc. are size variants (B0 is smallest). |
+| **OSM** | OpenStreetMap — used as an extended BEV channel for road context (Phase 3). |
+| **Lanelet2** | Open-source HD-map format (one of the three export targets). |
+| **NDS** | Navigation Data Standard — automotive HD-map format (export target). |
+| **OpenDRIVE** | ASAM open road-network description format (export target, lands in Phase 8). |
 
 ## Roadmap
 
@@ -247,3 +321,8 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 | **9** | HD map change detection + incremental updates | Either construct a new HD map tile or update an existing one by emitting only the deltas (NEW / MODIFIED / UNCHANGED / REMOVED). When no existing map is supplied, every prediction is `NEW` and output is a full tile (Phase 8 behaviour). | ⬜ | [change_detection](src/change_detection/README.md) · [export](src/export/README.md) · [pipeline](src/pipeline/README.md) |
 
 > **Phase numbering history:** the original ordering had Phase 1 = Vector outputs, Phase 2 = Extended BEV channels, Phase 3 = Query fusion, Phase 4 = Aerial + Camera. We swapped Phases 1 and 3 so that the multi-branch architectural foundation (the new Phase 1) lands as early as possible, unblocking parallel work on aerial + camera (Phase 4) alongside the ground-branch polish (Phases 2 + 3). Sub-folder `## Roadmap Tasks` sections use the new numbering.
+
+## Reference papers
+
+- Tang et al. (2022). *THMA: Tencent HD Map AI System for Creating HD Map Annotations.* arXiv:2212.11123.
+- Plachetka et al. (2022). *3DHD CityScenes: High-Definition Maps in High-Density Point Clouds.*

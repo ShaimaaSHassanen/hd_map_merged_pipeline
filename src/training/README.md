@@ -193,7 +193,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Trainer awareness of cross-modal heads** — `compute_loss_batch` runs each branch's `forward_features` once, then dispatches the union to all enabled heads (each head pulls from its `attend_to` subset). | ⬜ | One backbone-forward per branch per batch (verified by counting backbone calls); per-head losses summed with `loss_weights` | `branches/README.md` Phase 1; `fusion/README.md` Phase 1 |
+| **Trainer awareness of cross-modal heads** — `compute_loss_batch` runs each branch's `forward_features` once, then dispatches the union to all enabled heads (each head pulls from its `attend_to` subset). The `forward_features` ABC contract landed in PR-2 of Phase 1; PR-4 rewrites trainer dispatch to call it once per branch and route features to heads. | ⬜ | One backbone-forward per branch per batch (verified by counting backbone calls); per-head losses summed with `loss_weights` | `branches/README.md` Phase 1; `fusion/README.md` Phase 1 |
 | **MAE pre-training (ground)** — masked-patch reconstruction on unlabeled BEV crops. Discard decoder; keep encoder weights. Lands once the `forward_features` contract is stable. | ⬜ | MAE training produces an encoder checkpoint; loaded in supervised phase improves downstream F1 vs from-scratch baseline | `branches/ground/README.md` |
 | **Weakly-supervised pre-training (ground)** — train on noisy single-trajectory labels with label-noise-tolerant losses. Drops between MAE and supervised phases. | ⬜ | Phase produces a checkpoint that outperforms the from-scratch baseline by ≥ 1 F1 point on at least one class | `branches/ground/README.md` |
 

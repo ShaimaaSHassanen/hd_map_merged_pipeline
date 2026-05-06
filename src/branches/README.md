@@ -9,7 +9,7 @@ Two reference branches:
 
 > Directory names are `ground/` and `aerial/` (not `2_5d/` and `3d/`) because Python identifiers can't start with a digit. The branch *registry names* (`ground_2_5d`, `aerial_3d`) preserve the dimensionality for clarity in configs and logs.
 
-The ground branch's `forward` / `forward_batch` / `compute_loss_batch` are wired end-to-end (SegFormer backbone + 5 heads + target rasterizer + per-head losses). The aerial branch's `forward` / `compute_loss` still raise `NotImplementedError` — see each branch's README for status and the implementation plan.
+The ground branch's `forward_features` / `forward` / `compute_loss_batch` are wired end-to-end (SegFormer backbone + 5 heads + target rasterizer + per-head losses). The aerial branch's `forward_features` / `compute_loss` still raise `NotImplementedError` — see each branch's README for status and the implementation plan.
 
 ## Branch / Head ABCs
 
@@ -21,7 +21,8 @@ class Branch(nn.Module):
     requires: list[str] = []                                              # Sample fields the branch reads
     enabled_heads: list[str]
     def register_head(self, head: Head) -> None: ...
-    def forward(self, sample: Sample) -> list[MapElement]: ...           # inference
+    def forward_features(self, sample: Sample) -> Tensor: ...             # ABSTRACT — native-space features
+    def forward(self, sample: Sample) -> list[MapElement]: ...            # inference (default impl; rarely overridden)
     def compute_loss(self, sample: Sample) -> dict[str, Tensor]: ...      # training
     def load_weights(self, ckpt_dir: Path) -> None: ...
     def fine_tune_head(self, head_name, training_db) -> None: ...         # active-learning hook
@@ -32,6 +33,13 @@ class Head(nn.Module):
     def forward_inference(self, features, sample) -> list[MapElement]: ...
     def compute_loss(self, features, sample) -> Tensor: ...
 ```
+
+`forward_features` is the abstract method concrete branches implement; it returns the
+branch's native-space feature tensor. The default `Branch.forward()` calls
+`forward_features(sample)` once and dispatches the resulting features to each registered
+head's `forward_inference(features, sample)`, concatenating the emitted `MapElement`s.
+Concrete branches normally only need to implement `forward_features` + `compute_loss` —
+overriding `forward()` is reserved for branches that need non-standard head dispatch.
 
 ### `Branch.requires` — declared data dependencies
 
@@ -87,7 +95,7 @@ The "heads belong to a branch" model is wrong for multi-modal detection. A lane-
 | **New `branches/heads/` package** — file per head, organized by **element type / decoder shape** rather than by branch. Initial heads: `lane_marking.py`, `curbs.py`, `marking_polygon.py` (covers chevron + arrows + zebra), `traffic_sign.py`, `traffic_light.py`, `pole.py`, `construction.py`, `road_topology.py` (migrated from the Phase 0 ground-branch head; gains learnable cross-attention here). Aerial-/camera-only heads ship as scaffolds with `attend_to=["ground"]` until Phase 4. | ⬜ | All 8 heads register; per-head `attend_to` lists are config-driven (overridable from YAML) | `fusion/README.md` Phase 1, `branches/ground/README.md` Phase 0 (the head's first incarnation) |
 | **Move per-class classifier weights** — the active-learning `freeze_all_except_class` API stays. Now lives on `QueryHead` and operates on per-class query-decoder weights. | ⬜ | `head.freeze_all_except_class("arrow_left")` works; only the target class's weights have `requires_grad=True` after the call | `training.head_finetuner` |
 | **Delete `BinaryDetectorHead` / `PerClassClassifierHead` BEV concretes** — replaced by `QueryHead`. | ⬜ | `branches/ground/heads/_classifier.py` (the `PerClassClassifier` helper) survives but is private to the new query-decoder implementation | `branches/ground/README.md` Phase 1 |
-| **Branch ABC: `forward_features(sample) -> Tensor`** — replaces per-branch `forward(sample)`. Each branch returns its native-space features. Heads pull from `branches[name].forward_features(sample)` selectively. Ground branch implements first; aerial / camera follow in Phase 4. | ⬜ | Ground branch implements `forward_features`; tests verify the contract | `branches/ground/README.md` Phase 1 |
+| **Branch ABC: `forward_features(sample) -> Tensor`** — replaces per-branch `forward(sample)` as the abstract method. Each branch returns its native-space features; the inherited default `Branch.forward()` dispatches those features to every registered head's `forward_inference`. Ground branch implements first; aerial / camera follow in Phase 4. | ✅ | `Branch.forward_features` is the new abstract method; default `Branch.forward()` calls it once + iterates `self.heads`. `GroundBranch.forward_features(sample)` (single) + `forward_features_batch(samples)` (batched) return `(B, C, S, S)` post-decoder; aerial branch raises `NotImplementedError` in `forward_features` (Phase 4). Covered by `tests/branches/test_ground_forward_features.py` (4 tests: single shape, batched shape, golden parity vs manual feature + per-head dispatch, single-vs-batched feature parity). | `branches/ground/README.md` Phase 1 |
 | **`Branch.requires: list[str]`** — each branch class declares which `Sample` fields it needs (`"bev_image"`, `"voxel_grid"`, `"camera_frames"`). `scripts/train_*.py` translate this list via `training.trainer_base.dataset_flags_from_requires` and overwrite the dataset YAML's `enable_*` flags before instantiation. `BranchTrainer.fit()` validates the first training sample against `branch.requires` (using `Sample.has_field`) — a missing field raises a clear `ValueError` instead of silently emitting empty data and failing later in autograd. Ground branch declares `["bev_image"]`; aerial declares `["voxel_grid"]` (full forward lit up in Phase 4); camera will declare `["camera_frames"]` in Phase 4. | ✅ | Trainer with `branch=ground_2_5d` against `enable_point_cloud: false` succeeds; trainer instantiated with a deliberately-disabled BEV / voxel grid raises `ValueError: branch '<name>' requires [...] but DatasetConfig has the matching enable_* flag disabled`. Covered by `tests/branches/test_branch_requires.py` (13 tests: happy path, error path, `Sample.has_field` semantics). | `data/README.md`, `training/README.md` |
 | **Update head registry naming** — keys become `head:<element_type>:<class>` rather than `<branch>:<head>`. E.g. `head:lane_marking:solid` instead of `ground_2_5d:marking_line_classifier:solid`. | ⬜ | Registry lookup works; existing config YAML keys updated; `tests/branches/test_registry_population.py` covers the new keys | `core/registry.py` (no API change, just key conventions) |
 

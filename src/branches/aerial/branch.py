@@ -1,7 +1,8 @@
 """3D aerial branch — operates on the sparse voxel grid to detect aerial elements.
 
-Skeleton only: ``forward`` and ``compute_loss`` raise ``NotImplementedError``. The trainer plumbs
-through end-to-end with `--dry-run`. See [README.md](README.md) for the implementation plan.
+Skeleton only: ``forward_features`` and ``compute_loss`` raise ``NotImplementedError``. The
+trainer plumbs through end-to-end with `--dry-run`. See [README.md](README.md) for the
+implementation plan.
 """
 from __future__ import annotations
 
@@ -10,7 +11,6 @@ import torch
 from branches.aerial.backbone import AerialBackbone3D
 from branches.aerial.encoder import VoxelFeatureEncoder
 from branches.base import Branch
-from core.element import MapElement
 from core.registry import register_branch, registry
 from data.sample import Sample
 
@@ -28,9 +28,9 @@ class AerialBranch(Branch):
             HeadCls = registry.get_head(f"{self.name}:{head_name}")
             self.register_head(HeadCls())
 
-    def forward(self, sample: Sample) -> list[MapElement]:
+    def forward_features(self, sample: Sample) -> torch.Tensor:
         raise NotImplementedError(
-            "AerialBranch.forward is not implemented yet. See branches/aerial/README.md for the plan."
+            "AerialBranch.forward_features is not implemented yet. See branches/aerial/README.md for the plan."
         )
 
     def compute_loss(self, sample: Sample) -> dict[str, torch.Tensor]:

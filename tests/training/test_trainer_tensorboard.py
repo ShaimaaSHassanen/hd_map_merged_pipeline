@@ -14,7 +14,6 @@ from torch import nn
 
 from _fixtures import empty_pc, pose
 from branches.base import Branch
-from core.element import MapElement
 from data.sample import Sample
 from training.trainer_base import BranchTrainer, TrainerConfig
 
@@ -28,8 +27,8 @@ class _StubBranch(Branch):
         super().__init__(enabled_heads=["stub_head"])
         self._param = nn.Parameter(torch.zeros(1))
 
-    def forward(self, sample: Sample) -> list[MapElement]:
-        return list(sample.gt_elements or [])
+    def forward_features(self, sample: Sample) -> torch.Tensor:
+        return torch.zeros(1)
 
     def compute_loss(self, sample: Sample):
         return {"stub_head": torch.zeros((), requires_grad=True)}

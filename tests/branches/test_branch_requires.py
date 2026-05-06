@@ -13,7 +13,6 @@ from _fixtures import empty_pc, pose
 from branches.base import Branch
 from branches.ground.branch import GroundBranch
 from branches.aerial.branch import AerialBranch
-from core.element import MapElement
 from data.point_cloud import PointCloud
 from data.sample import Sample
 from loaders.bev_image import BEV_SIZE_PX
@@ -116,8 +115,8 @@ class _MockBranch(Branch):
         # Override the class attribute on this instance so each test can pick its requires.
         self.requires = list(requires)
 
-    def forward(self, sample):  # pragma: no cover — never called
-        return []
+    def forward_features(self, sample):  # pragma: no cover — never called
+        return torch.zeros(1)
 
     def compute_loss(self, sample):  # pragma: no cover — never called
         return {}
@@ -224,8 +223,8 @@ class _StubBranch(Branch):
         self.heads["stub_head"] = nn.Linear(1, 1)
         self.requires = list(requires)
 
-    def forward(self, sample: Sample) -> list[MapElement]:
-        return list(sample.gt_elements or [])
+    def forward_features(self, sample: Sample) -> torch.Tensor:
+        return torch.zeros(1)
 
     def compute_loss(self, sample: Sample):
         return {"stub_head": (self.heads["stub_head"].weight ** 2).sum()}

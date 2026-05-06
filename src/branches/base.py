@@ -125,8 +125,32 @@ class Branch(nn.Module, ABC):
         self.heads[head.name] = head
 
     @abstractmethod
+    def forward_features(self, sample: Sample) -> torch.Tensor:
+        """Extract a per-branch feature map from ``sample`` for downstream heads.
+
+        Returns the modality-specific encoded representation (e.g. SegFormer features for the
+        ground branch, voxel-encoder features for the aerial branch). Heads receive this as
+        their first argument and back-project to ``MapElement`` outputs themselves. The
+        contract is shape-agnostic at the ABC level — concrete branches commit to a shape
+        their heads understand (``(B, C, H, W)`` for the ground branch).
+
+        This is the entry point Phase 1's cross-modal fusion will dispatch over: the trainer
+        calls ``forward_features`` once per branch per batch, then dispatches the resulting
+        ``{branch_name: features}`` dict to every head with that branch in its ``attend_to``.
+        """
+
     def forward(self, sample: Sample) -> list[MapElement]:
-        """Inference path: backbone → enabled heads → flat ``MapElement`` list."""
+        """Inference path: ``forward_features`` → enabled heads → flat ``MapElement`` list.
+
+        Default implementation iterates ``self.heads`` and concatenates their
+        ``forward_inference(features, sample)`` outputs. Concrete branches override only
+        when they need branch-specific dispatch (e.g. a custom decoder ordering).
+        """
+        features = self.forward_features(sample)
+        elements: list[MapElement] = []
+        for head in self.heads.values():
+            elements.extend(head.forward_inference(features, sample))
+        return elements
 
     @abstractmethod
     def compute_loss(self, sample: Sample) -> dict[str, torch.Tensor]:

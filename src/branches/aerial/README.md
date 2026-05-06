@@ -69,7 +69,7 @@ Heads emit `MapElement.geometry` in VRF (the voxel grid is VRF-anchored). The br
 ## What's wired today
 
 - `AerialBranch` skeleton + 3 head skeletons, all registered.
-- `forward` / `compute_loss` raise `NotImplementedError` with pointers to this README.
+- `forward_features` / `compute_loss` raise `NotImplementedError` with pointers to this README. The inherited default `Branch.forward()` would hit the `forward_features` raise via dispatch.
 - Trainer plumbing in [training/trainer_3d.py](../../training/trainer_3d.py) is wired but stops at the model-forward step.
 
 ## Roadmap Tasks

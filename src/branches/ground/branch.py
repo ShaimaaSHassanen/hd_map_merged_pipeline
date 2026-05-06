@@ -1,9 +1,11 @@
 """2.5D ground branch — operates on the BEV image to detect ground elements.
 
 Wires the SegFormer backbone + 5 heads (curbs + line/polygon detectors + line/polygon
-classifiers). ``forward`` runs single-sample inference; ``forward_batch`` runs the dense BEV
-forward batched (used by the trainer); ``compute_loss_batch`` computes per-head losses with
-target rasterization done up-front per batch.
+classifiers). ``forward_features`` runs the BEV → tensor → crop → backbone path (single
+sample or batched); the inherited ``Branch.forward`` dispatches that feature map to every
+registered head. ``forward_batch`` is the legacy raw-logit batched path used by
+``compute_loss_batch``; PR-4 will replace its callsite with the feature-centric trainer
+dispatch.
 """
 from __future__ import annotations
 
@@ -15,7 +17,6 @@ import torch
 from branches.base import Branch
 from branches.ground.backbone import SegFormerBackbone
 from branches.ground.targets import build_road_topology_targets_batch, build_targets_batch
-from core.element import MapElement
 from core.registry import register_branch, registry
 from data.collate import bev_to_tensor, module_device
 from data.sample import Sample
@@ -71,17 +72,28 @@ class GroundBranch(Branch):
         c0 = (w - size) // 2
         return bev[:, :, r0 : r0 + size, c0 : c0 + size]
 
-    def forward(self, sample: Sample) -> list[MapElement]:
-        """Single-sample inference path. The pipeline runner calls this per sample."""
+    def forward_features(self, sample: Sample) -> torch.Tensor:
+        """Single-sample feature extraction: ``sample.bev_image`` → tensor → crop → backbone.
+
+        Returns the SegFormer-decoded feature map ``(1, C, S, S)`` where ``S = bev_crop_size_px``
+        and ``C = self.backbone.out_channels``. Inference dispatch (``self.forward``) and the
+        Phase 1 trainer dispatch both consume this tensor.
+        """
         bev = bev_to_tensor(sample.bev_image, device=module_device(self))
         bev = self._center_crop_bev(bev)
-        features = self.backbone(bev)  # ``forward_batch`` would re-crop a no-op; we already
-                                       # have the cropped BEV, so go direct to the backbone
-                                       # to keep ``forward_inference`` access to the features.
-        elements: list[MapElement] = []
-        for head in self.heads.values():
-            elements.extend(head.forward_inference(features, sample))
-        return elements
+        return self.backbone(bev)
+
+    def forward_features_batch(self, samples: list[Sample]) -> torch.Tensor:
+        """Batched feature extraction: stack each sample's BEV → crop → backbone.
+
+        Returns ``(B, C, S, S)``. Used by the Phase 1 trainer dispatch (one backbone forward
+        per batch, then per-head loss/inference calls fan out from the same features). Today
+        ``compute_loss_batch`` still uses ``forward_batch`` for raw logits — that's the PR-4
+        seam.
+        """
+        bev = torch.cat([bev_to_tensor(s.bev_image, device=module_device(self)) for s in samples], dim=0)
+        bev = self._center_crop_bev(bev)
+        return self.backbone(bev)
 
     def forward_batch(self, bev_batch: torch.Tensor) -> dict[str, Any]:
         """Run the backbone + all enabled heads on a batched BEV tensor ``(B, 3, H, W)``.
