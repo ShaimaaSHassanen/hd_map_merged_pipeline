@@ -98,6 +98,68 @@ class ClassifierHead(Head):
         classifier.freeze_all_except(class_name)
 
 
+class QueryHead(nn.Module, ABC):
+    """Phase-1 multi-modal head base class.
+
+    A ``QueryHead`` is the unit of detection for one element type — owns its own learnable
+    queries, declares which modalities those queries cross-attend to via ``attend_to``, and
+    decodes fused queries into ``MapElement``s.
+
+    The signature is **multi-modal-shaped from day one**: ``forward_inference`` and
+    ``compute_loss`` take ``features_per_branch: dict[str, torch.Tensor]`` keyed by branch
+    name. With single-modality (Phase 1) every head's body just pulls
+    ``features_per_branch["ground"]`` and proceeds; when Phase 4 plugs in aerial + camera
+    branches, only ``attend_to`` lists change — the dispatch shape is unchanged.
+
+    Replaces the legacy ``DetectorHead`` / ``ClassifierHead`` ABCs (which take
+    ``features: Tensor``); those stay alive in PR-3a as the existing concrete heads under
+    ``branches/ground/heads/`` still subclass them. PR-3c deletes the legacy ABCs after every
+    head is migrated.
+    """
+
+    name: str
+    output_element_types: tuple[ElementType, ...]
+    attend_to: list[str] = ["ground"]
+
+    def __init__(self) -> None:
+        super().__init__()
+
+    @abstractmethod
+    def forward_inference(
+        self,
+        features_per_branch: dict[str, torch.Tensor],
+        sample: Sample,
+    ) -> list[MapElement]:
+        """Run inference using the cross-modal feature dict. Returns this head's elements."""
+
+    @abstractmethod
+    def compute_loss(
+        self,
+        features_per_branch: dict[str, torch.Tensor],
+        sample: Sample,
+    ) -> torch.Tensor:
+        """Compute the head's training loss against ``sample.gt_elements``.
+
+        Should raise ``ValueError`` if ``sample.gt_elements is None``.
+        """
+
+    def freeze_all_except_class(self, class_name: str) -> None:
+        """Freeze every learnable parameter except those needed to update ``class_name``.
+
+        Default implementation expects a ``self.classifier`` attribute exposing
+        ``freeze_all_except`` (matches the contract of
+        ``heads._classifier.PerClassClassifier``). Subclasses without per-class weights
+        should override this.
+        """
+        classifier = getattr(self, "classifier", None)
+        if classifier is None or not hasattr(classifier, "freeze_all_except"):
+            raise NotImplementedError(
+                f"{type(self).__name__} doesn't expose a per-class classifier — "
+                "override freeze_all_except_class to define how to freeze parameters."
+            )
+        classifier.freeze_all_except(class_name)
+
+
 class Branch(nn.Module, ABC):
     """A detection branch — backbone + multiple heads.
 
@@ -176,4 +238,4 @@ class Branch(nn.Module, ABC):
         raise NotImplementedError(f"{self.name} does not implement per-head fine-tuning yet")
 
 
-__all__ = ["Branch", "ClassifierHead", "DetectorHead", "Head"]
+__all__ = ["Branch", "ClassifierHead", "DetectorHead", "Head", "QueryHead"]

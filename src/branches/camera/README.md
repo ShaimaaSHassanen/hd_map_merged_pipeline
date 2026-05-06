@@ -19,7 +19,7 @@ camera frames (per-camera) → camera-frame loader → 2D image backbone → fea
 
 A typical sample has multiple cameras (front / side-left / side-right / back). Each camera frame is encoded independently; per-camera features are stacked and tagged with camera identity for the fusion layer to disambiguate.
 
-The camera branch lands directly under the query-based-fusion architecture established in Phase 1 — it exposes `forward_features(sample) -> Tensor` only (no per-branch heads), and per-head cross-modal queries from `branches/heads/` cross-attend.
+The camera branch lands directly under the query-based-fusion architecture established in Phase 1 — it exposes `forward_features(sample) -> Tensor` only (no per-branch heads), and per-head cross-modal queries from the top-level [`src/heads/`](../../heads/README.md) package cross-attend.
 
 ## Configuration (planned)
 

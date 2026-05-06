@@ -60,7 +60,21 @@ Per-class confidence thresholds in `configs/pipeline.yaml` are keyed by `kind` f
 
 ## Adding a new element type or class
 
-1. **New `kind` (most common)**: just add a default threshold under `configs/pipeline.yaml > confidence.thresholds`. Heads emit `MapElement(element_type=<umbrella>, attributes={"kind": "<new_class>"})`. For per-class fine-tuning, see the per-class classifier in [branches/ground/heads/_classifier.py](../branches/ground/heads/_classifier.py).
+1. **New `kind` (most common)**: just add a default threshold under `configs/pipeline.yaml > confidence.thresholds`. Heads emit `MapElement(element_type=<umbrella>, attributes={"kind": "<new_class>"})`. For per-class fine-tuning, see the per-class classifier in [heads/_classifier.py](../heads/_classifier.py).
 2. **New `ElementType` (rare)**: add the variant to [element_types.py](element_types.py), update `GROUND_TYPES` / `AERIAL_TYPES`, add a default threshold, update relevant exporter mapping tables.
 3. **New on-disk class name from a different dataset**: add the mapping to that dataset's taxonomy module under [loaders/taxonomies/](../loaders/taxonomies/) — see [loaders/README.md](../loaders/README.md#per-dataset-taxonomy).
 4. Have the `schema-keeper` agent map dependents before merging.
+
+## Roadmap Tasks
+
+Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
+
+### Phase 2 — Canonical map-schema superset
+
+The internal `MapElement` / `ElementType` schema must be a strict *superset* of every output format the pipeline supports (Lanelet2 + Autoware extensions, NDS, OpenDRIVE — see [export/README.md](../export/README.md) for the format list). Once the superset is locked in, every exporter is a deterministic projection from the superset onto its format-specific subset; adding a new format never requires re-shaping `MapElement`. This work is the **prerequisite** for the vector-decoder work in [branches/ground/README.md](../branches/ground/README.md) Phase 2 — decoders must emit superset-compliant outputs from day one.
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Apply the schema delta from `docs/standards/schema_delta.md`** — driven by the standards survey + superset doc + `schema-keeper` consultation that lives in [export/README.md](../export/README.md) Phase 2. Touches `MapElement.attributes` shape, possibly new `ElementType` enum values for Autoware-specific regulatory elements, possibly new sub-schemas (e.g. `RegulatoryElement` data class). | ⬜ | Schema-keeper report committed; every new field has a serialization round-trip test under `tests/core/`; existing exporter / loader tests still pass | `export/README.md` Phase 2 (the survey + superset doc that drives this delta), every exporter, every loader |
+| **Update `loaders/taxonomies/` for any new ElementType** — taxonomy modules need to map dataset-specific class names onto the new enum values. 3DHD CityScenes is the only dataset today; per-dataset taxonomy tables stay isolated. | ⬜ | `tests/loaders/test_taxonomy_completeness.py` (or equivalent) covers every new enum value; missing mappings fail loudly | `loaders/README.md` |
+| **Update `confidence` threshold defaults** — any new `kind` or `ElementType` from the superset gets a sensible default threshold in `configs/pipeline.yaml`. | ⬜ | Default thresholds documented in `confidence/README.md`; per-class fallback chain unchanged | `confidence/README.md` |
