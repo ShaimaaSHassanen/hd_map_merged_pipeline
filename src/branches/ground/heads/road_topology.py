@@ -70,6 +70,7 @@ class RoadTopologyHead(GroundHead, Head):
 
         source = SourceInfo(branch=self.branch_name, head=self.name, sample_id=sample.key)
         components = connected_components(binary)
+        image_size = int(affinity.shape[0])
         centerlines: list[_CenterlineCandidate] = []
         for pixels, _ in components:
             if pixels.shape[0] < self.min_pixels:
@@ -81,6 +82,7 @@ class RoadTopologyHead(GroundHead, Head):
                 cos_field=cos_field,
                 pose=sample.sample_pose,
                 source=source,
+                image_size=image_size,
             )
             if cl is not None:
                 centerlines.append(cl)
@@ -120,6 +122,7 @@ def _centerline_from_component(
     cos_field: np.ndarray,
     pose,
     source: SourceInfo,
+    image_size: int,
 ) -> _CenterlineCandidate | None:
     """PCA-major-axis polyline through a connected-component's pixels, back-projected to UTM."""
     rows = pixels[:, 0]
@@ -134,8 +137,8 @@ def _centerline_from_component(
     proj = centered @ major
     p_lo = pixels[int(np.argmin(proj))]
     p_hi = pixels[int(np.argmax(proj))]
-    utm_lo = GroundHead.bev_pixel_to_utm((int(p_lo[0]), int(p_lo[1])), pose)
-    utm_hi = GroundHead.bev_pixel_to_utm((int(p_hi[0]), int(p_hi[1])), pose)
+    utm_lo = GroundHead.bev_pixel_to_utm((int(p_lo[0]), int(p_lo[1])), pose, image_size=image_size)
+    utm_hi = GroundHead.bev_pixel_to_utm((int(p_hi[0]), int(p_hi[1])), pose, image_size=image_size)
 
     polyline = Polyline3D(
         points=np.array([[utm_lo[0], utm_lo[1], 0.0], [utm_hi[0], utm_hi[1], 0.0]], dtype=np.float64),

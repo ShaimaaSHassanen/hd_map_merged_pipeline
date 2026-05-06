@@ -11,6 +11,7 @@ from training.metrics import (
     DEFAULT_THRESHOLDS,
     MatchThresholds,
     aggregate_metric_dicts,
+    compute_per_sample_metrics,
     per_class_pr_re_f1,
     topology_edge_pr_re_f1,
 )
@@ -225,3 +226,29 @@ class TestAggregate:
 
     def test_aggregate_empty(self):
         assert aggregate_metric_dicts([]) == {}
+
+
+class TestComputePerSampleMetrics:
+    def test_combines_per_class_and_topology_with_namespacing(self):
+        """A sample with both line + topology GT/preds gets both metric families,
+        with topology keys re-namespaced under ``<metric>/topology_<relation_type>``.
+        """
+        gts = [
+            _line((0, 0), (10, 0), "solid"),
+            _edge((0, 0), (5, 5), "successor"),
+        ]
+        preds = [
+            _line((0, 0.05), (10, 0.05), "solid"),
+            _edge((0.1, 0.1), (5.1, 5.1), "successor"),
+        ]
+        out = compute_per_sample_metrics(preds, gts)
+        # Per-class line keys keep the bare ``<metric>/<kind>`` form.
+        assert "f1/solid" in out
+        assert out["f1/solid"] == pytest.approx(1.0)
+        # Topology keys are re-namespaced — and must NOT appear under ``f1/successor``.
+        assert "f1/topology_successor" in out
+        assert out["f1/topology_successor"] == pytest.approx(1.0)
+        assert "f1/successor" not in out
+
+    def test_empty_inputs(self):
+        assert compute_per_sample_metrics([], []) == {}

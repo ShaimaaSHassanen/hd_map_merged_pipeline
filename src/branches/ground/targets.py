@@ -105,11 +105,16 @@ def build_targets(
     - ``marking_line_classes``: ``{class_name: binary mask}`` (per-class, only positives)
     - ``marking_polygon``: binary mask of any polygon marking
     - ``marking_polygon_classes``: ``{class_name: binary mask}``
+
+    ``image_size`` propagates to a derived ``half_extent_m = image_size * BEV_RESOLUTION_M / 2``
+    so that smaller targets correctly correspond to a smaller BEV crop (cropping ±25.6 m to
+    ±12.8 m when ``image_size`` drops from 1024 to 512). Resolution stays at 0.05 m/px.
     """
     gt_elements = sample.require_gt(where="build_targets")
 
     pose = sample.sample_pose
     px, py, yaw = pose.x_utm, pose.y_utm, pose.yaw_deg
+    half_extent_m = image_size * BEV_RESOLUTION_M / 2.0
 
     curbs_mask = np.zeros((image_size, image_size), dtype=np.uint8)
     line_mask = np.zeros((image_size, image_size), dtype=np.uint8)
@@ -121,17 +126,17 @@ def build_targets(
         kind = el.kind
         if el.element_type is ElementType.CURB:
             if isinstance(el.geometry, Polyline3D):
-                _add_polyline(curbs_mask, el.geometry, px, py, yaw, line_width_px)
+                _add_polyline(curbs_mask, el.geometry, px, py, yaw, line_width_px, half_extent_m)
         elif el.element_type is ElementType.MARKING_LINE:
             if isinstance(el.geometry, Polyline3D):
-                _add_polyline(line_mask, el.geometry, px, py, yaw, line_width_px)
+                _add_polyline(line_mask, el.geometry, px, py, yaw, line_width_px, half_extent_m)
                 if kind in line_class_masks:
-                    _add_polyline(line_class_masks[kind], el.geometry, px, py, yaw, line_width_px)
+                    _add_polyline(line_class_masks[kind], el.geometry, px, py, yaw, line_width_px, half_extent_m)
         elif el.element_type is ElementType.MARKING_POLYGON:
             if isinstance(el.geometry, Polygon3D):
-                _add_polygon(poly_mask, el.geometry, px, py, yaw)
+                _add_polygon(poly_mask, el.geometry, px, py, yaw, half_extent_m)
                 if kind in poly_class_masks:
-                    _add_polygon(poly_class_masks[kind], el.geometry, px, py, yaw)
+                    _add_polygon(poly_class_masks[kind], el.geometry, px, py, yaw, half_extent_m)
 
     return {
         "curbs": _to_float_tensor(curbs_mask),
@@ -188,6 +193,7 @@ def build_road_topology_targets(
     gt_elements = sample.require_gt(where="build_road_topology_targets")
     pose = sample.sample_pose
     px, py, yaw = pose.x_utm, pose.y_utm, pose.yaw_deg
+    half_extent_m = image_size * BEV_RESOLUTION_M / 2.0
 
     affinity = np.zeros((image_size, image_size), dtype=np.uint8)
     sin_field = np.zeros((image_size, image_size), dtype=np.float32)
@@ -198,7 +204,10 @@ def build_road_topology_targets(
             continue
         if not isinstance(el.geometry, Polyline3D):
             continue
-        pixels = utm_to_bev_pixels(el.geometry.points[:, :2], px, py, yaw, image_size=image_size)
+        pixels = utm_to_bev_pixels(
+            el.geometry.points[:, :2], px, py, yaw,
+            image_size=image_size, half_extent_m=half_extent_m,
+        )
         _stamp_lane_with_heading(affinity, sin_field, cos_field, pixels, lane_brush_px)
 
     return {
@@ -260,13 +269,34 @@ def _stamp_lane_with_heading(
 # ---------------------------------------------------------------------------
 
 
-def _add_polyline(mask: np.ndarray, polyline: Polyline3D, px: float, py: float, yaw: float, width_px: int) -> None:
-    pixels = utm_to_bev_pixels(polyline.points[:, :2], px, py, yaw, image_size=mask.shape[0])
+def _add_polyline(
+    mask: np.ndarray,
+    polyline: Polyline3D,
+    px: float,
+    py: float,
+    yaw: float,
+    width_px: int,
+    half_extent_m: float = BEV_HALF_EXTENT_M,
+) -> None:
+    pixels = utm_to_bev_pixels(
+        polyline.points[:, :2], px, py, yaw,
+        image_size=mask.shape[0], half_extent_m=half_extent_m,
+    )
     _draw_polyline_segments(mask, pixels, width_px)
 
 
-def _add_polygon(mask: np.ndarray, polygon: Polygon3D, px: float, py: float, yaw: float) -> None:
-    pixels = utm_to_bev_pixels(polygon.points[:, :2], px, py, yaw, image_size=mask.shape[0])
+def _add_polygon(
+    mask: np.ndarray,
+    polygon: Polygon3D,
+    px: float,
+    py: float,
+    yaw: float,
+    half_extent_m: float = BEV_HALF_EXTENT_M,
+) -> None:
+    pixels = utm_to_bev_pixels(
+        polygon.points[:, :2], px, py, yaw,
+        image_size=mask.shape[0], half_extent_m=half_extent_m,
+    )
     _fill_polygon(mask, pixels)
 
 

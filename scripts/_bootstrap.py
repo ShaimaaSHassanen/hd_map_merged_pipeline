@@ -16,6 +16,11 @@ _SRC = _REPO_ROOT / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
+# Reduce CUDA allocator fragmentation — load-bearing on small (≤ 8 GB) GPUs where the
+# default allocator's fixed-block strategy can OOM despite having enough free memory.
+# Cheap to set for every script; has no effect on CPU-only runs.
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+
 
 def _load_dotenv() -> None:
     """Populate ``os.environ`` from ``<repo_root>/.env`` (skip variables already set).

@@ -58,10 +58,11 @@ Top-level keys:
 | `grad_clip` | `5.0` | Max gradient norm; `null` to disable |
 | `ckpt_dir` | `./checkpoints` | Per-head checkpoints land at `<ckpt_dir>/<branch>/<head>.pt` |
 | `log_every_n_steps` | `50` | Console-log cadence |
-| `val_every_n_epochs` | `1` | Validation cadence |
+| `val_every_n_epochs` | `1` | Validation cadence (epochs) |
+| `val_every_n_steps` | `null` | If set, also run validation every N training steps. Useful on long epochs (e.g. full 3DHD train at `batch_size: 1` is 57k iters) where you'd otherwise wait the entire epoch for val cards to appear in TensorBoard. Each pass scans the val_dataset, so don't set this absurdly low. |
 | `max_iters` | `null` | Cap total iterations — useful for smoke runs |
 | `dry_run` | `false` | If `true`, build everything but bail before model-forward (skips `NotImplementedError`) |
-| `tensorboard_dir` | `null` | If set, writes per-step `train/loss/<head>` + `train/loss/total` + `train/lr` and per-epoch `val/...` scalars to a timestamped subdirectory under this path. Watch live with `tensorboard --logdir <tensorboard_dir>`. |
+| `tensorboard_dir` | `null` | If set, writes per-step `train/loss/<head>` + `train/loss/total` + `train/lr` and per-epoch `val/val_loss/<head>` + `val/val_pr,re,f1/<kind>` + `val/val_pr,re,f1/topology_<relation_type>` + `val/val_f1/macro` + `val/val_f1/topology_macro` + `val/val_gt_count/<kind>` scalars to a timestamped subdirectory under this path. Same metrics as the baseline doc tables. Watch live with `tensorboard --logdir <tensorboard_dir>`. |
 | `device` | `"auto"` | `"cuda"` / `"cuda:N"` / `"cpu"` / `"auto"` (cuda if available, else cpu). The trainer prints `[trainer] device=<...>` at startup so silent CPU fallback on a CUDA-capable box is visible. |
 | `mixed_precision` | `true` | If `true` and `device` is cuda, wraps the forward pass in `torch.amp.autocast(dtype=fp16)` and uses `GradScaler`. Halves activation memory — required to fit MiT-B2 + 6 ground heads on an 8 GB GPU. Has negligible accuracy impact for this workload. |
 

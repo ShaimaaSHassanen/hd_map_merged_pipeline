@@ -4,6 +4,10 @@
 #   python scripts/train_aerial.py --config configs/training/train_aerial.yaml --phase distill
 
 dataset:
+  # Aerial branch consumes voxelized point clouds — leave `enable_point_cloud` at its default
+  # (true) and `enable_voxelization` at its default (true). The LRU `tile_cache_size: 24`
+  # default (~2.4 GB) keeps memory bounded across long runs. Do NOT copy `enable_point_cloud:
+  # false` from train_ground.yaml — that's a ground-only optimization.
   name: three_dhd
   root: ${oc.env:HD_MAP_DATASET_ROOT}
   split: train

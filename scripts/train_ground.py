@@ -24,6 +24,26 @@ from training.trainer_ground import GroundTrainer
 from utils.logging import setup_logging
 
 
+def _as_bool(v) -> bool:
+    """Coerce a config value to ``bool``.
+
+    Native ``bool`` passes through. Strings (typical from ``${oc.env:...}`` interpolation,
+    which always returns strings) are matched case-insensitively against truthy / falsy
+    spellings — ``bool("false")`` is ``True`` in Python, which would silently flip the
+    intended setting. ``int`` and ``float`` follow Python's standard truthiness rules.
+    """
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, str):
+        s = v.strip().lower()
+        if s in ("true", "1", "yes", "on"):
+            return True
+        if s in ("false", "0", "no", "off", ""):
+            return False
+        raise ValueError(f"can't coerce {v!r} to bool")
+    return bool(v)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, required=True)
@@ -53,10 +73,15 @@ def main() -> int:
         ckpt_dir=Path(raw["trainer"].get("ckpt_dir", "checkpoints")),
         log_every_n_steps=int(raw["trainer"].get("log_every_n_steps", 50)),
         val_every_n_epochs=int(raw["trainer"].get("val_every_n_epochs", 1)),
+        val_every_n_steps=(
+            int(v) if (v := raw["trainer"].get("val_every_n_steps")) is not None else None
+        ),
         max_iters=args.max_iters or raw["trainer"].get("max_iters"),
         dry_run=args.dry_run or bool(raw["trainer"].get("dry_run", False)),
         loss_weights={k: float(v) for k, v in (raw.get("loss_weights") or {}).items()},
         tensorboard_dir=Path(tb_dir) if tb_dir else None,
+        device=str(raw["trainer"].get("device", "auto")),
+        mixed_precision=_as_bool(raw["trainer"].get("mixed_precision", True)),
     )
 
     trainer = GroundTrainer(branch=branch, train_dataset=train_dataset, val_dataset=val_dataset, config=cfg)

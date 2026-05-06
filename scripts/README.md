@@ -1,6 +1,12 @@
 # `scripts/` — CLI entry points
 
-Each script imports `_bootstrap` first to add `src/` to `sys.path` (no `pip install` needed). In Docker, set `PYTHONPATH=/app/src` and the bootstrap is a no-op.
+Each script imports `_bootstrap` first. `_bootstrap.py` does three things, in order:
+
+1. Adds `src/` to `sys.path` so imports resolve without `pip install -e .`.
+2. Sets `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` (via `os.environ.setdefault`) — reduces CUDA allocator fragmentation and is load-bearing on small (≤ 8 GB) GPUs where the default allocator can OOM with free memory still on the device. Cheap to set unconditionally; no effect on CPU-only runs.
+3. Loads `<repo_root>/.env` into `os.environ` (without overriding pre-set vars) so configs that interpolate `${oc.env:HD_MAP_…}` resolve. Uses `python-dotenv` when available; falls back to a tiny KEY=VALUE parser otherwise.
+
+In Docker set `PYTHONPATH=/app/src` and inject env vars at runtime — both step 1 and step 3 are no-ops there.
 
 ## Available scripts
 
@@ -26,5 +32,6 @@ Each script imports `_bootstrap` first to add `src/` to `sys.path` (no `pip inst
 ## Conventions
 
 - All scripts are non-zero-exit on uncaught exceptions; `0` on success.
-- Configs use OmegaConf — `${oc.env:VAR}` resolves env vars at load time.
-- Outputs land under `outputs/<run_id>/` by convention; checkpoints under `checkpoints/<branch>/<head>.pt`.
+- Configs use OmegaConf — `${oc.env:VAR,default}` resolves env vars at load time. Every `oc.env` interpolation returns a **string**, so the training-script entry points (`train_ground.py`, `train_aerial.py`) feed YAML booleans through a local `_as_bool()` helper before constructing `TrainerConfig` — `bool("false")` would otherwise be `True` and silently flip the intended setting.
+- Per-box training overrides live in `.env` (auto-loaded by `_bootstrap`): `HD_MAP_DEVICE`, `HD_MAP_MIXED_PRECISION`, `HD_MAP_LOG_DIR` (TensorBoard event-file root), plus the dataset / output / checkpoint paths. See [.env.example](../.env.example) for the full list.
+- Outputs land under `outputs/<run_id>/` by convention; checkpoints under `checkpoints/<branch>/<head>.pt`; TensorBoard event files under `<HD_MAP_LOG_DIR>/<branch_name>/<YYYYMMDD-HHMMSS>/` (one timestamped subdirectory per training-script invocation).

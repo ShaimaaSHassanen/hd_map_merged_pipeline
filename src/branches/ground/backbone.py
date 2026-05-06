@@ -88,6 +88,22 @@ class SegFormerBackbone(nn.Module):
         else:
             self.encoder = SegformerModel(SegformerConfig())
 
+        # Always-on gradient checkpointing on the encoder. Self-attention at 1024×1024 input
+        # resolution is the dominant activation cost; checkpointing trades a ~25 % compute
+        # increase for ~30–40 % less activation memory. The forward + backward math is
+        # identical, so this has zero impact on baseline numbers.
+        #
+        # SegformerModel doesn't set ``supports_gradient_checkpointing = True`` at the wrapper
+        # level in transformers ≤ 4.x, but the inner SegformerEncoder consults a
+        # ``gradient_checkpointing`` flag inside its forward loop. Try the wrapper API first
+        # (newer versions); fall back to setting the flag on the inner encoder directly.
+        try:
+            self.encoder.gradient_checkpointing_enable()
+        except (ValueError, AttributeError):
+            inner = getattr(self.encoder, "encoder", None)
+            if inner is not None and hasattr(inner, "gradient_checkpointing"):
+                inner.gradient_checkpointing = True
+
         # Channel counts per encoder stage from the encoder config.
         stage_channels = list(self.encoder.config.hidden_sizes)
         self.decoder = _AllMLPDecoder(stage_channels, decoder_channels=decoder_channels)

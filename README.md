@@ -189,8 +189,11 @@ Scalar tags emitted per run:
 | `train/loss/<head>` | every step | Per-head loss component, e.g. `train/loss/curbs`, `train/loss/road_topology` |
 | `train/lr` | every step | Current learning rate |
 | `val/val_loss/<head>` | every epoch | Per-head loss on the val split |
-| `val/val_pr/<kind>` / `val_re/<kind>` / `val_f1/<kind>` | every epoch | Per-`kind` precision / recall / F1 (e.g. `val_f1/solid`, `val_f1/pedestrian_crossing`) |
+| `val/val_pr/<kind>` / `val_re/<kind>` / `val_f1/<kind>` | every epoch | Per-`kind` precision / recall / F1 (e.g. `val_f1/solid`, `val_f1/pedestrian_crossing`) — same numbers that go into the baseline doc tables |
 | `val/val_pr/topology_<relation_type>` etc. | every epoch | Topology-edge metrics, namespaced under `topology_<relation_type>` so they don't collide with per-class kinds |
+| `val/val_f1/macro` | every epoch | Mean F1 across all per-`kind` line/polygon/curb metrics — single summary scalar, easiest knob to watch for regressions over epochs |
+| `val/val_f1/topology_macro` | every epoch | Mean F1 across topology relation_types — separate from `macro` so the weak-baseline topology score doesn't drag the overall summary down |
+| `val/val_gt_count/<kind>` | every epoch | GT element count per `kind` on the val split (e.g. `val_gt_count/solid`). Mirrors the GT-count column of the baseline doc tables — useful when an F1 of 0 turns out to be "no GT in the val split" rather than a bug. |
 
 Override the log directory per-box via `HD_MAP_LOG_DIR` in `.env`, or per-run via the
 `trainer.tensorboard_dir` knob in [configs/training/train_ground.yaml](configs/training/train_ground.yaml). Set

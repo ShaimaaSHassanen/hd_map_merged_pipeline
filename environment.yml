@@ -1,30 +1,15 @@
 name: hdmp
 channels:
   - conda-forge
+# Conda is used ONLY for env isolation + the Python interpreter; every package comes from
+# pip. This is the cleanest setup for ML projects today: PyPI has manylinux wheels with
+# bundled native deps for everything we use (shapely + GEOS, pyproj + PROJ, pillow + libjpeg),
+# torch ≥ 2.6 is pip-only anyway, and there's no conda-vs-pip MKL/OpenMP conflict to
+# manage. To rebuild the env from scratch:
+#   conda env remove -n hdmp
+#   conda env create -f environment.yml
 dependencies:
   - python=3.11
-  - numpy
-  - shapely
-  - pillow
-  - tqdm
-  - pyproj
-  - utm
-  # torch's runtime deps — listed here (not relied on as transitives) because the cu124 wheel
-  # index doesn't host them, so `pip install --index-url <torch>` can't resolve them. Conda
-  # provides them up-front so torch's `pip install` only needs the torch index.
-  - pyyaml
-  - typing_extensions
-  - filelock
-  - sympy
-  - mpmath
-  - networkx
-  - jinja2
-  - markupsafe
-  # HTTP stack — used by transformers' weight downloads (httpx → anyio → idna).
-  - idna
-  - charset-normalizer
-  - urllib3
-  - requests
   - pip
   - pip:
       # torch / torchvision come from PyTorch's official wheel index.
@@ -38,14 +23,28 @@ dependencies:
       - --extra-index-url https://download.pytorch.org/whl/cu124
       - torch==2.6.0
       - torchvision==0.21.0
+      # Numerics + geo. PyPI numpy uses OpenBLAS (no MKL/OpenMP coupling with torch).
+      # shapely / pyproj / pillow ship with bundled native libs in their manylinux wheels.
+      - numpy
+      - shapely
+      - pyproj
+      - pillow
+      - tqdm
+      - utm
+      # Config + logging.
       - omegaconf
       - hydra-core
-      - tensorboard
       - pydantic
       - python-dotenv
       - lxml
       - loguru
+      # ML / tooling.
       - transformers
+      # tensorboard 2.20.x imports `pkg_resources` at startup; setuptools removed that
+      # module in v81. Pin below 81 until tensorboard catches up.
+      - "setuptools<81"
+      - tensorboard
+      # Dev tools.
       - pytest
       - pytest-cov
       - ruff

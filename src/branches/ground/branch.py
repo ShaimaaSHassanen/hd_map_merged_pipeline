@@ -19,6 +19,7 @@ from core.element import MapElement
 from core.registry import register_branch, registry
 from data.collate import bev_to_tensor, module_device
 from data.sample import Sample
+from loaders.bev_image import BEV_SIZE_PX
 from training.losses import dice_bce_loss, masked_heading_cosine_loss, masked_per_class_bce
 
 
@@ -30,11 +31,17 @@ class GroundBranch(Branch):
         self,
         enabled_heads: list[str],
         backbone_variant: str = "MiT-B2",
+        bev_crop_size_px: int = BEV_SIZE_PX,
         head_kwargs: dict[str, dict] | None = None,
         backbone_pretrained: bool = True,
     ) -> None:
         super().__init__(enabled_heads=enabled_heads)
         self.backbone = SegFormerBackbone(variant=backbone_variant, pretrained=backbone_pretrained)
+        self.bev_crop_size_px = int(bev_crop_size_px)
+        if self.bev_crop_size_px > BEV_SIZE_PX or self.bev_crop_size_px <= 0:
+            raise ValueError(
+                f"bev_crop_size_px must be in (0, {BEV_SIZE_PX}]; got {bev_crop_size_px}"
+            )
         head_kwargs = head_kwargs or {}
         for head_name in enabled_heads:
             HeadCls = registry.get_head(f"{self.name}:{head_name}")
@@ -46,10 +53,30 @@ class GroundBranch(Branch):
                 kwargs["in_channels"] = self.backbone.out_channels
             self.register_head(HeadCls(**kwargs))
 
+    def _center_crop_bev(self, bev: torch.Tensor) -> torch.Tensor:
+        """Center-crop a ``(B, 3, H, W)`` BEV tensor to ``(B, 3, S, S)`` where ``S = bev_crop_size_px``.
+
+        Lenient: when input H or W is smaller than ``S``, the input is returned unchanged
+        (no upsampling — callers like smoke tests that intentionally pass a small BEV for
+        speed shouldn't have to know about the crop config). Resolution stays at 0.05 m/px;
+        when an actual crop happens it narrows the field of view from ±25.6 m to
+        ±(``bev_crop_size_px`` × 0.025) m.
+        """
+        size = self.bev_crop_size_px
+        h, w = bev.shape[-2:]
+        if h <= size or w <= size:
+            return bev  # input already at-or-below target — no crop
+        r0 = (h - size) // 2
+        c0 = (w - size) // 2
+        return bev[:, :, r0 : r0 + size, c0 : c0 + size]
+
     def forward(self, sample: Sample) -> list[MapElement]:
         """Single-sample inference path. The pipeline runner calls this per sample."""
         bev = bev_to_tensor(sample.bev_image, device=module_device(self))
-        features = self.backbone(bev)
+        bev = self._center_crop_bev(bev)
+        features = self.backbone(bev)  # ``forward_batch`` would re-crop a no-op; we already
+                                       # have the cropped BEV, so go direct to the backbone
+                                       # to keep ``forward_inference`` access to the features.
         elements: list[MapElement] = []
         for head in self.heads.values():
             elements.extend(head.forward_inference(features, sample))
@@ -58,13 +85,19 @@ class GroundBranch(Branch):
     def forward_batch(self, bev_batch: torch.Tensor) -> dict[str, Any]:
         """Run the backbone + all enabled heads on a batched BEV tensor ``(B, 3, H, W)``.
 
+        Center-crops to ``self.bev_crop_size_px`` first (no-op if already at target size, so
+        callers that pre-cropped — e.g. ``compute_loss_batch`` — pay nothing). Output spatial
+        size is therefore always ``bev_crop_size_px × bev_crop_size_px``.
+
         Returns a dict of raw head outputs:
-        - ``curbs``: ``(B, 1, H, W)`` logits (if curbs head enabled)
-        - ``marking_line_detector``: ``(B, 1, H, W)`` logits
-        - ``marking_line_classifier``: ``{class: (B, 1, H, W) logits}``
-        - ``marking_polygon_detector``: ``(B, 1, H, W)`` logits
-        - ``marking_polygon_classifier``: ``{class: (B, 1, H, W) logits}``
+        - ``curbs``: ``(B, 1, S, S)`` logits where ``S = bev_crop_size_px`` (if curbs head enabled)
+        - ``marking_line_detector``: ``(B, 1, S, S)`` logits
+        - ``marking_line_classifier``: ``{class: (B, 1, S, S) logits}``
+        - ``marking_polygon_detector``: ``(B, 1, S, S)`` logits
+        - ``marking_polygon_classifier``: ``{class: (B, 1, S, S) logits}``
+        - ``road_topology``: ``(B, 3, S, S)`` (affinity + heading-sin + heading-cos)
         """
+        bev_batch = self._center_crop_bev(bev_batch)
         features = self.backbone(bev_batch)
         out: dict[str, Any] = {}
         for head_name, head in self.heads.items():
@@ -80,13 +113,14 @@ class GroundBranch(Branch):
 
         device = device or module_device(self)
         bev = torch.cat([bev_to_tensor(s.bev_image, device=device) for s in samples], dim=0)
+        # ``forward_batch`` crops internally; no explicit crop here.
 
         # Pull the classifier classes from the registered heads (so adding a class only requires
         # updating the head's `classes` list and re-registering).
         line_classes = list(getattr(self.heads["marking_line_classifier"], "classes", [])) if "marking_line_classifier" in self.heads else []
         poly_classes = list(getattr(self.heads["marking_polygon_classifier"], "classes", [])) if "marking_polygon_classifier" in self.heads else []
 
-        targets = build_targets_batch(samples, line_classes, poly_classes)
+        targets = build_targets_batch(samples, line_classes, poly_classes, image_size=self.bev_crop_size_px)
         targets = {
             k: (v.to(device) if isinstance(v, torch.Tensor) else {ck: cv.to(device) for ck, cv in v.items()})
             for k, v in targets.items()
@@ -121,7 +155,7 @@ class GroundBranch(Branch):
             )
 
         if "road_topology" in outputs:
-            topo_targets = build_road_topology_targets_batch(samples)
+            topo_targets = build_road_topology_targets_batch(samples, image_size=self.bev_crop_size_px)
             topo_targets = {k: v.to(device) for k, v in topo_targets.items()}
             topo_logits = outputs["road_topology"]
             affinity_loss = dice_bce_loss(

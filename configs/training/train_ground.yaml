@@ -9,16 +9,28 @@ dataset:
   root: ${oc.env:HD_MAP_DATASET_ROOT}
   split: train
   crs: "EPSG:32632"
+  # Ground branch consumes BEV only (pre-rendered PNGs in HD_BEV/). Skip point-cloud + voxel
+  # loading entirely — saves ~100 MB allocator churn per sample. The default tile cache cap
+  # of 24 still applies if anything re-enables PC loading later.
+  enable_point_cloud: false
+  enable_voxelization: false
 
 val_dataset:
   name: three_dhd
   root: ${oc.env:HD_MAP_DATASET_ROOT}
   split: val
   crs: "EPSG:32632"
+  enable_point_cloud: false
+  enable_voxelization: false
 
 branch:
   name: ground_2_5d
-  backbone_variant: MiT-B2
+  backbone_variant: MiT-B0
+  # Center-crop the loaded BEV before backbone forward. 1024 = no crop (canonical Phase 0
+  # spec, ±25.6 m field of view). 512 = ±12.8 m field of view, ~4× less attention memory.
+  # This is a model-architecture knob — changing it changes baseline numbers, so the
+  # canonical Phase 0 run on the bigger box should leave it at 1024.
+  bev_crop_size_px: 512
   enabled_heads:
     - curbs
     - marking_line_detector
@@ -52,15 +64,29 @@ loss_weights:
   road_topology: 0.3  # acknowledged-weak baseline; down-weight so it doesn't drown other heads
 
 trainer:
-  epochs: 10
+  # "auto" → cuda when available, cpu otherwise. Override per-box via $HD_MAP_DEVICE in .env.
+  device: ${oc.env:HD_MAP_DEVICE,auto}
+  # fp16 autocast on the forward pass — roughly halves activation memory; required to fit
+  # MiT-B2 + 6 heads on an 8 GB GPU (Pascal/Turing). Has near-zero accuracy impact.
+  # Override per-box via $HD_MAP_MIXED_PRECISION ∈ {true,false} in .env. Set false on big
+  # GPUs when you want canonical fp32 baseline numbers for `docs/baselines/phase_<N>.md`.
+  mixed_precision: ${oc.env:HD_MAP_MIXED_PRECISION,false}
+  epochs: 3
   batch_size: 1
-  num_workers: 0
+  # Parallel CPU data loading — hides per-batch tile/BEV decode behind the GPU forward.
+  # 2 is a safe default on most boxes; bump to 4+ if you have spare RAM and CPU cores.
+  num_workers: 2
   learning_rate: 2e-4
   weight_decay: 0.0
   grad_clip: 5.0
   ckpt_dir: ${oc.env:HD_MAP_CHECKPOINT_DIR,./checkpoints}
-  log_every_n_steps: 5
+  log_every_n_steps: 50
   val_every_n_epochs: 1
+  # Also run validation every N training steps. Default null = end-of-epoch only. On the full
+  # 3DHD train split with batch_size=1, an epoch is ~25-30k iters — populating val cards in
+  # TensorBoard within an epoch needs this set. Each validation pass scans the val_dataset,
+  # so don't set it absurdly low.
+  val_every_n_steps: null
   max_iters: null
   dry_run: false
   # TensorBoard scalars: per-head + total train loss every step, per-epoch val metrics.

@@ -12,6 +12,7 @@ attachment for the 3DHD adapter).
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
@@ -49,6 +50,18 @@ class DatasetConfig:
     bin_offset_z: float = 0.0
     enable_voxelization: bool = True
     enable_bev: bool = True
+    # When False, ``_build_sample`` skips reading the point-cloud tiles for this sample
+    # entirely — ``Sample.point_cloud`` becomes an empty PointCloud and ``Sample.voxel_grid``
+    # becomes None. Use this when training a branch that only consumes BEV (the ground branch
+    # with pre-rendered PNGs); each tile is ~100 MB, so loading them per-sample for an
+    # otherwise-ignored field is a fast path to OOM. Requires ``enable_voxelization=False``
+    # (the voxelizer requires a populated PointCloud) AND a pre-rendered BEV PNG to exist
+    # for every sample (no on-the-fly projection fallback).
+    enable_point_cloud: bool = True
+    # Max number of unique tile arrays held in ``_tile_cache``. Tiles average ~100 MB so the
+    # default 24 caps the cache at ~2.4 GB. Once exceeded, oldest tiles are evicted (LRU).
+    # Set to None for unbounded caching (the legacy behavior — easy to OOM on a real run).
+    tile_cache_size: int | None = 24
 
 
 class BaseDataset(torch.utils.data.Dataset, ABC):
@@ -62,7 +75,7 @@ class BaseDataset(torch.utils.data.Dataset, ABC):
     config: DatasetConfig
     _poses: list[SamplePose]
     _tile_index: tile_index.TileIndex
-    _tile_cache: dict[str, dict[str, np.ndarray]]
+    _tile_cache: OrderedDict[str, dict[str, np.ndarray]]
     _bin_spec: BinTileSpec
 
     def _init_shared(self) -> None:
@@ -71,7 +84,7 @@ class BaseDataset(torch.utils.data.Dataset, ABC):
         Subclasses must populate ``self.config`` before calling this.
         """
         self._tile_index = tile_index.TileIndex.from_metadata(self.config.root / "HD_Map_MetaData")
-        self._tile_cache = {}
+        self._tile_cache = OrderedDict()
         self._bin_spec = BinTileSpec(
             scale=self.config.bin_scale,
             offset_x=self.config.bin_offset_x,
@@ -98,11 +111,17 @@ class BaseDataset(torch.utils.data.Dataset, ABC):
         """
         x_utm, y_utm = pose.x_utm, pose.y_utm
 
-        pc_utm = self._load_point_cloud_around(x_utm, y_utm)
-        pc_vrf = crop_to_vrf(pc_utm, x_utm, y_utm, pose.yaw_deg, extent=self.config.crop)
-        pc_vrf = normalize_z_over_ground(
-            pc_vrf, extent_z_after=(self.config.crop.z_min, self.config.crop.z_max)
-        )
+        if self.config.enable_point_cloud:
+            pc_utm = self._load_point_cloud_around(x_utm, y_utm)
+            pc_vrf = crop_to_vrf(pc_utm, x_utm, y_utm, pose.yaw_deg, extent=self.config.crop)
+            pc_vrf = normalize_z_over_ground(
+                pc_vrf, extent_z_after=(self.config.crop.z_min, self.config.crop.z_max)
+            )
+        else:
+            # Caller is opting out of point-cloud loading entirely (typical for ground-only
+            # training with pre-rendered BEV PNGs — saves ~100 MB per sample of allocator
+            # churn). ``bev_image.load`` won't have a fallback, so a missing PNG raises.
+            pc_vrf = _empty_pc(self.config.crs)
 
         bev = (
             bev_image.load(pose, self.config.root, point_cloud=pc_vrf)
@@ -150,6 +169,13 @@ class BaseDataset(torch.utils.data.Dataset, ABC):
             if data is None:
                 data = pointcloud_tile.read_tile(tile_path, spec=self._bin_spec)
                 self._tile_cache[name] = data
+                # LRU eviction — bound the cache so long runs don't OOM. Each tile is ~100 MB.
+                cap = self.config.tile_cache_size
+                if cap is not None and len(self._tile_cache) > cap:
+                    self._tile_cache.popitem(last=False)
+            else:
+                # Refresh recency so this tile is now the most-recently-used.
+                self._tile_cache.move_to_end(name)
             x_parts.append(data["x"])
             y_parts.append(data["y"])
             z_parts.append(data["z"])

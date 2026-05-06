@@ -8,17 +8,22 @@ plumbing (DataLoader, optimizer, ckpt paths) can be smoke-tested.
 """
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import torch
 from torch import optim
 from torch.utils.data import DataLoader
+from tqdm.auto import tqdm
 
 from branches.base import Branch
 from data.collate import collate_samples
 from data.datasets.base import BaseDataset
 from training.checkpoints import save_checkpoint
+from collections import Counter
+
+from core.element_types import ElementType
 from training.metrics import aggregate_metric_dicts, compute_per_sample_metrics
 
 
@@ -33,10 +38,13 @@ class TrainerConfig:
     ckpt_dir: Path = field(default_factory=lambda: Path("checkpoints"))
     log_every_n_steps: int = 50
     val_every_n_epochs: int = 1
+    val_every_n_steps: int | None = None  # if set, also validate every N training steps
     max_iters: int | None = None
     dry_run: bool = False
     loss_weights: dict[str, float] = field(default_factory=dict)
     tensorboard_dir: Path | None = None  # if set, SummaryWriter writes per-step + per-epoch scalars here
+    device: str = "auto"  # "cuda", "cuda:N", "cpu", or "auto" (cuda if available else cpu)
+    mixed_precision: bool = True  # autocast forward in fp16; halves activation memory on cuda
 
 
 class BranchTrainer:
@@ -58,8 +66,23 @@ class BranchTrainer:
         self.train_dataset = train_dataset
         self.val_dataset = val_dataset
         self.config = config
+        self.device = self._resolve_device()
+        self.branch.to(self.device)
+        print(f"[trainer] device={self.device}", flush=True)
         self.optimizer: optim.Optimizer | None = None
         self._writer = self._build_writer()
+
+    def _resolve_device(self) -> torch.device:
+        """Resolve ``config.device`` to a concrete ``torch.device``.
+
+        ``"auto"`` picks ``cuda`` when available and falls back to ``cpu`` — and prints which
+        choice was made (silent CPU fallback on a CUDA-capable box was the bug that wasted
+        a multi-hour run before this method existed).
+        """
+        spec = self.config.device
+        if spec == "auto":
+            return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        return torch.device(spec)
 
     def _build_writer(self):
         """Construct a ``torch.utils.tensorboard.SummaryWriter`` if ``tensorboard_dir`` is set.
@@ -140,42 +163,91 @@ class BranchTrainer:
         if self.optimizer is None:
             self.build_optimizer()
 
+        amp_enabled = self.config.mixed_precision and self.device.type == "cuda"
+        scaler = torch.amp.GradScaler("cuda", enabled=amp_enabled)
+        if amp_enabled:
+            print("[trainer] mixed_precision=fp16 (autocast on)", flush=True)
+
         global_step = 0
         try:
             for epoch in range(self.config.epochs):
                 self.branch.train()
-                for batch in train_loader:
+                progress = tqdm(
+                    train_loader,
+                    desc=f"epoch {epoch}",
+                    unit="step",
+                    dynamic_ncols=True,
+                    leave=True,
+                )
+                for batch in progress:
                     if self.config.dry_run:
                         return
                     samples = batch["samples"]
-                    head_losses = self.compute_batch_losses(samples)
-                    loss = self.weighted_total(head_losses)
+                    with torch.amp.autocast("cuda", dtype=torch.float16, enabled=amp_enabled):
+                        head_losses = self.compute_batch_losses(samples)
+                        loss = self.weighted_total(head_losses)
 
                     self.optimizer.zero_grad()
-                    loss.backward()
+                    scaler.scale(loss).backward()
                     if self.config.grad_clip is not None:
+                        scaler.unscale_(self.optimizer)
                         torch.nn.utils.clip_grad_norm_(self.branch.parameters(), self.config.grad_clip)
-                    self.optimizer.step()
+                    scaler.step(self.optimizer)
+                    scaler.update()
 
                     global_step += 1
+                    progress.set_postfix(loss=f"{loss.item():.4f}", step=global_step)
                     self._log_train_step(global_step, epoch, loss, head_losses)
+                    if (
+                        self.config.val_every_n_steps is not None
+                        and val_loader is not None
+                        and global_step % self.config.val_every_n_steps == 0
+                    ):
+                        self._run_validation(val_loader, epoch, global_step)
+                        self.branch.train()  # validate() flipped to eval; restore
                     if self.config.max_iters is not None and global_step >= self.config.max_iters:
+                        progress.close()
                         self._save_all_heads(epoch=epoch, step=global_step)
                         return
 
+                progress.close()
                 if val_loader is not None and (epoch + 1) % self.config.val_every_n_epochs == 0:
-                    metrics = self.validate(val_loader)
-                    if metrics:
-                        summary = " ".join(f"{k}={v:.4f}" for k, v in metrics.items())
-                        print(f"epoch={epoch} val {summary}", flush=True)
-                        if self._writer is not None:
-                            for k, v in metrics.items():
-                                self._writer.add_scalar(k, v, global_step)
+                    self._run_validation(val_loader, epoch, global_step)
                 self._save_all_heads(epoch=epoch, step=global_step)
         finally:
             if self._writer is not None:
                 self._writer.flush()
                 self._writer.close()
+
+    def _run_validation(self, val_loader: DataLoader, epoch: int, global_step: int) -> None:
+        """Run ``validate()`` and emit its metrics to stdout + TensorBoard.
+
+        Called both at end-of-epoch (always) and every ``val_every_n_steps`` (if configured).
+        Centralizing here means the two call sites can't drift in what they emit. ``validate()``
+        flips the branch to ``eval`` mode; the caller is responsible for flipping back to
+        ``train`` if mid-epoch.
+
+        Stdout shows only the macro summary (loss / pr / re / f1 + topology macros) — full
+        per-kind detail goes to TensorBoard. Use ``tqdm.write`` so the line appears above the
+        active progress bar without clobbering it.
+        """
+        metrics = self.validate(val_loader)
+        if not metrics:
+            return
+        if self._writer is not None:
+            for k, v in metrics.items():
+                self._writer.add_scalar(k, v, global_step)
+            self._writer.flush()
+        # Stdout summary — totals/macros only.
+        loss_keys = [k for k in metrics if k.startswith("val_loss/")]
+        loss_mean = sum(metrics[k] for k in loss_keys) / len(loss_keys) if loss_keys else 0.0
+        f1_macro = metrics.get("val_f1/macro", 0.0)
+        topo_f1 = metrics.get("val_f1/topology_macro", 0.0)
+        tqdm.write(
+            f"  [val] step={global_step} epoch={epoch} "
+            f"loss={loss_mean:.4f} f1_macro={f1_macro:.4f} f1_topology_macro={topo_f1:.4f}",
+            file=sys.stderr,
+        )
 
     def _log_train_step(
         self,
@@ -184,10 +256,13 @@ class BranchTrainer:
         total_loss: torch.Tensor,
         head_losses: dict[str, torch.Tensor],
     ) -> None:
-        """Stdout + (optional) TensorBoard scalars for one training step.
+        """Per-step TensorBoard scalars (cheap, every step) + occasional stdout summary.
 
-        Stdout cadence is gated by ``log_every_n_steps``; TensorBoard logs every step (it's
-        cheap and the UI's smoothing handles density).
+        TensorBoard receives full per-head detail every step. Stdout, gated by
+        ``log_every_n_steps``, shows only the total — per-head numbers belong in TensorBoard's
+        rich UI, not in a console log line that the tqdm progress bar already shows the same
+        ``loss=`` value for. ``tqdm.write`` is used so the line slots above the active progress
+        bar without clobbering it.
         """
         if self._writer is not None:
             self._writer.add_scalar("train/loss/total", float(total_loss.item()), global_step)
@@ -197,10 +272,9 @@ class BranchTrainer:
                 lr = self.optimizer.param_groups[0].get("lr", 0.0)
                 self._writer.add_scalar("train/lr", float(lr), global_step)
         if global_step % self.config.log_every_n_steps == 0:
-            parts = " ".join(f"{k}={v.item():.4f}" for k, v in head_losses.items())
-            print(
-                f"step={global_step} epoch={epoch} loss={total_loss.item():.4f} {parts}",
-                flush=True,
+            tqdm.write(
+                f"  [train] step={global_step} epoch={epoch} loss={total_loss.item():.4f}",
+                file=sys.stderr,
             )
 
     def validate(self, val_loader: DataLoader) -> dict[str, float]:
@@ -221,6 +295,7 @@ class BranchTrainer:
         loss_sums: dict[str, float] = {}
         n_loss_batches = 0
         per_sample_metrics: list[dict[str, float]] = []
+        gt_kind_counts: Counter[str] = Counter()
         with torch.no_grad():
             for batch in val_loader:
                 if not batch["has_gt"]:
@@ -235,6 +310,13 @@ class BranchTrainer:
                     per_sample_metrics.append(
                         compute_per_sample_metrics(preds, sample.gt_elements or [])
                     )
+                    for el in sample.gt_elements or []:
+                        if el.element_type in (ElementType.MARKING_LINE, ElementType.MARKING_POLYGON, ElementType.CURB):
+                            gt_kind_counts[el.kind or el.element_type.value] += 1
+                        elif el.element_type is ElementType.RELATION:
+                            rel_type = (el.attributes or {}).get("relation_type")
+                            if rel_type is not None:
+                                gt_kind_counts[f"topology_{rel_type}"] += 1
 
         out: dict[str, float] = {}
         if n_loss_batches > 0:
@@ -242,6 +324,19 @@ class BranchTrainer:
                 out[f"val_loss/{k}"] = v / n_loss_batches
         for k, v in aggregate_metric_dicts(per_sample_metrics).items():
             out[f"val_{k}"] = v
+        # GT counts per kind — match what evaluate.py prints + the baseline doc tables.
+        for kind, count in gt_kind_counts.items():
+            out[f"val_gt_count/{kind}"] = float(count)
+        # Macro aggregates — single summary scalars matching the "mean F1 across kinds" + "mean
+        # topology F1" lines in docs/baselines/phase_<N>.md. Easier to spot regressions over
+        # epochs than scrolling through per-kind plots.
+        for prefix in ("val_pr", "val_re", "val_f1"):
+            kind_keys = [k for k in out if k.startswith(f"{prefix}/") and not k.startswith(f"{prefix}/topology_")]
+            if kind_keys:
+                out[f"{prefix}/macro"] = sum(out[k] for k in kind_keys) / len(kind_keys)
+            topo_keys = [k for k in out if k.startswith(f"{prefix}/topology_") and k != f"{prefix}/topology_macro"]
+            if topo_keys:
+                out[f"{prefix}/topology_macro"] = sum(out[k] for k in topo_keys) / len(topo_keys)
         return out
 
     def _save_all_heads(self, *, epoch: int, step: int) -> None:

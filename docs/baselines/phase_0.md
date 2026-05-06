@@ -20,6 +20,8 @@ train split. The numbers in this file are the floor that Phases 1+ are expected 
 | Learning rate | TODO: `<lr>` |
 | Optimizer | Adam, weight_decay = TODO |
 | Grad-clip | TODO |
+| Precision | TODO: `fp32` / `fp16-autocast` (the canonical baseline should be `fp32`; if `fp16-autocast` was used, note the GPU and re-run on a larger box for the apples-to-apples anchor before locking these numbers) |
+| Hardware | TODO: `<GPU model + VRAM>`, driver `<X>`, torch `<version>` |
 | Loss weights | see [`configs/training/train_ground.yaml`](../../configs/training/train_ground.yaml) (curbs / line / polygon = 1.0; classifiers = 0.5; road_topology = 0.3) |
 | Checkpoint dir | TODO: `<ckpt-dir>` |
 
@@ -36,7 +38,7 @@ train split. The numbers in this file are the floor that Phases 1+ are expected 
 
 Pulled from [`configs/training/train_ground.yaml`](../../configs/training/train_ground.yaml).
 The training schedule was the default supervised phase only — MAE pre-training and
-weakly-supervised stages still raise `NotImplementedError` (Phase 3 work).
+weakly-supervised stages still raise `NotImplementedError` (Phase 1 work — slot in once the `forward_features` contract is stable).
 
 ## Loss curves
 
@@ -95,7 +97,7 @@ export HD_MAP_CHECKPOINT_DIR=./checkpoints/phase_0
 # Smoke-check the data layer first.
 python scripts/prepare_dataset.py --config configs/dataset/3dhd_cityscenes.yaml --limit 5
 
-# Train (supervised stage only — MAE / weakly-supervised are Phase 3 scope).
+# Train (supervised stage only — MAE / weakly-supervised are Phase 1 scope).
 python scripts/train_ground.py --config configs/training/train_ground.yaml --phase supervised
 
 # Evaluate against the val split with the trained checkpoints.

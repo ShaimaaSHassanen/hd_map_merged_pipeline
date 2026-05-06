@@ -64,6 +64,19 @@ def test_missing_dotenv_is_noop(tmp_path, monkeypatch):
     assert "HDMP_TEST_KEY" not in os.environ
 
 
+def test_sets_pytorch_cuda_alloc_conf(monkeypatch):
+    """The bootstrap unconditionally sets ``PYTORCH_CUDA_ALLOC_CONF`` (allocator hint).
+
+    Uses ``setdefault`` so a pre-existing user value wins; the loaded module simply ensures
+    the variable is *present* with the expected default after import.
+    """
+    monkeypatch.delenv("PYTORCH_CUDA_ALLOC_CONF", raising=False)
+    _load_bootstrap_module()
+
+    import os
+    assert os.environ["PYTORCH_CUDA_ALLOC_CONF"] == "expandable_segments:True"
+
+
 def test_fallback_parser_runs_when_python_dotenv_missing(tmp_path, monkeypatch):
     """If ``python-dotenv`` cannot be imported, the bootstrap falls back to its own parser."""
     monkeypatch.delenv("HDMP_TEST_FB_A", raising=False)

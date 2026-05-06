@@ -14,7 +14,7 @@ from core.element_types import ElementType
 from core.geometry import Polyline3D
 from core.mask_utils import connected_components as _connected_components
 from data.sample import Sample
-from loaders.bev_image import BEV_HALF_EXTENT_M, BEV_RESOLUTION_M
+from loaders.bev_image import BEV_RESOLUTION_M, BEV_SIZE_PX
 
 
 class GroundHead(Head):
@@ -35,11 +35,21 @@ class GroundHead(Head):
     branch_name: str = "ground_2_5d"
 
     @staticmethod
-    def bev_pixel_to_utm(pixel: tuple[int, int], pose) -> tuple[float, float]:
-        """Inverse of ``branches.ground.targets.utm_to_bev_pixels`` for a single ``(row, col)``."""
+    def bev_pixel_to_utm(
+        pixel: tuple[int, int],
+        pose,
+        image_size: int = BEV_SIZE_PX,
+    ) -> tuple[float, float]:
+        """Inverse of ``branches.ground.targets.utm_to_bev_pixels`` for a single ``(row, col)``.
+
+        ``image_size`` lets back-projection follow a cropped BEV: the half-extent the head's
+        feature map covers is derived from ``image_size * BEV_RESOLUTION_M / 2`` (e.g. 12.8 m
+        when ``image_size=512``). Resolution stays at 0.05 m/px regardless.
+        """
+        half_extent_m = image_size * BEV_RESOLUTION_M / 2.0
         row, col = pixel
-        x_vrf = BEV_HALF_EXTENT_M - row * BEV_RESOLUTION_M
-        y_vrf = BEV_HALF_EXTENT_M - col * BEV_RESOLUTION_M
+        x_vrf = half_extent_m - row * BEV_RESOLUTION_M
+        y_vrf = half_extent_m - col * BEV_RESOLUTION_M
         yaw_rad = np.deg2rad(pose.yaw_deg)
         cos_y, sin_y = np.cos(yaw_rad), np.sin(yaw_rad)
         dx = cos_y * x_vrf - sin_y * y_vrf
@@ -170,6 +180,7 @@ def elements_from_mask(
 
     components = _connected_components(binary)
     pose = sample.sample_pose
+    image_size = int(prob_mask.shape[0])
     for comp_pixels, comp_score in components:
         if len(comp_pixels) < min_pixels:
             continue
@@ -185,8 +196,8 @@ def elements_from_mask(
             p_a = ((r_min + r_max) // 2, c_min)
             p_b = ((r_min + r_max) // 2, c_max)
 
-        utm_a = GroundHead.bev_pixel_to_utm(p_a, pose)
-        utm_b = GroundHead.bev_pixel_to_utm(p_b, pose)
+        utm_a = GroundHead.bev_pixel_to_utm(p_a, pose, image_size=image_size)
+        utm_b = GroundHead.bev_pixel_to_utm(p_b, pose, image_size=image_size)
         polyline = Polyline3D(
             points=np.array([[utm_a[0], utm_a[1], 0.0], [utm_b[0], utm_b[1], 0.0]], dtype=np.float64),
             frame="utm",

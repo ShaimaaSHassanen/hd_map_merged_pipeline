@@ -45,6 +45,8 @@ Your job is to bridge stage (1) and stage (2): figure out what to run, run it, t
    - Topology-edge metrics if the phase has a `road_topology`-style head.
    - GT counts (also printed by `evaluate.py`).
    - Date = today (UTC), epochs = `<actual>`.
+   - **Precision** = `fp16-autocast` if `trainer.mixed_precision` resolved truthy at runtime (check `$HD_MAP_MIXED_PRECISION` from `.env` since the YAML uses `${oc.env:...}`), else `fp32`. If `fp16-autocast`, add a `⚠️ NOT canonical baseline — re-run on a larger GPU in fp32 before locking` warning to the row.
+   - **Hardware** = GPU model + VRAM (parse from `nvidia-smi` or torch's `torch.cuda.get_device_name(0)` + `torch.cuda.get_device_properties(0).total_memory`), driver version, torch version.
    For loss curves: tell the user where the TensorBoard event file or stdout-log is, and ask them to drop the PNG in. Don't fabricate plots.
 10. **Stability check** — read the last 3 epochs' val F1 from the eval log. If declining, set the phase status to 🟡 in the relevant sub-folder README's `## Roadmap Tasks` table with a note ("F1 declining over last 3 epochs — needs LR tuning"). If stable, flip the checkbox to ✅.
 11. **Update the root roadmap** — if every implementation task AND every training task in the phase is now ✅, flip the phase row in [README.md](../../README.md#roadmap) from 🟡 → ✅.
