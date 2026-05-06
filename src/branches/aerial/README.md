@@ -69,6 +69,7 @@ Heads emit `MapElement.geometry` in VRF (the voxel grid is VRF-anchored). The br
 ## What's wired today
 
 - `AerialBranch` skeleton + 3 head skeletons, all registered.
+- `AerialBranch.modality = "aerial"` (PR-3b) so once `forward_features` lands in Phase 4 the default `Branch.forward()` packages the voxel feature volume as `{"aerial": features}` for `QueryHead`s whose `attend_to` includes `"aerial"`. No functional change today — `forward_features` still raises.
 - `forward_features` / `compute_loss` raise `NotImplementedError` with pointers to this README. The inherited default `Branch.forward()` would hit the `forward_features` raise via dispatch.
 - Trainer plumbing in [training/trainer_3d.py](../../training/trainer_3d.py) is wired but stops at the model-forward step.
 

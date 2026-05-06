@@ -236,7 +236,7 @@ Skim this once and the section deep-dives read more easily. Concepts are grouped
 
 ### Feature extraction
 
-- **Branch** — a per-modality feature extractor. A branch reads its modality from a `Sample`, runs a backbone, and outputs a feature tensor. Branches don't produce map elements directly — they produce features that heads consume. One branch per modality (`GroundBranch`, `AerialBranch`, `CameraBranch`).
+- **Branch** — a per-modality feature extractor. A branch reads its modality from a `Sample`, runs a backbone, and outputs a feature tensor. Branches don't produce map elements directly — they produce features that heads consume. One branch per modality (`GroundBranch`, `AerialBranch`, `CameraBranch`). Each branch declares a `modality` alias (`"ground"`, `"aerial"`, `"camera"`) — the key heads see in `features_per_branch` and match against in `attend_to`. Decoupled from the registry name so heads' `attend_to` lists stay readable (`GroundBranch.name = "ground_2_5d"` but `modality = "ground"`).
 - **Backbone** — the trainable network inside a branch (SegFormer for ground, 3D U-Net for aerial, ResNet/ViT for camera). Initialized from pre-training (see below) before supervised training.
 
 ### Pre-training (training-time only — initializes backbone weights, not part of inference flow)

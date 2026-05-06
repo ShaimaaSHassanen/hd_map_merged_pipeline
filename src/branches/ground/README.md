@@ -41,14 +41,18 @@ curbs       marking_line_detector   marking_polygon_detector
 
 ## Heads
 
-| Registry name | File | Element type | What it emits / does |
+PR-3b (landed) migrated all six heads to the top-level [`src/heads/`](../../heads/README.md) package as `QueryHead` subclasses. The table below lists the **new registry keys** they're served from. The legacy keys `ground_2_5d:<head_name>` and the per-branch files `heads/curbs.py` etc. survive only as back-compat shims; PR-3c retires them along with the entries in `_LEGACY_HEAD_NAME_TO_NEW_KEY`.
+
+| Registry key | File | Element type | What it emits / does |
 |---|---|---|---|
-| `ground_2_5d:curbs` | [heads/curbs.py](heads/curbs.py) | `CURB` | Single binary detector over `Curbs.json` (high + low). |
-| `ground_2_5d:marking_line_detector` | [heads/marking_line.py](heads/marking_line.py) | `MARKING_LINE` | Binary mask: "any line-shaped marking pixel". Gates the classifier's loss. |
-| `ground_2_5d:marking_line_classifier` | [heads/marking_line.py](heads/marking_line.py) | `MARKING_LINE` (with `attributes.kind`) | Per-class: `solid`, `dashed`, `stop_line`. |
-| `ground_2_5d:marking_polygon_detector` | [heads/marking_polygon.py](heads/marking_polygon.py) | `MARKING_POLYGON` | Binary mask: "any polygon-shaped marking pixel". |
-| `ground_2_5d:marking_polygon_classifier` | [heads/marking_polygon.py](heads/marking_polygon.py) | `MARKING_POLYGON` (with `attributes.kind`) | Per-class: `pedestrian_crossing`, `chevron`, 8 arrow types. |
-| `ground_2_5d:road_topology` | [heads/road_topology.py](heads/road_topology.py) | `RELATION` (lane successor / merge / split edges); also `LANE` centerlines as a side-output | Predicts road-region affinity + per-pixel heading from BEV; post-processes to lane centerlines + connectivity. **Acknowledged-weak baseline** — BEV alone can't reliably recover topology. Phase 3's OSM + trajectory channels are expected to lift this substantially. |
+| `head:curb` | [src/heads/curbs.py](../../heads/curbs.py) | `CURB` | Single binary detector over `Curbs.json` (high + low). |
+| `head:marking_line:detector` | [src/heads/marking_line.py](../../heads/marking_line.py) | `MARKING_LINE` | Binary mask: "any line-shaped marking pixel". Gates the classifier's loss. |
+| `head:marking_line:classifier` | [src/heads/marking_line.py](../../heads/marking_line.py) | `MARKING_LINE` (with `attributes.kind`) | Per-class: `solid`, `dashed`, `stop_line`. |
+| `head:marking_polygon:detector` | [src/heads/marking_polygon.py](../../heads/marking_polygon.py) | `MARKING_POLYGON` | Binary mask: "any polygon-shaped marking pixel". |
+| `head:marking_polygon:classifier` | [src/heads/marking_polygon.py](../../heads/marking_polygon.py) | `MARKING_POLYGON` (with `attributes.kind`) | Per-class: `pedestrian_crossing`, `chevron`, 8 arrow types. |
+| `head:road_topology` | [src/heads/road_topology.py](../../heads/road_topology.py) | `RELATION` (lane successor / merge / split edges); also `LANE` centerlines as a side-output | Predicts road-region affinity + per-pixel heading from BEV; post-processes to lane centerlines + connectivity. **Acknowledged-weak baseline** — BEV alone can't reliably recover topology. Phase 3's OSM + trajectory channels are expected to lift this substantially. |
+
+`GroundBranch.__init__` translates the legacy `enabled_heads: [curbs, marking_line_detector, ...]` config form to the new keys via `_LEGACY_HEAD_NAME_TO_NEW_KEY` so the existing `configs/branches/ground.yaml` keeps working without edits. PR-3c retires the table once the YAML migrates to the new keys directly.
 
 ### Why `stop_line` is under the line classifier (not polygon)
 
@@ -158,9 +162,9 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Refactor `GroundBranch` to expose backbone features** (no heads attached) — heads move to the top-level [`src/heads/`](../../heads/README.md) package (cross-modal); ground branch becomes a pure feature extractor consumed by query fusion. | ⬜ | `GroundBranch.forward_features(sample) -> Tensor` returns the feature pyramid; tests verify output shape | `branches/README.md` Phase 1 (branch / head decoupling); `fusion/README.md` Phase 1 |
-| **Migrate per-class fine-tune flow to query-based** — the `freeze_all_except_class` API stays, but it now operates on the cross-modal head's per-class query weights, not the ground-branch's `PerClassClassifier`. | ⬜ | Per-class fine-tune still updates only the target class's weights | `branches/README.md`, `training.head_finetuner` |
-| **Drop the `BinaryDetectorHead` / `PerClassClassifierHead` BEV concretes** — replaced by `QueryHead` in the top-level [`src/heads/`](../../heads/README.md) package. | ⬜ | Tests for the new heads pass; old test files deleted or repurposed; back-compat shims at `branches/ground/heads/{base,_classifier}.py` removed (PR-3c) | `branches/README.md` |
+| **Refactor `GroundBranch` to expose backbone features** (no heads attached) — heads move to the top-level [`src/heads/`](../../heads/README.md) package (cross-modal); ground branch becomes a pure feature extractor consumed by query fusion. | 🟡 | `GroundBranch.forward_features(sample) -> Tensor` is wired (PR-2). PR-3b lands `Branch.modality = "ground"` so the default `Branch.forward()` packages features as `{"ground": tensor}` for `QueryHead` dispatch. The legacy `forward_batch` / `compute_loss_batch` raw-logit paths still exist — PR-4 retires them in favour of per-head `compute_loss(features_per_branch, sample)` dispatch. | `branches/README.md` Phase 1 (branch / head decoupling); `fusion/README.md` Phase 1 |
+| **Migrate per-class fine-tune flow to query-based** — the `freeze_all_except_class` API stays, but it now operates on the cross-modal head's per-class query weights, not the ground-branch's `PerClassClassifier`. | 🟡 | PR-3b's `BEVPerClassClassifierQueryHead` exposes `self.classifier: PerClassClassifier` so `QueryHead.freeze_all_except_class` works out-of-the-box on the migrated `marking_line_classifier` / `marking_polygon_classifier` heads. Acceptance ✅ once the learnable per-class query weights replace the BEV classifier. | `branches/README.md`, `training.head_finetuner` |
+| **Drop the `BinaryDetectorHead` / `PerClassClassifierHead` BEV concretes** — replaced by `QueryHead` in the top-level [`src/heads/`](../../heads/README.md) package. | 🟡 | PR-3b (landed) added the `QueryHead`-derived equivalents in [src/heads/_bev_bases.py](../../heads/_bev_bases.py) and migrated the five concrete heads. The legacy concretes under `branches/ground/heads/` stay alive for back-compat with `forward_batch`; PR-3c deletes them along with the back-compat shims at `branches/ground/heads/{base,_classifier}.py` and the `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table on `GroundBranch`. | `branches/README.md` |
 
 ### Phase 2 — Vector outputs (ground branch's slice)
 

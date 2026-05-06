@@ -24,9 +24,23 @@ from loaders.bev_image import BEV_SIZE_PX
 from training.losses import dice_bce_loss, masked_heading_cosine_loss, masked_per_class_bce
 
 
+# Translation from the legacy ``enabled_heads`` config name (kept for back-compat with
+# ``configs/training/train_ground.yaml``) to the new top-level ``head:<element_type>:<class>``
+# registry key. PR-3c retires this table once configs migrate to the new keys directly.
+_LEGACY_HEAD_NAME_TO_NEW_KEY: dict[str, str] = {
+    "curbs": "head:curb",
+    "marking_line_detector": "head:marking_line:detector",
+    "marking_line_classifier": "head:marking_line:classifier",
+    "marking_polygon_detector": "head:marking_polygon:detector",
+    "marking_polygon_classifier": "head:marking_polygon:classifier",
+    "road_topology": "head:road_topology",
+}
+
+
 @register_branch("ground_2_5d")
 class GroundBranch(Branch):
     name = "ground_2_5d"
+    modality = "ground"
     requires = ["bev_image"]
 
     def __init__(
@@ -46,10 +60,15 @@ class GroundBranch(Branch):
             )
         head_kwargs = head_kwargs or {}
         for head_name in enabled_heads:
-            HeadCls = registry.get_head(f"{self.name}:{head_name}")
+            try:
+                head_key = _LEGACY_HEAD_NAME_TO_NEW_KEY[head_name]
+            except KeyError as e:
+                raise KeyError(
+                    f"unknown ground-branch head {head_name!r}; valid: "
+                    f"{sorted(_LEGACY_HEAD_NAME_TO_NEW_KEY)}"
+                ) from e
+            HeadCls = registry.get_head(head_key)
             kwargs = dict(head_kwargs.get(head_name, {}))
-            # Inject backbone output channels if the head accepts ``in_channels`` and the caller
-            # didn't override it.
             sig = inspect.signature(HeadCls.__init__)
             if "in_channels" in sig.parameters and "in_channels" not in kwargs:
                 kwargs["in_channels"] = self.backbone.out_channels

@@ -15,6 +15,8 @@ Today's `fusion/` is a **post-processing layer**: branches independently produce
 
 - **`attend_to`** — the per-head list of modality names whose features participate as `K` / `V` in that head's cross-attention. Lane markings might `attend_to=["ground", "camera"]` (visible from above + close-up); poles might `attend_to=["aerial", "camera"]` (vertical structure + texture). **The single mechanism behind cross-modal selectivity** — change one list and a head's modality mix changes, no branch / trainer code touched.
 
+- **`modality`** — the short alias each `Branch` declares (e.g. `GroundBranch.modality = "ground"`, `AerialBranch.modality = "aerial"`) and uses as its key in the `features_per_branch: dict[str, Tensor]` heads receive. Decoupled from the registry name (`GroundBranch.name = "ground_2_5d"`) so `attend_to` lists stay readable. The cross-attention layer matches `attend_to` entries against `Branch.modality`, not `Branch.name`.
+
 - **Decoder** — the module that turns a fused query vector into a structured `MapElement`. Per element type:
   - Polyline decoder (`decoders/polyline.py`) — query → N vertices in BEV pixel space + per-vertex confidence (lane markings, curbs).
   - Polygon decoder (`decoders/polygon.py`) — query → M vertices, closed loop (crosswalks, arrows).

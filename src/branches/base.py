@@ -170,9 +170,17 @@ class Branch(nn.Module, ABC):
     (e.g. ``["bev_image"]`` for the ground branch, ``["voxel_grid"]`` for the aerial branch).
     The trainer auto-configures the dataset's ``enable_*`` flags from this list and refuses
     to start a run when a required field would arrive empty.
+
+    Subclasses also declare ``modality`` — the short alias used as a key in the
+    ``features_per_branch`` dict that heads receive. ``QueryHead.attend_to`` lists modality
+    aliases; the dispatch finds matching branches by ``Branch.modality``. Defaults to
+    ``Branch.name`` if not overridden, but concrete branches should set it explicitly to
+    decouple modality identity from the registry name (e.g. ``GroundBranch.name='ground_2_5d'``
+    but ``GroundBranch.modality='ground'``).
     """
 
     name: str
+    modality: str = ""
     requires: list[str] = []
 
     def __init__(self, enabled_heads: Iterable[str]) -> None:
@@ -204,14 +212,31 @@ class Branch(nn.Module, ABC):
     def forward(self, sample: Sample) -> list[MapElement]:
         """Inference path: ``forward_features`` → enabled heads → flat ``MapElement`` list.
 
-        Default implementation iterates ``self.heads`` and concatenates their
-        ``forward_inference(features, sample)`` outputs. Concrete branches override only
-        when they need branch-specific dispatch (e.g. a custom decoder ordering).
+        Default implementation builds a single-modality ``features_per_branch`` dict
+        keyed by ``self.modality`` and dispatches to each registered head's
+        ``forward_inference(features_per_branch, sample)``. PR-3c moves this dispatch
+        out to the pipeline runner; until then, this default keeps the runner working
+        unchanged.
+
+        **Branch attribution**: heads emit elements with ``SourceInfo.branch=""`` because
+        a head can be dispatched-owned by different branches in different pipelines.
+        The dispatcher (here for now, the pipeline runner from PR-3c onward) post-stamps
+        ``SourceInfo.branch=self.name`` on every emitted element. This keeps heads
+        modality-agnostic at the call site — when Phase 4 lands multi-modal heads, the
+        dispatch-owner stamp still correctly attributes provenance to the single owning
+        branch (the one whose ``forward()`` the runner called).
         """
+        from dataclasses import replace
+
         features = self.forward_features(sample)
+        modality_key = self.modality or self.name
+        features_per_branch: dict[str, torch.Tensor] = {modality_key: features}
         elements: list[MapElement] = []
         for head in self.heads.values():
-            elements.extend(head.forward_inference(features, sample))
+            for el in head.forward_inference(features_per_branch, sample):
+                if el.source is not None and not el.source.branch:
+                    el.source = replace(el.source, branch=self.name)
+                elements.append(el)
         return elements
 
     @abstractmethod

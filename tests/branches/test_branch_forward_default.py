@@ -4,8 +4,9 @@ The default ``Branch.forward`` is now load-bearing for Phase 1's cross-modal dis
 concrete branch (other than ones with branch-specific decoder ordering) inherits it. These tests
 pin the contract at the base class so subclasses can rely on it without retesting:
 
-- ``forward()`` calls ``forward_features(sample)`` exactly once and feeds the resulting tensor to
-  every enabled head's ``forward_inference``.
+- ``forward()`` calls ``forward_features(sample)`` exactly once and packages the result in a
+  single-modality ``features_per_branch: dict[str, Tensor]`` keyed by ``branch.modality``
+  (PR-3b contract). Every enabled head's ``forward_inference`` receives the same dict.
 - Heads execute in ``nn.ModuleDict`` insertion order; outputs are concatenated in that order.
 - Errors raised inside ``forward_features`` propagate (covers ``AerialBranch``'s NYI raise).
 - ``forward_features`` honors ``module_device(self)`` so ``branch.to(device)`` works.
@@ -23,7 +24,7 @@ from torch import nn
 
 from _fixtures import empty_pc, pose
 from branches.base import Branch, Head
-from core.element import MapElement
+from core.element import MapElement, SourceInfo
 from core.element_types import ElementType
 from core.geometry import Polyline3D
 from data.sample import Sample
@@ -96,8 +97,14 @@ class _SentinelBranch(Branch):
         return {}
 
 
-def test_default_forward_calls_forward_features_once_and_passes_tensor_to_every_head():
-    """``Branch.forward`` runs ``forward_features`` exactly once; every head sees the same tensor."""
+def test_default_forward_calls_forward_features_once_and_passes_features_per_branch_to_every_head():
+    """``Branch.forward`` runs ``forward_features`` exactly once; every head sees the same dict.
+
+    PR-3b changed the dispatch shape: heads receive ``features_per_branch: dict[str, Tensor]``
+    keyed by ``branch.modality`` (or ``branch.name`` when no modality alias is set). Object
+    identity of the inner tensor is preserved — the dict points at the exact tensor that
+    ``forward_features`` produced.
+    """
     branch = _SentinelBranch(head_names=["a", "b", "c"])
     sentinel = branch._sentinel
     sample = _bare_sample()
@@ -105,12 +112,15 @@ def test_default_forward_calls_forward_features_once_and_passes_tensor_to_every_
     elements = branch.forward(sample)
 
     assert branch._forward_features_calls == 1
+    modality_key = branch.modality or branch.name
     for head_name in ("a", "b", "c"):
         head = branch.heads[head_name]
         assert len(head.received) == 1
-        # Object identity: the head got the exact tensor ``forward_features`` produced.
-        assert head.received[0] is sentinel
-    # Each head emitted one element → flat list of three, in insertion order.
+        received = head.received[0]
+        assert isinstance(received, dict)
+        assert list(received.keys()) == [modality_key]
+        # Object identity inside the dict: the head got the exact tensor ``forward_features`` produced.
+        assert received[modality_key] is sentinel
     assert [el.attributes["head"] for el in elements] == ["a", "b", "c"]
 
 
@@ -257,3 +267,85 @@ def test_ground_branch_forward_features_tracks_module_device_to_cuda():
     with torch.no_grad():
         features = branch.forward_features(sample)
     assert features.device.type == "cuda"
+
+
+class _UnstampedHead(Head):
+    """Head that emits two elements: one with empty ``SourceInfo.branch``, one with a stamp.
+
+    The PR-3b Option-A contract: heads emit ``SourceInfo(branch="", head=self.name, ...)``;
+    the dispatching ``Branch.forward`` post-stamps ``branch=branch.name``. To prove the
+    post-stamp **only fills empty fields and never overwrites a head-set value**, this stub
+    emits one of each.
+    """
+
+    def __init__(self, name: str) -> None:
+        super().__init__()
+        self.name = name
+        self.output_element_types = (ElementType.CURB,)
+        self._param = nn.Parameter(torch.zeros(1))
+
+    def forward_inference(self, features, sample: Sample) -> list[MapElement]:
+        return [
+            MapElement(
+                element_type=ElementType.CURB,
+                geometry=Polyline3D(points=np.zeros((2, 3), dtype=np.float64)),
+                attributes={"label": "needs-stamp"},
+                source=SourceInfo(branch="", head=self.name, sample_id=sample.key),
+            ),
+            MapElement(
+                element_type=ElementType.CURB,
+                geometry=Polyline3D(points=np.zeros((2, 3), dtype=np.float64)),
+                attributes={"label": "preserved"},
+                source=SourceInfo(branch="explicit-override", head=self.name, sample_id=sample.key),
+            ),
+        ]
+
+    def compute_loss(self, features, sample: Sample) -> torch.Tensor:  # pragma: no cover
+        raise NotImplementedError
+
+
+class _DispatchStampingBranch(Branch):
+    """Branch that returns a sentinel feature tensor and registers ``_UnstampedHead``."""
+
+    name = "stamp_test_branch"
+
+    def __init__(self) -> None:
+        super().__init__(enabled_heads=["unstamped"])
+        self.register_head(_UnstampedHead("unstamped"))
+        self._branch_param = nn.Parameter(torch.zeros(1))
+
+    def forward_features(self, sample: Sample) -> torch.Tensor:
+        return torch.zeros(1)
+
+    def compute_loss(self, sample: Sample):  # pragma: no cover
+        return {}
+
+
+def test_default_forward_stamps_branch_name_on_elements_with_empty_branch_field():
+    """``Branch.forward`` post-stamps ``SourceInfo.branch=self.name`` on each emitted element
+    whose ``source.branch`` is empty.
+
+    Locks in PR-3b's Option-A architectural decision (heads emit ``branch=""``; dispatcher
+    fills it). Phase 4's multi-modal heads can declare ``attend_to=["ground", "camera"]``
+    without baking their dispatch-owner's name into the head body — the dispatcher always
+    knows it.
+    """
+    branch = _DispatchStampingBranch()
+    elements = branch.forward(_bare_sample())
+
+    assert len(elements) == 2
+    needs_stamp = next(el for el in elements if el.attributes["label"] == "needs-stamp")
+    assert needs_stamp.source.branch == "stamp_test_branch"
+    assert needs_stamp.source.head == "unstamped"
+
+
+def test_default_forward_does_not_overwrite_a_head_set_branch_field():
+    """If a head emits ``SourceInfo`` with a non-empty ``branch``, the dispatcher leaves it
+    alone. Pins that the post-stamp is *fill-empty*, not *unconditional-overwrite* —
+    head-set explicit values (e.g. cross-branch joint emissions, future use cases) survive.
+    """
+    branch = _DispatchStampingBranch()
+    elements = branch.forward(_bare_sample())
+
+    preserved = next(el for el in elements if el.attributes["label"] == "preserved")
+    assert preserved.source.branch == "explicit-override"

@@ -88,9 +88,11 @@ def test_forward_matches_forward_features_plus_heads():
     with torch.no_grad():
         via_forward = branch.forward(sample)
         features = branch.forward_features(sample)
+        # PR-3b: heads consume a ``features_per_branch`` dict keyed by ``branch.modality``.
+        features_per_branch = {branch.modality: features}
         via_split = []
         for head in branch.heads.values():
-            via_split.extend(head.forward_inference(features, sample))
+            via_split.extend(head.forward_inference(features_per_branch, sample))
 
     assert len(via_forward) == len(via_split)
     for a, b in zip(via_forward, via_split):
