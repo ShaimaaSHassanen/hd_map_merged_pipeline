@@ -28,12 +28,23 @@ THIS project, the agents are the work pattern.
    agent first. Do not write the boilerplate inline.
 
 2. **After completing a feature that touches ≥3 files OR adds a new module** → run the
-   **post-feature triad** in parallel (single message, three Agent calls):
-   - `doc-keeper` (sync READMEs + .claude/ docs)
-   - `test-keeper` (cover new code with tests)
-   - `code-reuse-scout` (dedup audit, read-only report)
+   **post-feature triad in two stages**:
 
-   Do this BEFORE reporting the task done. The triad runs in parallel so it's fast.
+   **Stage 1 (sequential, blocking)**: `code-reuse-scout` — read-only dedup audit. Apply
+   any structural refactors it recommends (extract shared helpers, move stray functions,
+   etc.) before Stage 2. Skipping this ordering causes a real bug: if the
+   doc-keeper / test-keeper agents run *before* refactors land, they document and write
+   tests against the soon-to-be-renamed/removed symbols, then those tests immediately fail
+   when the refactor lands. Stage 1's job is to *settle the API surface* before anyone
+   describes or pins it.
+
+   **Stage 2 (parallel, single message, two Agent calls)** — once the surface is settled:
+   - `doc-keeper` (sync READMEs + .claude/ docs)
+   - `test-keeper` (cover new code with tests, including regression tests for any bugs
+     fixed in Stage 1)
+
+   Do all of this BEFORE reporting the task done. Stage 2 runs in parallel so it's fast;
+   Stage 1 must run first.
 
 3. **Before any schema change** (MapElement, ElementType, on-disk format, exporter mappings)
    → consult `schema-keeper` first to map the blast radius.

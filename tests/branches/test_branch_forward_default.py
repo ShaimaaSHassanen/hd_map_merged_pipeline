@@ -80,12 +80,12 @@ class _SentinelBranch(Branch):
     name = "sentinel"
 
     def __init__(self, head_names: list[str], sentinel: torch.Tensor | None = None) -> None:
-        super().__init__(enabled_heads=head_names)
+        super().__init__()
         self._sentinel = sentinel if sentinel is not None else torch.tensor([42.0])
         self._forward_features_calls = 0
+        # PR-3c removed ``Branch.register_head`` — subclasses populate ``self.heads`` directly.
         for hn in head_names:
-            # ``register_head`` honors enabled_heads insertion order via ``nn.ModuleDict``.
-            self.register_head(_RecordingHead(hn))
+            self.heads[hn] = _RecordingHead(hn)
         # Branch-level param so ``branch.to(device)`` actually moves something measurable.
         self._branch_param = nn.Parameter(torch.zeros(1))
 
@@ -153,9 +153,9 @@ def test_default_forward_propagates_forward_features_error():
         name = "raising"
 
         def __init__(self) -> None:
-            super().__init__(enabled_heads=["never"])
-            # Register a head so we can detect whether the loop ran.
-            self.register_head(_RecordingHead("never"))
+            super().__init__()
+            # Populate a head so we can detect whether the loop ran.
+            self.heads["never"] = _RecordingHead("never")
             self._branch_param = nn.Parameter(torch.zeros(1))
 
         def forward_features(self, sample: Sample) -> torch.Tensor:
@@ -211,7 +211,7 @@ class _DeviceAwareBranch(Branch):
     name = "device_aware"
 
     def __init__(self) -> None:
-        super().__init__(enabled_heads=[])
+        super().__init__()
         self._param = nn.Parameter(torch.zeros(1))
 
     def forward_features(self, sample: Sample) -> torch.Tensor:
@@ -254,7 +254,7 @@ def test_ground_branch_forward_features_tracks_module_device_to_cuda():
 
     torch.manual_seed(0)
     branch = GroundBranch(
-        enabled_heads=["curbs"],
+        enabled_heads=["head:curb"],
         backbone_variant="MiT-B0",
         backbone_pretrained=False,
     ).to("cuda")
@@ -310,8 +310,8 @@ class _DispatchStampingBranch(Branch):
     name = "stamp_test_branch"
 
     def __init__(self) -> None:
-        super().__init__(enabled_heads=["unstamped"])
-        self.register_head(_UnstampedHead("unstamped"))
+        super().__init__()
+        self.heads["unstamped"] = _UnstampedHead("unstamped")
         self._branch_param = nn.Parameter(torch.zeros(1))
 
     def forward_features(self, sample: Sample) -> torch.Tensor:

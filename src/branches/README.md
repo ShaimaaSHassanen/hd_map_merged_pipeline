@@ -20,39 +20,33 @@ class Branch(nn.Module):
     name: str
     modality: str = ""                                                    # short alias used as features_per_branch key
     requires: list[str] = []                                              # Sample fields the branch reads
-    enabled_heads: list[str]
-    def register_head(self, head: Head) -> None: ...
+    heads: nn.ModuleDict                                                   # transitional — trainer's compute_loss_batch / _save_all_heads still use it; PR-5 retires
     def forward_features(self, sample: Sample) -> Tensor: ...             # ABSTRACT — native-space features
-    def forward(self, sample: Sample) -> list[MapElement]: ...            # inference (default impl; rarely overridden)
+    def forward(self, sample: Sample) -> list[MapElement]: ...            # transitional shim — used by trainer.validate; PR-5 retires
     def compute_loss(self, sample: Sample) -> dict[str, Tensor]: ...      # training
-    def load_weights(self, ckpt_dir: Path) -> None: ...
-    def fine_tune_head(self, head_name, training_db) -> None: ...         # active-learning hook
 
-class Head(nn.Module):                                                   # legacy — PR-3c deletes
-    name: str
-    output_element_types: tuple[ElementType, ...]
-    def forward_inference(self, features, sample) -> list[MapElement]: ...
-    def compute_loss(self, features, sample) -> Tensor: ...
-
-class QueryHead(nn.Module):                                               # Phase 1 multi-modal head ABC
+class QueryHead(nn.Module):                                               # only head ABC after PR-3c
     name: str
     output_element_types: tuple[ElementType, ...]
     attend_to: list[str] = ["ground"]                                     # branches the head's queries cross-attend to
     def forward_inference(self, features_per_branch: dict[str, Tensor], sample) -> list[MapElement]: ...
     def compute_loss(self, features_per_branch: dict[str, Tensor], sample) -> Tensor: ...
     def freeze_all_except_class(self, class_name: str) -> None: ...        # active-learning hook
+
+class Head(nn.Module): pass                                               # placeholder — only retained so aerial heads under branches/aerial/heads/ keep working until Phase 4
 ```
 
-The legacy `Head` / `DetectorHead` / `ClassifierHead` ABCs are still defined alongside the new `QueryHead` for the duration of the back-compat window. PR-3a (landed) introduced `QueryHead` — multi-modal-shaped from day one (`features_per_branch: dict[str, Tensor]`, not a single `Tensor`) so the cross-modal contract is locked in before Phase 4 wires up aerial / camera. PR-3b (landed) migrated all five ground-attending heads to `QueryHead` subclasses in the [top-level `heads/` package](../heads/README.md); the legacy `branches/ground/heads/` files stay alive as back-compat shims. PR-3c deletes the legacy directory + the legacy ABCs.
+PR-3c (landed) retired the legacy `Head` / `DetectorHead` / `ClassifierHead` ABCs along with `Branch.register_head`, `Branch.enabled_heads`, `Branch.load_weights`, and `Branch.fine_tune_head`. `QueryHead` is the only head ABC. The minimal `Head` placeholder marker stays only so the aerial heads under [`branches/aerial/heads/`](aerial/heads/) keep importing until Phase 4 migrates them to `QueryHead`-based equivalents in [src/heads/](../heads/README.md) — don't add new subclasses.
 
 `forward_features` is the abstract method concrete branches implement; it returns the
-branch's native-space feature tensor. The default `Branch.forward()` calls
-`forward_features(sample)` once, packages the result as a single-modality
-`features_per_branch: dict[str, Tensor]` keyed by `self.modality` (or `self.name` if
-modality is empty), and dispatches that dict to each registered head's
-`forward_inference(features_per_branch, sample)`, concatenating the emitted `MapElement`s.
-Concrete branches normally only need to implement `forward_features` + `compute_loss` —
-overriding `forward()` is reserved for branches that need non-standard head dispatch.
+branch's native-space feature tensor. The pipeline runner ([pipeline/runner.py](../pipeline/runner.py))
+calls `forward_features` once per branch, packages the results as a
+`features_per_branch: dict[str, Tensor]` keyed by each branch's `modality`, and dispatches
+that dict to the top-level heads listed in `pipeline.yaml > heads:`. Each head's
+`SourceInfo.branch` is post-stamped to the branch whose modality first appears in the head's
+`attend_to`. The default `Branch.forward()` is a transitional shim retained only for
+`training.trainer_base.BranchTrainer.validate` (which still calls `branch.forward(sample)`
+per-branch); PR-5 retires it.
 
 ### `Branch.modality` — modality alias decoupled from registry name
 
@@ -60,9 +54,9 @@ Each concrete branch sets `modality: str` to the short alias used as a key in
 `features_per_branch` and matched against `QueryHead.attend_to` lists.
 `GroundBranch.modality = "ground"`, `AerialBranch.modality = "aerial"`. This keeps modality
 identity decoupled from the registry name (e.g. `GroundBranch.name = "ground_2_5d"` but
-`modality = "ground"`) so head `attend_to` lists stay readable. The default
-`Branch.forward()` falls back to `self.name` when `modality` is empty, but concrete branches
-should set it explicitly. PR-3b (landed) introduced this — heads now see a
+`modality = "ground"`) so head `attend_to` lists stay readable. Both the runner and the
+transitional `Branch.forward()` fall back to `self.name` when `modality` is empty, but
+concrete branches should set it explicitly. PR-3b (landed) introduced this — heads now see a
 `dict[str, Tensor]` instead of a single `Tensor`, locking in the multi-modal dispatch shape
 before Phase 4 plugs in additional branches.
 
@@ -80,7 +74,7 @@ into autograd.
 
 ## Conventions
 
-1. **Heads are one-per-file.** Each new head lives at [`src/heads/<head_name>.py`](../heads/README.md) and registers itself with `@register_head("head:<element_type>:<class>")`. (Legacy per-branch keys `<branch>:<head_name>` survive on the back-compat shims under `branches/ground/heads/` until PR-3c.)
+1. **Heads are one-per-file.** Each new head lives at [`src/heads/<head_name>.py`](../heads/README.md) and registers itself with `@register_head("head:<element_type>:<class>")`. (PR-3c retired the legacy `<branch>:<head_name>` keys + the back-compat shims under `branches/ground/heads/`.)
 2. **Heads never import across branches.** Heads live in the top-level `src/heads/` package and consume features through the `features_per_branch: dict[str, Tensor]` dict — no direct `branches.*` imports — so the rule is enforced by location, not convention.
 3. **Heads emit `MapElement`s only.** No tensors leaking into the runner.
 4. **Confidence** is in `[0, 1]`. The router uses it to split into export vs review.
@@ -96,7 +90,7 @@ Manually, the steps are:
 2. Create `src/heads/<head>.py`. Subclass `QueryHead` (or one of the BEV bases in [src/heads/_bev_bases.py](../heads/_bev_bases.py)). Implement `forward_inference(features_per_branch, sample)` and `compute_loss(features_per_branch, sample)`. Set `attend_to` to the modality aliases the head's queries should cross-attend to.
 3. Decorate the class with `@register_head("head:<element_type>:<class>")`.
 4. Import the new module from `src/heads/__init__.py` so the registry sees it on package import.
-5. Add a config entry under `configs/branches/<branch>.yaml > heads: <head_name>` (the branch's `enabled_heads` list resolves the legacy name → new key via `_LEGACY_HEAD_NAME_TO_NEW_KEY` until PR-3c).
+5. Add the head's registry key (`head:<element_type>:<class>`) to the top-level `heads:` list in `configs/pipeline.yaml` (runner) and to `branch.enabled_heads` in `configs/training/train_<branch>.yaml` (trainer).
 6. Add a confidence threshold under `configs/pipeline.yaml > confidence.thresholds.<element_type>`.
 7. Update the head list in this README's branch table and in [src/heads/README.md](../heads/README.md).
 
@@ -116,13 +110,16 @@ The "heads belong to a branch" model is wrong for multi-modal detection. A lane-
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **New `QueryHead` base class** in `branches/base.py` — replaces `DetectorHead` and `ClassifierHead`. Fields: `name`, `output_element_types`, `attend_to`, `decoder_kind` (`polyline` / `polygon` / `point_attrs` / `lane_graph`), `classes` (per-class binary classifiers retained for fine-tune compatibility). | ✅ | ABC defined (PR-3a, landed); the five ground-attending heads migrated to `QueryHead` subclasses (PR-3b, landed) and live in [src/heads/](../heads/README.md) registered under `head:<element_type>:<class>`. `forward_inference` / `compute_loss` take `features_per_branch: dict[str, Tensor]` (multi-modal-shaped from day one). `freeze_all_except_class` migrated onto `QueryHead`. PR-3c deletes the legacy `Head` / `DetectorHead` / `ClassifierHead` ABCs after the legacy `branches/ground/heads/` directory retires. | `core` (no schema change), `fusion/README.md` Phase 1 |
-| **New top-level `src/heads/` package** — file per head, organized by **element type / decoder shape** rather than by branch (sibling to `src/branches/` because heads can't import from `branches/`; see [src/heads/README.md](../heads/README.md)). Initial heads: `curbs.py`, `marking_line.py`, `marking_polygon.py`, `road_topology.py` (migrated from the Phase 0 ground-branch head; gains learnable cross-attention here). Phase 4 will add the aerial-/camera-only heads (`traffic_sign.py`, `traffic_light.py`, `pole.py`) once the corresponding branches land. | ✅ | PR-3a (landed) created the package skeleton + moved shared helpers (`_classifier.py` `PerClassClassifier`, `_bev_utils.py` `bev_pixel_to_utm` + `elements_from_mask`); legacy paths under `branches/ground/heads/` became thin re-export shims. PR-3b (landed) added `_bev_bases.py` (`BEVBinaryDetectorQueryHead` + `BEVPerClassClassifierQueryHead`) and the 5 concrete ground-attending heads, all `attend_to=["ground"]`. | `fusion/README.md` Phase 1, `branches/ground/README.md` Phase 0 (the head's first incarnation) |
-| **Move per-class classifier weights** — the active-learning `freeze_all_except_class` API stays. Now lives on `QueryHead` and operates on per-class query-decoder weights. | 🟡 | PR-3a (landed) added the method on `QueryHead` (default impl mirrors `ClassifierHead.freeze_all_except_class` — looks for `self.classifier`). PR-3b's `BEVPerClassClassifierQueryHead` exposes a `self.classifier: PerClassClassifier` so the default impl works out-of-the-box. Acceptance ✅ requires the eventual per-class query weights once the learnable decoders land. | `training.head_finetuner` |
-| **Delete `BinaryDetectorHead` / `PerClassClassifierHead` BEV concretes** — replaced by `QueryHead`. | ⬜ | `PerClassClassifier` helper survives at its new canonical home [src/heads/_classifier.py](../heads/_classifier.py) (with a back-compat re-export shim at `branches/ground/heads/_classifier.py` until PR-3c). | `branches/ground/README.md` Phase 1 |
+| **New `QueryHead` base class** in `branches/base.py` — replaces `DetectorHead` and `ClassifierHead`. Fields: `name`, `output_element_types`, `attend_to`, `decoder_kind` (`polyline` / `polygon` / `point_attrs` / `lane_graph`), `classes` (per-class binary classifiers retained for fine-tune compatibility). | ✅ | ABC defined (PR-3a, landed); the five ground-attending heads migrated to `QueryHead` subclasses (PR-3b, landed) and live in [src/heads/](../heads/README.md) registered under `head:<element_type>:<class>`. `forward_inference` / `compute_loss` take `features_per_branch: dict[str, Tensor]` (multi-modal-shaped from day one). `freeze_all_except_class` migrated onto `QueryHead`. PR-3c (landed) deleted the legacy `Head` / `DetectorHead` / `ClassifierHead` ABCs along with `branches/ground/heads/`. | `core` (no schema change), `fusion/README.md` Phase 1 |
+| **New top-level `src/heads/` package** — file per head, organized by **element type / decoder shape** rather than by branch (sibling to `src/branches/` because heads can't import from `branches/`; see [src/heads/README.md](../heads/README.md)). Initial heads: `curbs.py`, `marking_line.py`, `marking_polygon.py`, `road_topology.py` (migrated from the Phase 0 ground-branch head; gains learnable cross-attention here). Phase 4 will add the aerial-/camera-only heads (`traffic_sign.py`, `traffic_light.py`, `pole.py`) once the corresponding branches land. | ✅ | PR-3a (landed) created the package skeleton + moved shared helpers (`_classifier.py` `PerClassClassifier`, `_bev_utils.py` `bev_pixel_to_utm` + `elements_from_mask`); legacy paths under `branches/ground/heads/` became thin re-export shims. PR-3b (landed) added `_bev_bases.py` (`BEVBinaryDetectorQueryHead` + `BEVPerClassClassifierQueryHead`) and the 5 concrete ground-attending heads, all `attend_to=["ground"]`. PR-3c (landed) deleted the back-compat shims — `src/heads/` is now the only home. | `fusion/README.md` Phase 1, `branches/ground/README.md` Phase 0 (the head's first incarnation) |
+| **Move per-class classifier weights** — the active-learning `freeze_all_except_class` API stays. Now lives on `QueryHead` and operates on per-class query-decoder weights. | 🟡 | PR-3a (landed) added the method on `QueryHead` (default impl looks for `self.classifier` exposing `freeze_all_except`). PR-3b's `BEVPerClassClassifierQueryHead` exposes a `self.classifier: PerClassClassifier` so the default impl works out-of-the-box. Acceptance ✅ requires the eventual per-class query weights once the learnable decoders land. | `training.head_finetuner` |
+| **Delete `BinaryDetectorHead` / `PerClassClassifierHead` BEV concretes** — replaced by `QueryHead`. | ✅ | PR-3c (landed) deleted `branches/ground/heads/` outright; `PerClassClassifier` lives canonically at [src/heads/_classifier.py](../heads/_classifier.py). | `branches/ground/README.md` Phase 1 |
+| **Drop `Branch.heads` / `register_head` / `enabled_heads`** — heads live at top level under `src/heads/`; the runner dispatches features to them by `attend_to`. | 🟡 | PR-3c (landed) removed `register_head`, the `enabled_heads` constructor parameter, `load_weights`, and `fine_tune_head` from `Branch`. `self.heads: nn.ModuleDict` is retained as a transitional container that the trainer's `compute_loss_batch` / `_save_all_heads` still populate; PR-5 retires it once the trainer dispatch lifts to top-level heads. | `pipeline/README.md` Phase 1, `training/README.md` Phase 1 |
+| **Drop default `Branch.forward` shim** — runner no longer calls it; trainer.validate is the only remaining caller. | 🟡 | PR-3c (landed) rewrote the runner to feature-centric dispatch. `Branch.forward` survives as a transitional shim used only by `BranchTrainer.validate`; PR-5 retires it. | `pipeline/README.md` Phase 1, `training/README.md` Phase 1 |
+| **Delete `branches/ground/heads/`** — directory + all contents (`base.py`, `_classifier.py`, `curbs.py`, `marking_line.py`, `marking_polygon.py`, `road_topology.py`). | ✅ | PR-3c (landed) deleted the directory; `src/heads/` is the only home. | `branches/ground/README.md` Phase 1 |
 | **Branch ABC: `forward_features(sample) -> Tensor`** — replaces per-branch `forward(sample)` as the abstract method. Each branch returns its native-space features; the inherited default `Branch.forward()` dispatches those features to every registered head's `forward_inference`. Ground branch implements first; aerial / camera follow in Phase 4. | ✅ | `Branch.forward_features` is the new abstract method; default `Branch.forward()` calls it once + iterates `self.heads`. `GroundBranch.forward_features(sample)` (single) + `forward_features_batch(samples)` (batched) return `(B, C, S, S)` post-decoder; aerial branch raises `NotImplementedError` in `forward_features` (Phase 4). Covered by `tests/branches/test_ground_forward_features.py` (4 tests: single shape, batched shape, golden parity vs manual feature + per-head dispatch, single-vs-batched feature parity). | `branches/ground/README.md` Phase 1 |
 | **`Branch.requires: list[str]`** — each branch class declares which `Sample` fields it needs (`"bev_image"`, `"voxel_grid"`, `"camera_frames"`). `scripts/train_*.py` translate this list via `training.trainer_base.dataset_flags_from_requires` and overwrite the dataset YAML's `enable_*` flags before instantiation. `BranchTrainer.fit()` validates the first training sample against `branch.requires` (using `Sample.has_field`) — a missing field raises a clear `ValueError` instead of silently emitting empty data and failing later in autograd. Ground branch declares `["bev_image"]`; aerial declares `["voxel_grid"]` (full forward lit up in Phase 4); camera will declare `["camera_frames"]` in Phase 4. | ✅ | Trainer with `branch=ground_2_5d` against `enable_point_cloud: false` succeeds; trainer instantiated with a deliberately-disabled BEV / voxel grid raises `ValueError: branch '<name>' requires [...] but DatasetConfig has the matching enable_* flag disabled`. Covered by `tests/branches/test_branch_requires.py` (13 tests: happy path, error path, `Sample.has_field` semantics). | `data/README.md`, `training/README.md` |
-| **Update head registry naming** — keys become `head:<element_type>:<class>` rather than `<branch>:<head>`. E.g. `head:lane_marking:solid` instead of `ground_2_5d:marking_line_classifier:solid`. | ⬜ | Registry lookup works; existing config YAML keys updated; `tests/branches/test_registry_population.py` covers the new keys | `core/registry.py` (no API change, just key conventions) |
+| **Update head registry naming** — keys become `head:<element_type>:<class>` rather than `<branch>:<head>`. E.g. `head:lane_marking:solid` instead of `ground_2_5d:marking_line_classifier:solid`. | ✅ | PR-3c (landed) — `configs/training/train_ground.yaml > branch.enabled_heads` and `configs/pipeline.yaml > heads:` use the `head:<element_type>:<class>` keys directly. The legacy `<branch>:<head>` keys + the `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table on `GroundBranch` are gone. | `core/registry.py` (no API change, just key conventions) |
 
 ### Phase 4 — Aerial + Camera branches plug into the scaffold
 

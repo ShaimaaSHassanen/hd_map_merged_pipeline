@@ -51,8 +51,9 @@ class _ModalityBranch(Branch):
     modality = "ground"
 
     def __init__(self) -> None:
-        super().__init__(enabled_heads=["recorder"])
-        self.register_head(_RecordingHead())
+        super().__init__()
+        head = _RecordingHead()
+        self.heads[head.name] = head
         self._param = nn.Parameter(torch.zeros(1))
 
     def forward_features(self, sample: Sample) -> torch.Tensor:
@@ -69,8 +70,9 @@ class _NoModalityBranch(Branch):
     # ``modality`` not overridden — inherits ``""`` from ``Branch``.
 
     def __init__(self) -> None:
-        super().__init__(enabled_heads=["recorder"])
-        self.register_head(_RecordingHead())
+        super().__init__()
+        head = _RecordingHead()
+        self.heads[head.name] = head
         self._param = nn.Parameter(torch.zeros(1))
 
     def forward_features(self, sample: Sample) -> torch.Tensor:

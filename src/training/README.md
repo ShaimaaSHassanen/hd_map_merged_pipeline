@@ -53,7 +53,7 @@ Top-level keys:
 |---|---|
 | `dataset` | Train-split dataset config (see [data/README.md#configuration](../data/README.md#configuration) for the full param list) |
 | `val_dataset` | (Optional) val-split dataset config — same schema |
-| `branch` | Branch config: `name` + `enabled_heads` + branch-specific extras (e.g. `backbone_variant` for ground) |
+| `branch` | Branch config: `name` + `enabled_heads` (list of top-level head registry keys `head:<element_type>:<class>` post-PR-3c) + branch-specific extras (e.g. `backbone_variant` for ground); per-head constructor kwargs go under `branch.head_kwargs` keyed by the same registry keys |
 | `trainer` | Training-loop config (see below) |
 | `distillation` | (Aerial only) thresholds `T_low` / `T_high` for the GT-refinement step (THMA Eqs. 2-4) |
 
@@ -106,7 +106,7 @@ checkpoints/
     └── construction.pt
 ```
 
-The runner loads the latest checkpoint per head at inference time via `Branch.load_weights(ckpt_dir)`.
+PR-3c (landed) removed `Branch.load_weights`. PR-4 will introduce a `Branch.named_components`-based contract; in the interim, per-head checkpoints are loaded directly by the trainer via `training.checkpoints.load_checkpoint` and the runner skips weight loading until that lands.
 
 ## Losses
 
@@ -125,10 +125,10 @@ Per-head losses combine these. Ground-branch detectors (`curbs`, `marking_line_d
 (`marking_line_classifier`, `marking_polygon_classifier`) use **detector-masked BCE** — per-class
 BCE only contributes loss where the detector target is positive, so background pixels don't
 flood the gradient. The classifier-loss helpers live alongside the heads in
-`branches/ground/heads/marking_line.py` / `marking_polygon.py`. The `road_topology` head sums
+[src/heads/marking_line.py](../heads/marking_line.py) / [src/heads/marking_polygon.py](../heads/marking_polygon.py). The `road_topology` head sums
 `dice_bce_loss(affinity)` + `masked_heading_cosine_loss(heading)` (no learnable edge head — edges
 are derived deterministically at inference; see [`branches/ground/README.md`](../branches/ground/README.md)
-for the rationale). Aerial heads are planned to use `focal + smooth_L1` per 3DHDNet §IV-C.
+for the rationale). The `road_topology` head's source lives at [src/heads/road_topology.py](../heads/road_topology.py). Aerial heads are planned to use `focal + smooth_L1` per 3DHDNet §IV-C.
 
 ## Metrics
 

@@ -3,16 +3,17 @@
 End-to-end orchestrator. Reads `pipeline.yaml` to decide:
 - Which dataset (`three_dhd` or `production`)
 - Which branches (`ground_2_5d`, `aerial_3d`)
-- Which heads per branch
+- Which top-level heads (`head:<element_type>:<class>` registry keys)
 - Which exporters (`lanelet2`, `nds`)
 - Per-element-type confidence thresholds
 
-Then iterates the dataset, runs each branch, fuses outputs, routes by confidence, and writes export files + review queue.
+Then iterates the dataset, extracts per-branch features, dispatches them to top-level heads, fuses outputs, routes by confidence, and writes export files + review queue.
 
 ## Stages per sample
 
 ```
-sample → for branch in branches: branch.forward(sample) → list[MapElement]
+sample → for branch in branches: features_per_branch[branch.modality] = branch.forward_features(sample)
+       → for head in heads: head.forward_inference(features_per_branch, sample) → list[MapElement]
        → fusion.build_unified_descriptor(*branch_outputs) → UnifiedDescriptor
        → fusion.deduplicate_across_branches(descriptor)   → UnifiedDescriptor
        → confidence.ConfidenceRouter.route(descriptor)    → (export_set, review_set)
@@ -23,7 +24,11 @@ sample → for branch in branches: branch.forward(sample) → list[MapElement]
        → for exporter in exporters: exporter.export(all_export_elements, …)
 ```
 
-Per-stage timing is captured in `SampleResult.timings`.
+PR-3c (landed) made the dispatch feature-centric. Each branch produces a feature tensor keyed by its `Branch.modality` (e.g. `"ground"`) into a single `features_per_branch: dict[str, Tensor]`. Each top-level head (`QueryHead`) consumes that dict via `forward_inference`; its `attend_to: list[str]` declares which modalities it cares about. The runner post-stamps `MapElement.source.branch` to the branch whose modality first appears in the head's `attend_to` list, so dedup / metric collection downstream still buckets by branch.
+
+When `heads` is empty (e.g. tests using an `_IdentityBranch`-style stub that overrides `forward(sample)` directly), the runner falls back to the legacy per-branch `branch.forward(sample)` loop.
+
+Per-stage timing is captured in `SampleResult.timings` (`features:<branch>` + `head:<head>` per stage in feature-centric mode; `branch:<branch>` in legacy fallback).
 
 ## Configuration — `configs/pipeline.yaml`
 
@@ -33,8 +38,8 @@ Per-stage timing is captured in `SampleResult.timings`.
 | `dataset.root` | — | Path to the dataset root (env-resolvable) |
 | `dataset.crs` | `EPSG:32632` | Single CRS for on-disk + working frame (see [data/README.md#configuration](../data/README.md#configuration) for the full dataset param list) |
 | `dataset.split` | `test` | (3DHD only) which split JSON to load |
-| `branches[].name` | — | Branch registry name (`ground_2_5d` / `aerial_3d`) |
-| `branches[].enabled_heads` | — | List of head short-names (without `<branch>:` prefix) |
+| `branches[].name` | — | Branch registry name (`ground_2_5d` / `aerial_3d`). PR-3c removed `branches[].enabled_heads` from the schema — heads now live at top level. |
+| `heads` | — | List of top-level head registry keys (`head:<element_type>:<class>`). Each head's `attend_to` declares which branch modalities it consumes. |
 | `exporters` | `[lanelet2, nds]` | List of exporter registry names |
 | `confidence.default` | `0.7` | Fallback threshold for unlisted element types |
 | `confidence.thresholds` | (see [confidence/README.md](../confidence/README.md)) | Per-`ElementType` threshold overrides |
@@ -54,14 +59,16 @@ dataset:
 
 branches:
   - name: ground_2_5d
-    enabled_heads:
-      - curbs
-      - marking_line_detector
-      - marking_line_classifier
-      - marking_polygon_detector
-      - marking_polygon_classifier
   - name: aerial_3d
-    enabled_heads: [traffic_sign, pole, construction]
+
+heads:
+  - head:curb
+  - head:marking_line:detector
+  - head:marking_line:classifier
+  - head:marking_polygon:detector
+  - head:marking_polygon:classifier
+  # Aerial-only heads (traffic_sign / pole / construction) are added here
+  # once their QueryHead-based equivalents land in Phase 4.
 
 exporters: [lanelet2, nds]
 
@@ -86,16 +93,17 @@ skip_branch_inference: true   # flip to false once branches are implemented
 
 ## What's wired today
 
-- Dataset → branch loop with per-stage timing.
+- Feature-centric dispatch (PR-3c): per-branch `forward_features` → top-level heads' `forward_inference`, with per-stage timing (`features:<branch>` and `head:<head>`).
+- Legacy fallback: when `heads` is empty, runner falls back to per-branch `branch.forward(sample)` (preserves smoke tests that use `_IdentityBranch`-style stubs).
 - Fusion + confidence routing.
 - Review-queue append.
 - Per-exporter output to `<out_dir>/export/<exporter_name>{.osm | /<bundle>}`.
-- `build_runner_from_config(cfg)` factory that constructs the runner from a parsed YAML dict.
+- `build_runner_from_config(cfg)` factory that constructs the runner from a parsed YAML dict; reads `branches:` and the top-level `heads:` registry keys.
 - `skip_branch_inference: true` lets the foundation smoke test produce empty exports without hitting `NotImplementedError`.
 
 ## What's left
 
-When the branches' `forward` lands, the runner needs no changes — it already calls `branch.forward(sample)` and gracefully handles `NotImplementedError`. The first real run just stops returning empty lists.
+The aerial branch's `forward_features` still raises `NotImplementedError` — it gets logged + skipped today; once it lands, sign / pole / construction heads (currently `NotImplementedError` skeletons under `branches/aerial/heads/` until Phase 4 migrates them to `QueryHead`s in `src/heads/`) will register under the top-level `heads:` list and receive `features_per_branch["aerial"]`.
 
 ## Roadmap Tasks
 
@@ -109,8 +117,8 @@ Phase 1 replaces the per-branch `branch.forward(sample) -> list[MapElement]` con
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Runner stage rewrite** — replace the `for branch in branches: branch.forward(sample)` loop with: (1) `features = {b.name: b.forward_features(sample) for b in branches if sample.has_modality(b.name)}`, (2) `for head in heads: elements += head.run(features, sample)`. The legacy path stays gated on `cfg.use_query_fusion: false` until Phase 1 lands. | ⬜ | New `runner.run_query_fusion_sample(sample)` exists alongside the legacy path; toggling `use_query_fusion` in `pipeline.yaml` selects between them; both produce parseable Lanelet2 output | `branches/README.md` Phase 1, `fusion/README.md` Phase 1 |
-| **`pipeline.yaml > heads` top-level section** — heads no longer live under `branches[].enabled_heads`. New schema: `heads: [{name: lane_marking, attend_to: [ground, camera]}, ...]`. Branch config keeps backbone params only. | ⬜ | YAML schema documented in this README; `build_runner_from_config` accepts both schemas during transition (deprecation warning on the legacy form) | `branches/README.md` Phase 1 |
+| **Runner stage rewrite** — replace the `for branch in branches: branch.forward(sample)` loop with: (1) per-branch `forward_features(sample)` keyed by `branch.modality`, (2) `for head in heads: elements += head.forward_inference(features_per_branch, sample)`. Legacy per-branch path stays as fallback when no top-level heads are configured. | ✅ | PR-3c (landed). `PipelineRunner._dispatch_feature_centric` runs the new path when `heads` is non-empty; `_dispatch_legacy_per_branch` covers test stubs without `forward_features`. `MapElement.source.branch` is post-stamped from `head.attend_to[0]` matched against `Branch.modality`. | `branches/README.md` Phase 1, `fusion/README.md` Phase 1 |
+| **`pipeline.yaml > heads` top-level section** — heads no longer live under `branches[].enabled_heads`. Schema: `heads: [head:<element_type>:<class>, ...]` (registry keys; each head's `attend_to` is set in code). Branch config keeps backbone params only. | ✅ | PR-3c (landed). `build_runner_from_config` reads `cfg["heads"]` and instantiates each via `registry.get_head`; `branches[].enabled_heads` is gone from the schema. | `branches/README.md` Phase 1 |
 | **Drop `descriptor_fusion.build_unified_descriptor` call** — under query fusion the branch outputs are already a single list. Replace with `fusion.build_descriptor_from_queries(query_outputs)`. Legacy dedup stays as a final guard. | ⬜ | Runner imports the new function; smoke test produces same exports modulo confidence-tie ordering | `fusion/README.md` Phase 1 |
 
 ### Phase 6 — Production data ingestion + transfer eval

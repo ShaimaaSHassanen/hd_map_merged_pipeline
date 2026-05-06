@@ -12,15 +12,15 @@ This package is rolled in across three PRs of the Phase 1 head-architecture refa
 |---|---|---|
 | **PR-3a** | landed | Package skeleton + shared modality helpers. `_classifier.py` (`PerClassClassifier`) and `_bev_utils.py` (`bev_pixel_to_utm`, `elements_from_mask`) move from `branches/ground/heads/` here; the legacy files become thin re-export shims. `QueryHead` ABC lands in [branches/base.py](../branches/base.py) alongside the unchanged legacy `Head` / `DetectorHead` / `ClassifierHead`. No concrete heads register here yet. |
 | **PR-3b** | landed | All five ground-attending heads migrated to `QueryHead` subclasses living in this package, registered under the new `head:<element_type>:<class>` keys. `Branch.modality` lands so heads receive `features_per_branch: dict[str, Tensor]` keyed by modality alias. The legacy `branches/ground/heads/` files stay alive (back-compat); `GroundBranch.__init__` uses a translation table from the legacy `enabled_heads` config names to the new registry keys. |
-| **PR-3c** | not started | Delete `branches/ground/heads/` (including the re-export shims) and the legacy `Head` / `DetectorHead` / `ClassifierHead` ABCs. Drop the `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table from `GroundBranch` once `configs/branches/ground.yaml` migrates to the new keys. |
+| **PR-3c** | landed | Deleted `branches/ground/heads/` (including the re-export shims) along with the legacy `Head` / `DetectorHead` / `ClassifierHead` ABCs and the `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table on `GroundBranch`. The pipeline runner was rewritten feature-centric and reads heads from the top-level `pipeline.yaml > heads:` section. `src/heads/` is now the only home for heads. |
 
-## What's wired today (PR-3b)
+## What's wired today (PR-3c)
 
 ### Shared helpers
 
-- [_classifier.py](_classifier.py) — `PerClassClassifier`. Independent-weights binary classifier per class; no softmax coupling. Used today via the `branches/ground/heads/_classifier.py` re-export shim AND directly by the new BEV bases below.
+- [_classifier.py](_classifier.py) — `PerClassClassifier`. Independent-weights binary classifier per class; no softmax coupling. Sole home post-PR-3c; used directly by `BEVPerClassClassifierQueryHead`.
 - [_bev_utils.py](_bev_utils.py) — `bev_pixel_to_utm(pixel, pose, image_size=BEV_SIZE_PX)` and `elements_from_mask(prob_mask, sample, element_type, source, ...)`. The MVP polyline-from-mask decoder.
-- [_bev_bases.py](_bev_bases.py) — `BEVBinaryDetectorQueryHead` + `BEVPerClassClassifierQueryHead`. Reusable `QueryHead`-derived parents porting the legacy `BinaryDetectorHead` / `PerClassClassifierHead` patterns to the dict signature. They pull `features_per_branch["ground"]` at the top of `forward_inference` and still expose a `forward(features) -> raw_logits` for back-compat with `GroundBranch.forward_batch` / `compute_loss_batch` (PR-4 retires that path). `compute_loss(features_per_branch, sample)` raises `NotImplementedError` until PR-4 lifts loss into per-head dispatch.
+- [_bev_bases.py](_bev_bases.py) — `BEVBinaryDetectorQueryHead` + `BEVPerClassClassifierQueryHead`. Reusable `QueryHead`-derived parents in the dict signature. They pull `features_per_branch["ground"]` at the top of `forward_inference` and still expose a `forward(features) -> raw_logits` for back-compat with `GroundBranch.forward_batch` / `compute_loss_batch` (PR-4 retires that path). `compute_loss(features_per_branch, sample)` raises `NotImplementedError` until PR-4 lifts loss into per-head dispatch.
 
 ### Concrete heads
 

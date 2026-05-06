@@ -68,9 +68,10 @@ Heads emit `MapElement.geometry` in VRF (the voxel grid is VRF-anchored). The br
 
 ## What's wired today
 
-- `AerialBranch` skeleton + 3 head skeletons, all registered.
-- `AerialBranch.modality = "aerial"` (PR-3b) so once `forward_features` lands in Phase 4 the default `Branch.forward()` packages the voxel feature volume as `{"aerial": features}` for `QueryHead`s whose `attend_to` includes `"aerial"`. No functional change today — `forward_features` still raises.
-- `forward_features` / `compute_loss` raise `NotImplementedError` with pointers to this README. The inherited default `Branch.forward()` would hit the `forward_features` raise via dispatch.
+- `AerialBranch` skeleton + 3 head skeletons, all registered. The 3 head skeletons (`heads/traffic_sign.py`, `heads/pole.py`, `heads/construction.py`) still subclass the minimal `branches.base.Head` placeholder — PR-3c retired the legacy `Head` / `DetectorHead` / `ClassifierHead` ABCs from the rest of the codebase but kept this placeholder marker class so the aerial-head skeletons keep importing until Phase 4 migrates them to `QueryHead` equivalents in [src/heads/](../../heads/README.md). Don't add new subclasses of `Head`.
+- `AerialBranch.modality = "aerial"` (PR-3b) so once `forward_features` lands in Phase 4 the runner packages the voxel feature volume as `{"aerial": features}` for `QueryHead`s whose `attend_to` includes `"aerial"`. No functional change today — `forward_features` still raises.
+- `AerialBranch.__init__` accepts an optional `enabled_heads: list[str] | None`. The runner passes `None` (heads are top-level under `pipeline.yaml > heads:`); the legacy aerial-head registration path runs only when `enabled_heads` is non-empty and is retained until Phase 4.
+- `forward_features` / `compute_loss` raise `NotImplementedError` with pointers to this README. The inherited transitional `Branch.forward()` shim would hit the `forward_features` raise via dispatch (used today only by `BranchTrainer.validate`).
 - Trainer plumbing in [training/trainer_3d.py](../../training/trainer_3d.py) is wired but stops at the model-forward step.
 
 ## Roadmap Tasks

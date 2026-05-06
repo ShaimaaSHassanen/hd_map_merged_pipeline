@@ -21,13 +21,18 @@ class AerialBranch(Branch):
     modality = "aerial"
     requires = ["voxel_grid"]
 
-    def __init__(self, enabled_heads: list[str]) -> None:
-        super().__init__(enabled_heads=enabled_heads)
+    def __init__(self, enabled_heads: list[str] | None = None) -> None:
+        super().__init__()
         self.encoder = VoxelFeatureEncoder()
         self.backbone = AerialBackbone3D()
-        for head_name in enabled_heads:
-            HeadCls = registry.get_head(f"{self.name}:{head_name}")
-            self.register_head(HeadCls())
+        # Aerial heads are not yet QueryHead-migrated (Phase 4 lands them in ``src/heads/``).
+        # ``enabled_heads`` is accepted for back-compat with the legacy YAML schema but
+        # ignored — the registry keys haven't been finalized yet.
+        if enabled_heads:
+            for head_key in enabled_heads:
+                HeadCls = registry.get_head(f"{self.name}:{head_key}")
+                head = HeadCls()
+                self.heads[head.name] = head
 
     def forward_features(self, sample: Sample) -> torch.Tensor:
         raise NotImplementedError(

@@ -45,18 +45,20 @@ def test_ground_branch_forward_batch_shape():
 
     branch = GroundBranch(
         enabled_heads=[
-            "marking_line_detector",
-            "marking_line_classifier",
+            "head:marking_line:detector",
+            "head:marking_line:classifier",
         ],
         backbone_variant="MiT-B0",
         backbone_pretrained=False,
-        head_kwargs={"marking_line_classifier": {"classes": ["solid", "dashed"]}},
+        head_kwargs={"head:marking_line:classifier": {"classes": ["solid", "dashed"]}},
     )
     branch.eval()
 
     bev = torch.randn(2, 3, 256, 256)  # 2 samples, smaller than 1024 to keep the test fast
     out = branch.forward_batch(bev)
 
+    # ``forward_batch`` is keyed by ``head.name`` (the head's friendly name), not the registry
+    # key — that's what ``GroundBranch.__init__`` uses when populating ``self.heads``.
     assert out["marking_line_detector"].shape == (2, 1, 256, 256)
     assert "marking_line_classifier" in out
     assert set(out["marking_line_classifier"].keys()) == {"solid", "dashed"}
@@ -87,10 +89,10 @@ def test_ground_branch_compute_loss_decreases_after_a_step():
     )
 
     branch = GroundBranch(
-        enabled_heads=["marking_line_detector", "marking_line_classifier"],
+        enabled_heads=["head:marking_line:detector", "head:marking_line:classifier"],
         backbone_variant="MiT-B0",
         backbone_pretrained=False,
-        head_kwargs={"marking_line_classifier": {"classes": ["solid"]}},
+        head_kwargs={"head:marking_line:classifier": {"classes": ["solid"]}},
     )
     branch.train()
     optimizer = torch.optim.Adam(branch.parameters(), lr=1e-3)

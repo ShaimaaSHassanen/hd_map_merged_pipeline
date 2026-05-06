@@ -21,6 +21,32 @@ class SourceInfo:
     model_version: str | None = None
 
 
+def stamp_source_branch_if_unset(
+    elements: list["MapElement"],
+    branch_name: str | None,
+) -> list["MapElement"]:
+    """Fill in ``el.source.branch`` on emitted elements that left it blank.
+
+    Single source of truth for the Phase-1 attribution rule: heads emit
+    ``SourceInfo(branch="", ...)`` because they're modality-agnostic; the dispatcher (the
+    pipeline runner today, ``Branch.forward`` as a transitional shim) is the one that knows
+    which branch owns the head and post-stamps it. Fill-empty semantics — non-empty values
+    set explicitly by a head are preserved.
+
+    Mutates ``el.source`` in place via ``dataclasses.replace`` (since ``SourceInfo`` is
+    frozen) and returns the same list for fluent use. ``branch_name=None`` is a no-op (used
+    when the runner can't resolve a head's owning branch).
+    """
+    from dataclasses import replace as _replace
+
+    if not branch_name:
+        return elements
+    for el in elements:
+        if el.source is not None and not el.source.branch:
+            el.source = _replace(el.source, branch=branch_name)
+    return elements
+
+
 @dataclass
 class MapElement:
     """The canonical element type that flows through branches → fusion → confidence → export.

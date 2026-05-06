@@ -40,7 +40,7 @@ def _build_branch():
 
     torch.manual_seed(0)
     branch = GroundBranch(
-        enabled_heads=["curbs", "marking_line_detector"],
+        enabled_heads=["head:curb", "head:marking_line:detector"],
         backbone_variant="MiT-B0",
         backbone_pretrained=False,
     )

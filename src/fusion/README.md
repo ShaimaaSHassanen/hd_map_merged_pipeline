@@ -51,6 +51,8 @@ fusion:
 
 Both stages are functional with the simple distance-based dedup. The simple rule is sufficient for the foundation smoke test and most aerial elements. Per-type refinements can be added when specific heads' outputs warrant it.
 
+The pipeline runner ([pipeline/runner.py](../pipeline/runner.py)) calls `build_unified_descriptor` over `result.branch_outputs.values()` after the feature-centric dispatch (PR-3c). Each branch's slot in `branch_outputs` is filled with the `MapElement`s emitted by the heads attributed to that branch (head `attend_to[0]` modality matched to `Branch.modality`), so today's per-branch descriptor input shape is unchanged from the legacy per-branch path.
+
 ## Roadmap Tasks
 
 The current `fusion/` is a **post-processing dedup layer** — branches independently produce `MapElement`s and we merge them after the fact. Phase 1 replaces this with **query-based fusion** at the feature level: per-head learnable queries cross-attend to the modality backbones each head needs, then decode to vectors.

@@ -37,11 +37,11 @@ curbs       marking_line_detector   marking_polygon_detector
                                         · arrow_left_right
 ```
 
-**Key invariant** (the [_classifier.py](heads/_classifier.py) `PerClassClassifier`): each per-class head is its own `nn.Conv2d(C, 1, 1)`. Independent weights; **no softmax coupling**. Adding a new class registers a new sub-module + fine-tunes only its weights. Detector and existing class classifiers stay frozen.
+**Key invariant** (the [_classifier.py](../../heads/_classifier.py) `PerClassClassifier`): each per-class head is its own `nn.Conv2d(C, 1, 1)`. Independent weights; **no softmax coupling**. Adding a new class registers a new sub-module + fine-tunes only its weights. Detector and existing class classifiers stay frozen.
 
 ## Heads
 
-PR-3b (landed) migrated all six heads to the top-level [`src/heads/`](../../heads/README.md) package as `QueryHead` subclasses. The table below lists the **new registry keys** they're served from. The legacy keys `ground_2_5d:<head_name>` and the per-branch files `heads/curbs.py` etc. survive only as back-compat shims; PR-3c retires them along with the entries in `_LEGACY_HEAD_NAME_TO_NEW_KEY`.
+PR-3b migrated all six heads to the top-level [`src/heads/`](../../heads/README.md) package as `QueryHead` subclasses, and PR-3c deleted the legacy `branches/ground/heads/` directory + the `ground_2_5d:<head_name>` legacy keys. The table below lists the **registry keys** the heads are served from — `src/heads/` is the only home today.
 
 | Registry key | File | Element type | What it emits / does |
 |---|---|---|---|
@@ -52,7 +52,7 @@ PR-3b (landed) migrated all six heads to the top-level [`src/heads/`](../../head
 | `head:marking_polygon:classifier` | [src/heads/marking_polygon.py](../../heads/marking_polygon.py) | `MARKING_POLYGON` (with `attributes.kind`) | Per-class: `pedestrian_crossing`, `chevron`, 8 arrow types. |
 | `head:road_topology` | [src/heads/road_topology.py](../../heads/road_topology.py) | `RELATION` (lane successor / merge / split edges); also `LANE` centerlines as a side-output | Predicts road-region affinity + per-pixel heading from BEV; post-processes to lane centerlines + connectivity. **Acknowledged-weak baseline** — BEV alone can't reliably recover topology. Phase 3's OSM + trajectory channels are expected to lift this substantially. |
 
-`GroundBranch.__init__` translates the legacy `enabled_heads: [curbs, marking_line_detector, ...]` config form to the new keys via `_LEGACY_HEAD_NAME_TO_NEW_KEY` so the existing `configs/branches/ground.yaml` keeps working without edits. PR-3c retires the table once the YAML migrates to the new keys directly.
+`GroundBranch.__init__` accepts an `enabled_heads: list[str] | None` of top-level head registry keys (`head:<element_type>:<class>`); each is resolved via `registry.get_head` and instantiated into `self.heads[head.name]`. The runner usage path passes `enabled_heads=None` (heads live at top level under `configs/pipeline.yaml > heads:`); the trainer path lists the keys explicitly under `configs/training/train_ground.yaml > branch.enabled_heads`. The `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table is gone (PR-3c).
 
 ### Why `stop_line` is under the line classifier (not polygon)
 
@@ -64,17 +64,17 @@ PR-3b (landed) migrated all six heads to the top-level [`src/heads/`](../../head
 
 The polygon dataset's stop_line is the only conversion of this kind today. To add another (e.g. a future dataset stores `chevron` as polylines), update that dataset's taxonomy.
 
-## Configuration — `configs/branches/ground.yaml`
+## Configuration
+
+`GroundBranch` constructor params (passed via `configs/training/train_ground.yaml > branch.*` for trainer use; `configs/pipeline.yaml > heads:` is read top-level by the runner — see [pipeline/README.md](../../pipeline/README.md)):
 
 | Key | Default | Meaning |
 |---|---|---|
 | `name` | `ground_2_5d` | Branch registry name |
 | `backbone_variant` | `MiT-B2` | SegFormer encoder variant |
 | `bev_crop_size_px` | `1024` (= `BEV_SIZE_PX`) | Center-crop the loaded `(B, 3, 1024, 1024)` BEV to `(B, 3, S, S)` before the backbone forward, where `S = bev_crop_size_px`. `1024` = no crop (canonical Phase 0 spec, ±25.6 m field of view). Smaller values trade FOV for ~quadratically less self-attention memory (`512` ≈ ±12.8 m, ~4× cheaper). Resolution stays at 0.05 m/px regardless. **Model-architecture knob — changing it changes baseline numbers**, so the canonical Phase 0 anchor on a larger box should leave it at 1024. |
-| `enabled_heads` | `[curbs, marking_line_detector, marking_line_classifier, marking_polygon_detector, marking_polygon_classifier]` | Which heads to instantiate |
-| `heads.<name>.enabled` | `true` | Per-head opt-in |
-| `heads.marking_line_classifier.classes` | `[solid, dashed, stop_line]` | Per-class binary heads to register |
-| `heads.marking_polygon_classifier.classes` | (10 classes — see config) | Per-class binary heads to register |
+| `enabled_heads` | `None` (runner) / explicit registry-key list (trainer) | When non-empty, each entry is a top-level registry key (`head:<element_type>:<class>`) instantiated into `self.heads`. The runner passes `None` because heads live at top level under `configs/pipeline.yaml > heads:`. |
+| `head_kwargs` | `{}` | `dict[head_key, dict]` — per-head constructor kwargs (e.g. `head:marking_line:classifier: {classes: [solid, dashed, stop_line]}`). |
 
 Per-class confidence thresholds live in `configs/pipeline.yaml > confidence.thresholds` keyed by `kind`. See [confidence/README.md](../../confidence/README.md).
 
@@ -113,26 +113,25 @@ Each classifier is a `PerClassClassifier` ([heads/_classifier.py](heads/_classif
 ### Adding a new ground-marking class
 
 ```bash
-# 1. Add to the appropriate classifier's class list in configs/branches/ground.yaml.
+# 1. Add the class to the appropriate classifier's `classes` list under
+#    configs/training/train_ground.yaml > branch.head_kwargs (key
+#    `head:marking_line:classifier` or `head:marking_polygon:classifier`).
 # 2. Add a per-class threshold to configs/pipeline.yaml > confidence.thresholds.
 # 3. (If needed) add a kind mapping to the dataset's taxonomy under loaders/taxonomies/.
 # 4. Fine-tune only the new class's classifier weights:
 python scripts/train_head.py --config configs/training/finetune_head.yaml \
-    branch=ground_2_5d head=marking_line_classifier \
+    branch=ground_2_5d head=head:marking_line:classifier \
     head.new_class=double_solid
 ```
 
-The detector and existing classifiers stay frozen; only the new class's `Conv2d` learns. See [_classifier.py::PerClassClassifier.freeze_all_except](heads/_classifier.py).
+The detector and existing classifiers stay frozen; only the new class's `Conv2d` learns. See [_classifier.py::PerClassClassifier.freeze_all_except](../../heads/_classifier.py).
 
 ## What's wired today
 
 - [backbone.py](backbone.py) — `SegFormerBackbone` over HuggingFace `transformers.SegformerModel` (MiT-B0…B5, ImageNet-pretrained by default) + all-MLP decoder. Always-on gradient checkpointing on the inner encoder (try `gradient_checkpointing_enable()`, fall back to the `SegformerEncoder.gradient_checkpointing` flag). Returns `(B, decoder_channels, H, W)` at input resolution.
 - [targets.py](targets.py) — UTM → VRF → BEV-pixel rasterizer. `build_targets_batch(samples, line_classes, poly_classes, image_size=...)` and `build_road_topology_targets_batch(samples, image_size=...)` return per-head / per-class binary masks the trainer feeds into the losses. `image_size` (defaulting to `BEV_SIZE_PX = 1024`) flows through to the inner `_add_polyline` / `_add_polygon` rasterizers and the inner `utm_to_bev_pixels`, with `half_extent_m` derived as `image_size * BEV_RESOLUTION_M / 2` so cropped BEVs target the cropped FOV rather than the canonical 1024 one. Frame matches `data/transforms/bev_project.project_to_bev`.
-- [heads/_classifier.py](heads/_classifier.py) — back-compat re-export shim. `PerClassClassifier`'s canonical home is now [src/heads/_classifier.py](../../heads/_classifier.py) (PR-3a moved it; PR-3c retires this shim).
-- [heads/base.py](heads/base.py) — `GroundHead` with `branch_name` class attr + `bev_pixel_to_utm` static method (alias to the canonical [src/heads/_bev_utils.py](../../heads/_bev_utils.py) function — same signature `(pixel, pose, image_size=BEV_SIZE_PX)`, same behaviour). The MVP `elements_from_mask` polyline extractor (used by all 6 heads' `forward_inference`) also lives in [src/heads/_bev_utils.py](../../heads/_bev_utils.py) post-PR-3a; the file imports both. PR-3c deletes this directory.
-- [heads/curbs.py](heads/curbs.py), [heads/marking_line.py](heads/marking_line.py), [heads/marking_polygon.py](heads/marking_polygon.py) — all 5 line/polygon/curb heads (`curbs`, `marking_line_detector`, `marking_line_classifier`, `marking_polygon_detector`, `marking_polygon_classifier`) implemented as 1×1 convs on the SegFormer feature map. Detectors share `training.losses.dice_bce_loss`; per-class classifiers share `training.losses.masked_per_class_bce` (gated by the detector target).
-- [heads/road_topology.py](heads/road_topology.py) — Phase 0 weak-baseline head. 1×1 conv → 3 channels (affinity, heading-sin, heading-cos). Loss: `dice_bce_loss(affinity)` + `masked_heading_cosine_loss(heading)`. Inference: connected-component PCA-major-axis centerlines (via `core.mask_utils.connected_components`, the public promotion of the previously-private helper) → `MapElement(LANE)` + endpoint pairing → `MapElement(RELATION)` with `relation_type` ∈ `{successor, merge, split}`. The centerline extractor takes `image_size` so it follows the cropped BEV.
-- [branch.py](branch.py) — `forward_features(sample)` returns the SegFormer-decoded `(1, C, S, S)` tensor for one sample (BEV → tensor → center-crop → backbone). `forward_features_batch(samples)` is the batched equivalent returning `(B, C, S, S)`. The inherited `Branch.forward()` does the single-sample head dispatch (no override needed). `forward_batch(bev)` is a legacy raw-logit batched path that PR-4 will retire. `compute_loss_batch(samples)` rasterizes targets and returns `{head_name: scalar_tensor}` ready for `loss.backward()`; `compute_loss(sample)` delegates to it. All forward paths center-crop the loaded BEV to `bev_crop_size_px` (no-op when it equals 1024) via the private `_center_crop_bev` helper.
+- The 6 ground-attending heads + their shared helpers (`_classifier.py`, `_bev_utils.py`, `_bev_bases.py`) live canonically in the top-level [`src/heads/`](../../heads/README.md) package — see the heads README for the per-head registry-key table. PR-3c (landed) deleted the legacy `branches/ground/heads/` directory; nothing under `branches/ground/` provides head code today.
+- [branch.py](branch.py) — `forward_features(sample)` returns the SegFormer-decoded `(1, C, S, S)` tensor for one sample (BEV → tensor → center-crop → backbone). `forward_features_batch(samples)` is the batched equivalent returning `(B, C, S, S)`. The pipeline runner (feature-centric dispatch) consumes those directly. The inherited `Branch.forward()` is a transitional shim used by `BranchTrainer.validate` until PR-5 retires it. `forward_batch(bev)` is a legacy raw-logit batched path used by `compute_loss_batch`; PR-4 retires it. `compute_loss_batch(samples)` rasterizes targets and returns `{head_name: scalar_tensor}` ready for `loss.backward()`; `compute_loss(sample)` delegates to it. All forward paths center-crop the loaded BEV to `bev_crop_size_px` (no-op when it equals 1024) via the private `_center_crop_bev` helper.
 - `transformers` is in [environment.yml](../../../environment.yml).
 - Smoke tests under `tests/branches/` exercise the backbone forward, per-class classifier independence, a single supervised step that reduces loss, and the road_topology head's gradient flow + non-empty-RELATION-list invariant.
 
@@ -162,9 +161,9 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Refactor `GroundBranch` to expose backbone features** (no heads attached) — heads move to the top-level [`src/heads/`](../../heads/README.md) package (cross-modal); ground branch becomes a pure feature extractor consumed by query fusion. | 🟡 | `GroundBranch.forward_features(sample) -> Tensor` is wired (PR-2). PR-3b lands `Branch.modality = "ground"` so the default `Branch.forward()` packages features as `{"ground": tensor}` for `QueryHead` dispatch. The legacy `forward_batch` / `compute_loss_batch` raw-logit paths still exist — PR-4 retires them in favour of per-head `compute_loss(features_per_branch, sample)` dispatch. | `branches/README.md` Phase 1 (branch / head decoupling); `fusion/README.md` Phase 1 |
+| **Refactor `GroundBranch` to expose backbone features** (no heads attached) — heads move to the top-level [`src/heads/`](../../heads/README.md) package (cross-modal); ground branch becomes a pure feature extractor consumed by query fusion. | 🟡 | `GroundBranch.forward_features(sample) -> Tensor` is wired (PR-2). PR-3b landed `Branch.modality = "ground"` so the runner packages features as `{"ground": tensor}` for `QueryHead` dispatch. PR-3c (landed) made the runner do the dispatch directly (heads at top level under `pipeline.yaml > heads:`); the legacy `forward_batch` / `compute_loss_batch` raw-logit paths still exist for the trainer — PR-4 retires them in favour of per-head `compute_loss(features_per_branch, sample)` dispatch. | `branches/README.md` Phase 1 (branch / head decoupling); `fusion/README.md` Phase 1 |
 | **Migrate per-class fine-tune flow to query-based** — the `freeze_all_except_class` API stays, but it now operates on the cross-modal head's per-class query weights, not the ground-branch's `PerClassClassifier`. | 🟡 | PR-3b's `BEVPerClassClassifierQueryHead` exposes `self.classifier: PerClassClassifier` so `QueryHead.freeze_all_except_class` works out-of-the-box on the migrated `marking_line_classifier` / `marking_polygon_classifier` heads. Acceptance ✅ once the learnable per-class query weights replace the BEV classifier. | `branches/README.md`, `training.head_finetuner` |
-| **Drop the `BinaryDetectorHead` / `PerClassClassifierHead` BEV concretes** — replaced by `QueryHead` in the top-level [`src/heads/`](../../heads/README.md) package. | 🟡 | PR-3b (landed) added the `QueryHead`-derived equivalents in [src/heads/_bev_bases.py](../../heads/_bev_bases.py) and migrated the five concrete heads. The legacy concretes under `branches/ground/heads/` stay alive for back-compat with `forward_batch`; PR-3c deletes them along with the back-compat shims at `branches/ground/heads/{base,_classifier}.py` and the `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table on `GroundBranch`. | `branches/README.md` |
+| **Drop the `BinaryDetectorHead` / `PerClassClassifierHead` BEV concretes** — replaced by `QueryHead` in the top-level [`src/heads/`](../../heads/README.md) package. | ✅ | PR-3b (landed) added the `QueryHead`-derived equivalents in [src/heads/_bev_bases.py](../../heads/_bev_bases.py) and migrated the five concrete heads. PR-3c (landed) deleted `branches/ground/heads/` outright along with the `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table on `GroundBranch`. | `branches/README.md` |
 
 ### Phase 2 — Vector outputs (ground branch's slice)
 
@@ -191,11 +190,5 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 ## What's wired today
 
-- [backbone.py](backbone.py) — `SegFormerBackbone` over HuggingFace `transformers.SegformerModel` (MiT-B0…B5, ImageNet-pretrained by default) + all-MLP decoder. Returns `(B, decoder_channels, H, W)` at input resolution.
-- [targets.py](targets.py) — UTM → VRF → BEV-pixel rasterizer. `build_targets_batch(samples, line_classes, poly_classes)` returns the per-head and per-class binary masks the trainer feeds into the losses. Frame matches `data/transforms/bev_project.project_to_bev`.
-- [heads/_classifier.py](heads/_classifier.py) — back-compat re-export from [src/heads/_classifier.py](../../heads/_classifier.py) (canonical home post-PR-3a).
-- [heads/base.py](heads/base.py) — `GroundHead` with `branch_name` class attr + `bev_pixel_to_utm` static method (alias to [src/heads/_bev_utils.py::bev_pixel_to_utm](../../heads/_bev_utils.py)); `BinaryDetectorHead` and `PerClassClassifierHead` BEV concretes (delete in Phase 1 PR-3b/c); `elements_from_mask` MVP polyline extractor (canonical home `src/heads/_bev_utils.py`) used by all 6 heads' `forward_inference`.
-- [heads/curbs.py](heads/curbs.py), [heads/marking_line.py](heads/marking_line.py), [heads/marking_polygon.py](heads/marking_polygon.py), [heads/road_topology.py](heads/road_topology.py) — all 6 heads (5 detect-then-classify + the Phase 0 `road_topology` weak baseline) implemented as 1×1 convs on the SegFormer feature map. Detectors share `training.losses.dice_bce_loss`; per-class classifiers share `training.losses.masked_per_class_bce` (gated by the detector target); `road_topology` adds `training.losses.masked_heading_cosine_loss` for the heading channels.
-- [branch.py](branch.py) — `forward_features(sample)` + `forward_features_batch(samples)` (post-PR-2 abstract path), inherited `forward(sample)` for head dispatch, legacy `forward_batch(bev)` raw-logit path (PR-4 retires), `compute_loss_batch(samples)` all functional; gradient flow verified on real 3DHD samples (3-iter smoke train, loss decreased).
-- `transformers` is in [environment.yml](../../../environment.yml).
-- Smoke tests under `tests/branches/` exercise backbone forward, per-class classifier independence, a single supervised step that reduces loss, and the road_topology head (registration, forward shape, RELATION emission, gradient flow).
+See the section of the same name above. (Previously this README duplicated the entry; the
+earlier block is the canonical one post-PR-3c.)

@@ -111,7 +111,7 @@ class _MockBranch(Branch):
     name = "mock"
 
     def __init__(self, requires: list[str]) -> None:
-        super().__init__(enabled_heads=[])
+        super().__init__()
         # Override the class attribute on this instance so each test can pick its requires.
         self.requires = list(requires)
 
@@ -219,7 +219,7 @@ class _StubBranch(Branch):
     name = "stub"
 
     def __init__(self, requires: list[str]) -> None:
-        super().__init__(enabled_heads=["stub_head"])
+        super().__init__()
         self.heads["stub_head"] = nn.Linear(1, 1)
         self.requires = list(requires)
 

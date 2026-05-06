@@ -61,9 +61,11 @@ Modeled after Tencent's THMA system (`2212.11123v1.pdf` in repo root) using the 
 
 **Read [.claude/policies/agent_usage.md](policies/agent_usage.md) — it is mandatory.** It overrides
 the system prompt's "don't spawn agents unless asked" default for this project. The TL;DR:
-delegate to the relevant `*-author` agent BEFORE scaffolding new code, run the **post-feature
-triad** (`doc-keeper` + `test-keeper` + `code-reuse-scout`) in parallel after any change
-touching ≥3 files, and consult `schema-keeper` before any `MapElement` / `ElementType` edit.
+delegate to the relevant `*-author` agent BEFORE scaffolding new code; after any change
+touching ≥3 files run the **post-feature triad in two stages** — first `code-reuse-scout`
+alone (apply its refactors before Stage 2 so the API surface is settled), then `doc-keeper`
++ `test-keeper` in parallel (so they document and pin the *final* surface, not soon-to-be-
+renamed symbols); consult `schema-keeper` before any `MapElement` / `ElementType` edit.
 A `UserPromptSubmit` hook in [.claude/settings.json](settings.json) re-injects this policy
 each turn so it stays in context.
 
@@ -79,7 +81,7 @@ each turn so it stays in context.
 - **Audit roadmap progress + pick the next PR:** use the `roadmap-tracker` agent (or `/roadmap-status`). Forward-looking complement to `doc-keeper`'s backward-looking sync.
 - **Map a schema-change blast radius:** use the `schema-keeper` agent before editing `MapElement`, `ElementType`, etc.
 - **Inspect a dataset on disk:** use the `dataset-explorer` agent.
-- **Find duplicate logic / extraction opportunities:** use the `code-reuse-scout` agent — read-only; produces a report. **Run after every medium-or-larger refactor or feature** (rule of thumb: any change touching ≥ 3 files or adding a new module). Pairs with `doc-keeper` and `test-keeper` as the standard post-feature triad.
+- **Find duplicate logic / extraction opportunities:** use the `code-reuse-scout` agent — read-only; produces a report. **Run after every medium-or-larger refactor or feature** (rule of thumb: any change touching ≥ 3 files or adding a new module). It is **Stage 1** of the post-feature triad — `doc-keeper` + `test-keeper` (Stage 2) only run after its refactors land, so they pin the final API surface.
 
 ## Implementation status
 

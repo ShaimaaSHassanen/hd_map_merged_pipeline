@@ -19,8 +19,8 @@ from _fixtures import empty_pc, pose
 
 pytest.importorskip("transformers")
 
-from branches.ground.heads.base import GroundHead
 from branches.ground.targets import build_targets, utm_to_bev_pixels
+from heads._bev_utils import bev_pixel_to_utm
 from core.element import MapElement
 from core.element_types import ElementType
 from core.geometry import Polyline3D
@@ -60,7 +60,7 @@ def test_default_crop_and_smaller_crop_shape():
     import branches.ground  # noqa: F401
 
     default_branch = GroundBranch(
-        enabled_heads=["marking_line_detector"],
+        enabled_heads=["head:marking_line:detector"],
         backbone_variant="MiT-B0",
         backbone_pretrained=False,
     )
@@ -68,18 +68,19 @@ def test_default_crop_and_smaller_crop_shape():
 
     # No-op crop (input == crop size) is the path existing branch tests depend on.
     no_crop = GroundBranch(
-        enabled_heads=["marking_line_detector"],
+        enabled_heads=["head:marking_line:detector"],
         backbone_variant="MiT-B0",
         backbone_pretrained=False,
         bev_crop_size_px=256,
     )
     no_crop.eval()
     out = no_crop.forward_batch(torch.randn(1, 3, 256, 256))
+    # ``forward_batch`` keys by ``head.name`` (head's friendly name), not registry key.
     assert out["marking_line_detector"].shape == (1, 1, 256, 256)
 
     # Active crop: 256-input, 128-crop → 128 logits.
     cropped = GroundBranch(
-        enabled_heads=["marking_line_detector"],
+        enabled_heads=["head:marking_line:detector"],
         backbone_variant="MiT-B0",
         backbone_pretrained=False,
         bev_crop_size_px=128,
@@ -128,7 +129,7 @@ def test_validation_rejects_out_of_range_crop():
     for bad in (2048, 0):
         with pytest.raises(ValueError):
             GroundBranch(
-                enabled_heads=["marking_line_detector"],
+                enabled_heads=["head:marking_line:detector"],
                 backbone_variant="MiT-B0",
                 backbone_pretrained=False,
                 bev_crop_size_px=bad,
@@ -136,7 +137,7 @@ def test_validation_rejects_out_of_range_crop():
 
 
 def test_bev_pixel_to_utm_roundtrips_at_512():
-    """``GroundHead.bev_pixel_to_utm(image_size=512)`` is the inverse of ``utm_to_bev_pixels``."""
+    """``heads._bev_utils.bev_pixel_to_utm(image_size=512)`` is the inverse of ``utm_to_bev_pixels``."""
     sample_pose = pose(x_utm=100.0, y_utm=200.0, yaw_deg=15.0)
     # Pick UTM offsets that fit comfortably inside the ±12.8m crop.
     utm_points = np.array(
@@ -156,7 +157,7 @@ def test_bev_pixel_to_utm_roundtrips_at_512():
 
     tol_m = 2 * BEV_RESOLUTION_M  # ±2 px from rounding
     for (utm_x, utm_y), (row, col) in zip(utm_points, pixels):
-        round_x, round_y = GroundHead.bev_pixel_to_utm(
+        round_x, round_y = bev_pixel_to_utm(
             (int(row), int(col)), sample_pose, image_size=512
         )
         assert abs(round_x - utm_x) <= tol_m

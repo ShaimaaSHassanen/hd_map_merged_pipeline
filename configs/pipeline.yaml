@@ -20,14 +20,19 @@ dataset:
 
 branches:
   - name: ground_2_5d
-    enabled_heads:
-      - curbs
-      - marking_line_detector
-      - marking_line_classifier
-      - marking_polygon_detector
-      - marking_polygon_classifier
   - name: aerial_3d
-    enabled_heads: [traffic_sign, pole, construction]
+
+# PR-3c: heads live at top level (not nested under ``branches[].enabled_heads``).
+# Each entry is a registry key (``head:<element_type>:<class>``); the head's own
+# ``attend_to`` declares which branches' features it consumes.
+# Aerial-only heads (traffic_sign, pole, construction) will be added once their
+# QueryHead-based equivalents land in Phase 4.
+heads:
+  - head:curb
+  - head:marking_line:detector
+  - head:marking_line:classifier
+  - head:marking_polygon:detector
+  - head:marking_polygon:classifier
 
 exporters: [lanelet2, nds]
 

@@ -31,17 +31,20 @@ branch:
   # This is a model-architecture knob — changing it changes baseline numbers, so the
   # canonical Phase 0 run on the bigger box should leave it at 1024.
   bev_crop_size_px: 512
+  # PR-3c: ``enabled_heads`` is now a list of top-level head **registry keys**
+  # (``head:<element_type>:<class>``). The legacy ``ground_2_5d:<head_name>`` keys are retired
+  # along with ``src/branches/ground/heads/``. ``head_kwargs`` is keyed the same way.
   enabled_heads:
-    - curbs
-    - marking_line_detector
-    - marking_line_classifier
-    - marking_polygon_detector
-    - marking_polygon_classifier
-    - road_topology
+    - head:curb
+    - head:marking_line:detector
+    - head:marking_line:classifier
+    - head:marking_polygon:detector
+    - head:marking_polygon:classifier
+    - head:road_topology
   head_kwargs:
-    marking_line_classifier:
+    head:marking_line:classifier:
       classes: [solid, dashed, stop_line]
-    marking_polygon_classifier:
+    head:marking_polygon:classifier:
       classes:
         - pedestrian_crossing
         - chevron

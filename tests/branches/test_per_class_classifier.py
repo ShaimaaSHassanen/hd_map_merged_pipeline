@@ -1,7 +1,7 @@
 """PerClassClassifier — per-class independent weights, freeze-all-except, add_class."""
 import torch
 
-from branches.ground.heads._classifier import PerClassClassifier
+from heads._classifier import PerClassClassifier
 
 
 def test_independent_weights_no_softmax_coupling():

@@ -24,7 +24,7 @@ class _StubBranch(Branch):
     name = "stub"
 
     def __init__(self) -> None:
-        super().__init__(enabled_heads=["stub_head"])
+        super().__init__()
         self._param = nn.Parameter(torch.zeros(1))
 
     def forward_features(self, sample: Sample) -> torch.Tensor:

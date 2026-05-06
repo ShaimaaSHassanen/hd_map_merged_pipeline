@@ -24,19 +24,6 @@ from loaders.bev_image import BEV_SIZE_PX
 from training.losses import dice_bce_loss, masked_heading_cosine_loss, masked_per_class_bce
 
 
-# Translation from the legacy ``enabled_heads`` config name (kept for back-compat with
-# ``configs/training/train_ground.yaml``) to the new top-level ``head:<element_type>:<class>``
-# registry key. PR-3c retires this table once configs migrate to the new keys directly.
-_LEGACY_HEAD_NAME_TO_NEW_KEY: dict[str, str] = {
-    "curbs": "head:curb",
-    "marking_line_detector": "head:marking_line:detector",
-    "marking_line_classifier": "head:marking_line:classifier",
-    "marking_polygon_detector": "head:marking_polygon:detector",
-    "marking_polygon_classifier": "head:marking_polygon:classifier",
-    "road_topology": "head:road_topology",
-}
-
-
 @register_branch("ground_2_5d")
 class GroundBranch(Branch):
     name = "ground_2_5d"
@@ -45,13 +32,13 @@ class GroundBranch(Branch):
 
     def __init__(
         self,
-        enabled_heads: list[str],
+        enabled_heads: list[str] | None = None,
         backbone_variant: str = "MiT-B2",
         bev_crop_size_px: int = BEV_SIZE_PX,
         head_kwargs: dict[str, dict] | None = None,
         backbone_pretrained: bool = True,
     ) -> None:
-        super().__init__(enabled_heads=enabled_heads)
+        super().__init__()
         self.backbone = SegFormerBackbone(variant=backbone_variant, pretrained=backbone_pretrained)
         self.bev_crop_size_px = int(bev_crop_size_px)
         if self.bev_crop_size_px > BEV_SIZE_PX or self.bev_crop_size_px <= 0:
@@ -59,20 +46,23 @@ class GroundBranch(Branch):
                 f"bev_crop_size_px must be in (0, {BEV_SIZE_PX}]; got {bev_crop_size_px}"
             )
         head_kwargs = head_kwargs or {}
-        for head_name in enabled_heads:
-            try:
-                head_key = _LEGACY_HEAD_NAME_TO_NEW_KEY[head_name]
-            except KeyError as e:
-                raise KeyError(
-                    f"unknown ground-branch head {head_name!r}; valid: "
-                    f"{sorted(_LEGACY_HEAD_NAME_TO_NEW_KEY)}"
-                ) from e
+        # ``enabled_heads`` is a list of top-level head registry keys
+        # (``head:<element_type>:<class>``) — see ``configs/training/train_ground.yaml``.
+        # The head's own ``name`` becomes the key in ``self.heads`` so trainer code that
+        # references heads by friendly name (e.g. ``self.heads["marking_line_classifier"]``
+        # in ``compute_loss_batch``) keeps working.
+        # ``None`` (or ``[]``) means "this branch instance has no heads attached" — typical
+        # for the pipeline runner, where heads live at top level (``configs/pipeline.yaml``'s
+        # ``heads:`` section) and the runner dispatches them itself. Trainer-driven usage
+        # still passes the head list per ``configs/training/train_ground.yaml``.
+        for head_key in enabled_heads or []:
             HeadCls = registry.get_head(head_key)
-            kwargs = dict(head_kwargs.get(head_name, {}))
+            kwargs = dict(head_kwargs.get(head_key, {}))
             sig = inspect.signature(HeadCls.__init__)
             if "in_channels" in sig.parameters and "in_channels" not in kwargs:
                 kwargs["in_channels"] = self.backbone.out_channels
-            self.register_head(HeadCls(**kwargs))
+            head = HeadCls(**kwargs)
+            self.heads[head.name] = head
 
     def _center_crop_bev(self, bev: torch.Tensor) -> torch.Tensor:
         """Center-crop a ``(B, 3, H, W)`` BEV tensor to ``(B, 3, S, S)`` where ``S = bev_crop_size_px``.
