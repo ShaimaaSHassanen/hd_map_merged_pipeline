@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from core.element import MapElement, SourceInfo
-from core.element_types import ElementType
+from core.element_types import ElementType, RelationType
 from core.geometry import OrientedBox3D, Point3D, Polygon3D, Polyline3D
 
 
@@ -40,6 +40,15 @@ def test_oriented_box_corners_shape():
     box = _box(yaw=0.5)
     corners = box.corners()
     assert corners.shape == (8, 3)
+
+
+def test_relation_type_values_are_stable_strings():
+    """``RelationType`` is the dispatch key in ``MapElement.attributes['relation_type']`` for
+    edges emitted by ``road_topology``; serialized values must stay frozen."""
+    assert RelationType.SUCCESSOR.value == "successor"
+    assert RelationType.MERGE.value == "merge"
+    assert RelationType.SPLIT.value == "split"
+    assert {m.value for m in RelationType} == {"successor", "merge", "split"}
 
 
 def test_dropped_element_types_are_gone():

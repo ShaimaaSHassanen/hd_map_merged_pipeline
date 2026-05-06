@@ -25,6 +25,7 @@ branch:
     - marking_line_classifier
     - marking_polygon_detector
     - marking_polygon_classifier
+    - road_topology
   head_kwargs:
     marking_line_classifier:
       classes: [solid, dashed, stop_line]
@@ -48,16 +49,20 @@ loss_weights:
   marking_line_classifier: 0.5
   marking_polygon_detector: 1.0
   marking_polygon_classifier: 0.5
+  road_topology: 0.3  # acknowledged-weak baseline; down-weight so it doesn't drown other heads
 
 trainer:
   epochs: 10
-  batch_size: 2
+  batch_size: 1
   num_workers: 0
   learning_rate: 2e-4
   weight_decay: 0.0
   grad_clip: 5.0
   ckpt_dir: ${oc.env:HD_MAP_CHECKPOINT_DIR,./checkpoints}
-  log_every_n_steps: 50
+  log_every_n_steps: 5
   val_every_n_epochs: 1
   max_iters: null
   dry_run: false
+  # TensorBoard scalars: per-head + total train loss every step, per-epoch val metrics.
+  # Each run gets a timestamped subdirectory so the UI shows them as separate tags.
+  tensorboard_dir: ${oc.env:HD_MAP_LOG_DIR,./logs}/ground_2_5d

@@ -52,3 +52,20 @@ AERIAL_TYPES = frozenset(
         ElementType.CONSTRUCTION_SITE,
     }
 )
+
+
+class RelationType(str, Enum):
+    """Sub-class taxonomy for ``ElementType.RELATION`` elements.
+
+    Stored in ``MapElement.attributes["relation_type"]`` so the per-edge confidence router and
+    the topology metric can dispatch on it without parsing the umbrella ``ElementType`` value.
+
+    The ``road_topology`` head emits ``SUCCESSOR`` (lane → following lane), ``MERGE``
+    (two predecessor lanes → one successor), and ``SPLIT`` (one predecessor → two successors).
+    Other relation kinds (sign↔lane, light↔lane) are reserved for future cross-element heads
+    and intentionally absent from this enum until they have a concrete producer.
+    """
+
+    SUCCESSOR = "successor"
+    MERGE = "merge"
+    SPLIT = "split"

@@ -1,3 +1,3 @@
-from branches.ground.heads import curbs, marking_line, marking_polygon  # noqa: F401  (registry)
+from branches.ground.heads import curbs, marking_line, marking_polygon, road_topology  # noqa: F401  (registry)
 
-__all__ = ["curbs", "marking_line", "marking_polygon"]
+__all__ = ["curbs", "marking_line", "marking_polygon", "road_topology"]

@@ -8,9 +8,10 @@ Each loss must be:
 The losses live in ``training.losses``; the ground branch's heads call them through
 ``branches/ground/branch.py::compute_loss_batch``.
 """
+import pytest
 import torch
 
-from training.losses import dice_bce_loss, masked_per_class_bce
+from training.losses import dice_bce_loss, masked_heading_cosine_loss, masked_per_class_bce
 
 
 def _seed():
@@ -83,3 +84,36 @@ def test_masked_per_class_bce_is_finite_nonneg_and_masked_to_detector_positives(
     loss_zero_detector = masked_per_class_bce(close_logits, per_class_targets, zero_detector)
     assert torch.isfinite(loss_zero_detector)
     assert loss_zero_detector.item() == 0.0
+
+
+def test_masked_heading_cosine_loss_endpoints_empty_mask_and_grad_flow():
+    """Used by ``road_topology``'s heading channels. Covers:
+
+    1. matched headings → loss == 0,
+    2. opposite headings → loss == 2,
+    3. empty mask short-circuits to 0 (denom clamp),
+    4. gradient propagates back to predicted sin/cos.
+    """
+    _seed()
+    sin_t = torch.zeros(1, 8, 8)
+    cos_t = torch.ones(1, 8, 8)
+    mask = torch.ones(1, 8, 8)
+
+    matched = masked_heading_cosine_loss(sin_t.clone(), cos_t.clone(), sin_t, cos_t, mask)
+    opposed = masked_heading_cosine_loss(-sin_t, -cos_t, sin_t, cos_t, mask)
+    empty = masked_heading_cosine_loss(sin_t.clone(), cos_t.clone(), sin_t, cos_t, torch.zeros_like(mask))
+
+    assert torch.isfinite(matched) and torch.isfinite(opposed) and torch.isfinite(empty)
+    assert matched.item() == pytest.approx(0.0, abs=1e-6)
+    assert opposed.item() == pytest.approx(2.0, abs=1e-6)
+    assert empty.item() == 0.0
+
+    sin_pred = torch.randn(1, 4, 4, requires_grad=True)
+    cos_pred = torch.randn(1, 4, 4, requires_grad=True)
+    sin_g = torch.zeros(1, 4, 4)
+    cos_g = torch.ones(1, 4, 4)
+    loss = masked_heading_cosine_loss(sin_pred, cos_pred, sin_g, cos_g, torch.ones(1, 4, 4))
+    loss.backward()
+    assert sin_pred.grad is not None and torch.isfinite(sin_pred.grad).all()
+    assert cos_pred.grad is not None and torch.isfinite(cos_pred.grad).all()
+    assert sin_pred.grad.abs().sum() > 0

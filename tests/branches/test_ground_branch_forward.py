@@ -10,19 +10,10 @@ import numpy as np
 import pytest
 import torch
 
-from data.point_cloud import PointCloud
+from _fixtures import empty_pc, pose
 from data.sample import Sample
-from loaders.split_index import SamplePose
 
 pytest.importorskip("transformers")
-
-
-def _empty_pc() -> PointCloud:
-    return PointCloud(
-        x=np.zeros(0), y=np.zeros(0), z=np.zeros(0),
-        intensity=np.zeros(0, dtype=np.float32), is_ground=np.zeros(0, dtype=bool),
-        frame="vrf",
-    )
 
 
 def _synthetic_sample() -> Sample:
@@ -30,14 +21,10 @@ def _synthetic_sample() -> Sample:
     from loaders.bev_image import BEV_SIZE_PX
 
     rng = np.random.default_rng(0)
-    pose = SamplePose(
-        sample_id=1, run_name="T", lat=0.0, lon=0.0, alt=0.0, yaw_deg=0.0,
-        x_utm=0.0, y_utm=0.0, bev_path=None,
-    )
     bev = rng.integers(0, 255, size=(BEV_SIZE_PX, BEV_SIZE_PX, 3), dtype=np.uint8)
     return Sample(
-        sample_pose=pose,
-        point_cloud=_empty_pc(),
+        sample_pose=pose(),
+        point_cloud=empty_pc(),
         voxel_grid=None,
         bev_image=bev,
         gt_elements=None,

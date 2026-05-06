@@ -1,8 +1,12 @@
 #!/usr/bin/env python
-"""Evaluate branch predictions against GT (3DHD val/test only) — RE / PR / F1 per element type.
+"""Evaluate ground-branch predictions against GT (3DHD val/test) — per-class + topology F1.
 
-Skeleton — depends on branch.forward being implemented. Today reports the dataset stats so the
-plumbing is exercised end-to-end.
+Loads a trained branch checkpoint, runs inference per sample, and reports the metrics from
+:mod:`training.metrics` aggregated across the split. Per-class line / polygon / curb F1 lives
+under ``f1/<kind>``; topology-edge F1 lives under ``f1/topology_<relation_type>``.
+
+The script also prints raw GT counts so the dataset's class balance is visible alongside the
+metrics — useful when an F1 of 0 turns out to be "no GT in the val split" rather than a bug.
 """
 from __future__ import annotations
 
@@ -12,40 +16,68 @@ import argparse
 from collections import Counter
 from pathlib import Path
 
+import torch
 from omegaconf import OmegaConf
 
-import branches  # noqa: F401
+import branches  # noqa: F401  (registry side-effects)
 import data.datasets  # noqa: F401
+from core.registry import registry
 from data.datasets.base import dataset_from_config
+from training.metrics import aggregate_metric_dicts, compute_per_sample_metrics
 from utils.logging import setup_logging
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=Path("configs/dataset/3dhd_cityscenes.yaml"))
+    parser.add_argument("--config", type=Path, required=True, help="Training config (carries dataset + branch sections)")
     parser.add_argument("--split", choices=["val", "test"], default="val")
-    parser.add_argument("--limit", type=int, default=20)
+    parser.add_argument("--ckpt-dir", type=Path, default=None, help="Override ckpt_dir from the config")
+    parser.add_argument("--limit", type=int, default=None, help="Cap the number of samples evaluated")
     args = parser.parse_args()
 
     setup_logging()
     raw = OmegaConf.to_container(OmegaConf.load(args.config), resolve=True)
-    raw["split"] = args.split
 
-    dataset = dataset_from_config(raw)
+    dataset_cfg = raw.get("val_dataset") if args.split == "val" else None
+    if dataset_cfg is None:
+        dataset_cfg = dict(raw["dataset"])
+        dataset_cfg["split"] = args.split
+    dataset = dataset_from_config(dataset_cfg)
 
-    counts: Counter[str] = Counter()
-    for i in range(min(args.limit, len(dataset))):
-        sample = dataset[i]
-        if not sample.has_gt:
-            continue
-        for el in sample.gt_elements:
-            counts[el.element_type.value] += 1
+    BranchCls = registry.get_branch(raw["branch"]["name"])
+    branch_kwargs = {k: v for k, v in raw["branch"].items() if k != "name"}
+    branch = BranchCls(**branch_kwargs)
+    branch.eval()
 
-    print("GT element counts (from first", args.limit, "samples):")
-    for k, v in sorted(counts.items(), key=lambda kv: -kv[1]):
+    ckpt_dir = args.ckpt_dir or Path(raw["trainer"].get("ckpt_dir", "checkpoints"))
+    branch.load_weights(ckpt_dir)
+
+    n = len(dataset) if args.limit is None else min(args.limit, len(dataset))
+    print(f"Evaluating {n} samples from split={args.split} (ckpts: {ckpt_dir})")
+
+    gt_counts: Counter[str] = Counter()
+    per_sample_metrics: list[dict[str, float]] = []
+    with torch.no_grad():
+        for i in range(n):
+            sample = dataset[i]
+            if not sample.has_gt:
+                continue
+            for el in sample.gt_elements:
+                gt_counts[el.element_type.value] += 1
+            preds = branch.forward(sample)
+            per_sample_metrics.append(compute_per_sample_metrics(preds, sample.gt_elements))
+
+    print("\nGT element counts:")
+    for k, v in sorted(gt_counts.items(), key=lambda kv: -kv[1]):
         print(f"  {k:30s} {v:>6d}")
-    # TODO: once branch.forward is implemented, run inference per sample and compute RE/PR/F1
-    # using core.geometry distances + per-type IoU criteria (3DHDNet §V-A).
+
+    metrics = aggregate_metric_dicts(per_sample_metrics)
+    print("\nMetrics (mean across samples):")
+    if not metrics:
+        print("  (no GT samples)")
+        return 0
+    for k in sorted(metrics):
+        print(f"  {k:40s} {metrics[k]:.4f}")
     return 0
 
 

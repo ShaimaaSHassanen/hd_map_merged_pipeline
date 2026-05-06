@@ -1,24 +1,48 @@
 name: hdmp
 channels:
-  - pytorch
-  - nvidia
   - conda-forge
 dependencies:
   - python=3.11
-  - pytorch
-  - torchvision
-  - pytorch-cuda=12.1
   - numpy
   - shapely
   - pillow
   - tqdm
   - pyproj
   - utm
+  # torch's runtime deps — listed here (not relied on as transitives) because the cu124 wheel
+  # index doesn't host them, so `pip install --index-url <torch>` can't resolve them. Conda
+  # provides them up-front so torch's `pip install` only needs the torch index.
+  - pyyaml
+  - typing_extensions
+  - filelock
+  - sympy
+  - mpmath
+  - networkx
+  - jinja2
+  - markupsafe
+  # HTTP stack — used by transformers' weight downloads (httpx → anyio → idna).
+  - idna
+  - charset-normalizer
+  - urllib3
+  - requests
   - pip
   - pip:
+      # torch / torchvision come from PyTorch's official wheel index.
+      # The conda `pytorch` channel was deprecated after 2.5.x — it never publishes ≥ 2.6.
+      # We need ≥ 2.6 for CVE-2025-32434 (transformers refuses torch.load on older torch
+      # when loading nvidia/mit-b* weights, which only ship pytorch_model.bin on main).
+      # 2.6 wheels are published for cu118 / cu124 / cu126 only — there is no cu121.
+      # cu124 runs fine on any CUDA 12.x driver (minor-version compat) and still includes
+      # Pascal (sm_61) for GTX 10-series GPUs. **Do not** bump past torch 2.6 on Pascal —
+      # 2.7+ drops Pascal binaries.
+      - --extra-index-url https://download.pytorch.org/whl/cu124
+      - torch==2.6.0
+      - torchvision==0.21.0
       - omegaconf
       - hydra-core
+      - tensorboard
       - pydantic
+      - python-dotenv
       - lxml
       - loguru
       - transformers

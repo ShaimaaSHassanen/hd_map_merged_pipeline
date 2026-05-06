@@ -7,6 +7,7 @@ Framework-level abstractions that everything else depends on. **No ML, no IO, no
 | Type | File | Purpose |
 |---|---|---|
 | `ElementType` | [element_types.py](element_types.py) | Closed enum of every element the pipeline knows about. New types must be added here first. |
+| `RelationType` | [element_types.py](element_types.py) | Sub-class enum for `ElementType.RELATION` (`SUCCESSOR` / `MERGE` / `SPLIT`). Stored in `MapElement.attributes["relation_type"]`. |
 | `Geometry` (`Point3D` / `Polyline3D` / `Polygon3D` / `OrientedBox3D`) | [geometry.py](geometry.py) | The geometric payload of a `MapElement`. Carries a `frame` (`utm`, `wgs84`, or `vrf`). |
 | `MapElement` | [element.py](element.py) | The canonical element type that flows through branches → fusion → confidence → export. |
 | `SourceInfo` | [element.py](element.py) | Provenance: which branch + head, which sample. |
@@ -49,11 +50,11 @@ The runner consumes registry names from config — never import head/branch/data
 | `MARKING_LINE` | polyline | `Markings_Line.json` (+ `stop_line` polygons converted to centerlines) | `solid`, `dashed`, `stop_line`, … |
 | `MARKING_POLYGON` | polygon | `Markings_Polygon_*.json` | `pedestrian_crossing`, `chevron`, `arrow_left`, …, `arrow_left_right`, `negation`, `symbol`, `text` |
 | `CURB` | polyline | `Curbs.json` | (kind unset; `attributes.cls` carries `high_curb` / `low_curb`) |
-| `LANE` | polyline | reserved for the future `lane_inference/` post-processor | n/a |
+| `LANE` | polyline | `Lanes_Ordinary.json` / `Lanes_Temporary.json` (loader); also emitted by the `road_topology` head as inferred centerlines | n/a |
 | `TRAFFIC_SIGN` / `TRAFFIC_LIGHT` | oriented box | `Signs.json` / `Lights.json` | sign class string in `attributes.cls` |
 | `POLE` | point | `Poles.json` | n/a |
 | `CONSTRUCTION_OBSTACLE` / `CONSTRUCTION_SITE` | point/line/polygon | `CS_Obstacles_*.json` / `Construction_Sites.json` | n/a |
-| `RELATION` | (degenerate point) | `Relations.json` | relation class in attributes |
+| `RELATION` | polyline (when spatially grounded) or degenerate point | `Relations.json` (sign↔lane, light↔lane), plus lane-topology edges synthesized from `Lanes_*.json` connectivity (`loaders.hd_map._derive_lane_topology_relations`); also emitted by `road_topology` head | `attributes.relation_type` ∈ `RelationType` (`successor`, `merge`, `split`) for lane-topology edges; `attributes.endpoints_utm` for the per-edge metric |
 
 Per-class confidence thresholds in `configs/pipeline.yaml` are keyed by `kind` first, falling back to `element_type.value`. See [confidence/README.md](../confidence/README.md).
 

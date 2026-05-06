@@ -3,7 +3,7 @@
 
 dataset:
   name: three_dhd
-  root: ${oc.env:HD_MAP_DATASET_ROOT,/home/mfauzanap/Documents/Projects/Mowasalat/3dhd_devkit/dataset}
+  root: ${oc.env:HD_MAP_DATASET_ROOT}
   split: train
   crs: "EPSG:32632"
 

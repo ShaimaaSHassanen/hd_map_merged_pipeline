@@ -117,6 +117,108 @@ def test_polygon_stop_line_promoted_to_polyline(tmp_path: Path):
     assert "source_polygon_utm" in el.attributes
 
 
+def test_lane_topology_relations_derived(tmp_path: Path):
+    """Successor / split / merge ``RELATION`` elements are synthesized from lane connectivity.
+
+    Topology:
+        L1 ──→ L2 ──┐
+                    ├──→ L4
+        L3 ────────┘
+    L1 has one successor (L2) → ``successor``.
+    L2 has one successor (L4), but L4 has 2 predecessors (L2 + L3) → ``merge``.
+    L3 has one successor (L4) → also ``merge``.
+    L4 has no successors → no edge emitted.
+    No lane has > 1 successor here so there's no ``split`` in this fixture.
+    """
+    hd_map_dir = tmp_path / "HD_Map"
+    hd_map_dir.mkdir()
+    lanes = [
+        {
+            "type": "Lane_Ordinary",
+            "id": 1,
+            "points_utm": [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+            "successors": [2],
+            "connection_type": "continuation",
+            "width": 350,
+        },
+        {
+            "type": "Lane_Ordinary",
+            "id": 2,
+            "points_utm": [[10.0, 0.0, 0.0], [20.0, 0.0, 0.0]],
+            "successors": [4],
+            "connection_type": "continuation",
+            "width": 350,
+        },
+        {
+            "type": "Lane_Ordinary",
+            "id": 3,
+            "points_utm": [[10.0, 5.0, 0.0], [20.0, 0.0, 0.0]],
+            "successors": [4],
+            "connection_type": "continuation",
+            "width": 350,
+        },
+        {
+            "type": "Lane_Ordinary",
+            "id": 4,
+            "points_utm": [[20.0, 0.0, 0.0], [30.0, 0.0, 0.0]],
+            "successors": [],
+            "connection_type": "continuation",
+            "width": 350,
+        },
+    ]
+    (hd_map_dir / "Lanes_Ordinary.json").write_text(json.dumps(lanes))
+
+    hd_map = HDMap.from_directory(hd_map_dir)
+    relations = [el for el in hd_map.elements if el.element_type is ElementType.RELATION]
+    assert len(relations) == 3
+
+    by_pair = {(r.attributes["from_lane_id"], r.attributes["to_lane_id"]): r for r in relations}
+    assert by_pair[(1, 2)].attributes["relation_type"] == "successor"
+    assert by_pair[(2, 4)].attributes["relation_type"] == "merge"  # L4 has 2 predecessors
+    assert by_pair[(3, 4)].attributes["relation_type"] == "merge"
+
+    # endpoints_utm matches the lane geometry — last point of source → first of target.
+    rel_1_2 = by_pair[(1, 2)]
+    assert rel_1_2.attributes["endpoints_utm"] == [[10.0, 0.0], [10.0, 0.0]]
+
+
+def test_lane_split_relation_derived(tmp_path: Path):
+    """A lane with multiple successors emits ``split`` relations, one per successor."""
+    hd_map_dir = tmp_path / "HD_Map"
+    hd_map_dir.mkdir()
+    lanes = [
+        {
+            "type": "Lane_Ordinary",
+            "id": 1,
+            "points_utm": [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+            "successors": [2, 3],
+            "width": 350,
+        },
+        {
+            "type": "Lane_Ordinary",
+            "id": 2,
+            "points_utm": [[10.0, 0.0, 0.0], [20.0, 5.0, 0.0]],
+            "successors": [],
+            "width": 350,
+        },
+        {
+            "type": "Lane_Ordinary",
+            "id": 3,
+            "points_utm": [[10.0, 0.0, 0.0], [20.0, -5.0, 0.0]],
+            "successors": [],
+            "width": 350,
+        },
+    ]
+    (hd_map_dir / "Lanes_Ordinary.json").write_text(json.dumps(lanes))
+
+    hd_map = HDMap.from_directory(hd_map_dir)
+    relations = [el for el in hd_map.elements if el.element_type is ElementType.RELATION]
+    assert len(relations) == 2
+    for rel in relations:
+        assert rel.attributes["relation_type"] == "split"
+        assert rel.attributes["from_lane_id"] == 1
+
+
 def test_other_polygons_remain_polygons(tmp_path: Path):
     """Non-stop-line polygons (zebras, chevrons, arrows) stay as MARKING_POLYGON."""
     hd_map_dir = tmp_path / "HD_Map"

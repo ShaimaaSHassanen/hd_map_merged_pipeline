@@ -176,6 +176,7 @@ class HDMap:
         cls,
         hd_map_dir: Path | str,
         taxonomy: HDMapTaxonomy = DEFAULT_TAXONOMY,
+        derive_lane_relations: bool = True,
     ) -> HDMap:
         hd_map_dir = Path(hd_map_dir)
         elements: list[MapElement] = []
@@ -191,8 +192,16 @@ class HDMap:
                 el = parser(entry, taxonomy)
                 env = _envelope_for(el)
                 if env is None:
-                    continue  # skip elements without spatial extent (relations)
+                    continue  # skip elements without spatial extent (Relations.json sign/light)
                 elements.append(el)
+                envelopes.append(env)
+
+        if derive_lane_relations:
+            for rel in _derive_lane_topology_relations(elements):
+                env = _envelope_for(rel)
+                if env is None:
+                    continue
+                elements.append(rel)
                 envelopes.append(env)
 
         return cls(elements, envelopes)
@@ -218,8 +227,84 @@ def _envelope_for(el: MapElement) -> Polygon | None:
     geom = el.geometry
     if not hasattr(geom, "planar_envelope"):
         return None
+    if isinstance(geom, Point3D) and geom.x == 0.0 and geom.y == 0.0 and geom.z == 0.0:
+        return None  # the placeholder geometry used by un-located Relations.json entries
     x_min, y_min, x_max, y_max = geom.planar_envelope()
     return box(x_min, y_min, x_max, y_max)
+
+
+def _derive_lane_topology_relations(elements: list[MapElement]) -> list[MapElement]:
+    """Synthesize ``MapElement(RELATION)`` entries (successor / merge / split) from lane
+    connectivity attributes (3DHD-style ``successors`` lists on each ``LANE``).
+
+    Each emitted relation gets:
+    - ``geometry``: ``Polyline3D`` from the predecessor lane's last vertex to the successor's
+      first vertex — gives the spatial index a non-degenerate envelope so the relation makes
+      it through the region query downstream.
+    - ``attributes.relation_type``: ``"successor"`` / ``"split"`` / ``"merge"`` (cardinality-
+      derived, not the dataset's ``connection_type`` string — kept dataset-agnostic).
+    - ``attributes.endpoints_utm``: ``[[x_from, y_from], [x_to, y_to]]`` for the per-edge
+      metric in :mod:`training.metrics`.
+
+    Datasets without the ``successors`` attribute on lanes contribute no derived relations.
+    """
+    by_id: dict[object, MapElement] = {}
+    for el in elements:
+        if el.element_type is not ElementType.LANE:
+            continue
+        sid = el.attributes.get("source_id")
+        if sid is None:
+            continue
+        by_id[sid] = el
+
+    pred_counts: dict[object, int] = {}
+    for el in by_id.values():
+        for s in el.attributes.get("successors", []) or []:
+            pred_counts[s] = pred_counts.get(s, 0) + 1
+
+    relations: list[MapElement] = []
+    for el in by_id.values():
+        successors = el.attributes.get("successors") or []
+        if not successors or not isinstance(el.geometry, Polyline3D):
+            continue
+        last_pt = el.geometry.points[-1]
+        n_my_succs = len(successors)
+        for s_id in successors:
+            target = by_id.get(s_id)
+            if target is None or not isinstance(target.geometry, Polyline3D):
+                continue
+            first_pt = target.geometry.points[0]
+            n_target_preds = pred_counts.get(s_id, 1)
+            relation_type = _classify_relation_type(n_my_succs, n_target_preds)
+            edge_geom = Polyline3D(
+                points=np.stack([last_pt, first_pt], axis=0).astype(np.float64),
+                frame="utm",
+            )
+            relations.append(
+                MapElement(
+                    element_type=ElementType.RELATION,
+                    geometry=edge_geom,
+                    attributes={
+                        "relation_type": relation_type,
+                        "endpoints_utm": [
+                            [float(last_pt[0]), float(last_pt[1])],
+                            [float(first_pt[0]), float(first_pt[1])],
+                        ],
+                        "from_lane_id": el.attributes.get("source_id"),
+                        "to_lane_id": s_id,
+                    },
+                )
+            )
+    return relations
+
+
+def _classify_relation_type(n_my_successors: int, n_target_predecessors: int) -> str:
+    """Cardinality-derived ``relation_type`` — split takes precedence over merge."""
+    if n_my_successors > 1:
+        return "split"
+    if n_target_predecessors > 1:
+        return "merge"
+    return "successor"
 
 
 __all__ = ["HDMap"]

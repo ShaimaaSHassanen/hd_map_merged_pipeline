@@ -166,6 +166,95 @@ def build_targets_batch(
     return out
 
 
+def build_road_topology_targets(
+    sample: Sample,
+    image_size: int = BEV_SIZE_PX,
+    lane_brush_px: int = 6,
+) -> dict[str, torch.Tensor]:
+    """Per-pixel road affinity + heading targets for the ``road_topology`` head.
+
+    Rasterizes ``LANE`` centerlines (``Lanes_Ordinary.json`` / ``Lanes_Temporary.json``) into:
+
+    - ``road_affinity``: ``(image_size, image_size)`` ``float32`` 0/1 mask — where lanes exist.
+    - ``heading_sin`` / ``heading_cos``: ``(image_size, image_size)`` ``float32`` per-pixel
+      heading components in BEV-frame (sin / cos of the local lane tangent angle in pixel
+      coordinates). Outside the road affinity mask both fields are 0.
+    - ``heading_mask``: ``(image_size, image_size)`` ``float32`` mask gating the heading loss.
+
+    The brush (``lane_brush_px``) is wider than the marking-line brush since lanes encode
+    drivable region rather than narrow stripes; 6 px ≈ 30 cm at 0.05 m/px which matches a
+    half-lane width. Tune per dataset.
+    """
+    gt_elements = sample.require_gt(where="build_road_topology_targets")
+    pose = sample.sample_pose
+    px, py, yaw = pose.x_utm, pose.y_utm, pose.yaw_deg
+
+    affinity = np.zeros((image_size, image_size), dtype=np.uint8)
+    sin_field = np.zeros((image_size, image_size), dtype=np.float32)
+    cos_field = np.zeros((image_size, image_size), dtype=np.float32)
+
+    for el in gt_elements:
+        if el.element_type is not ElementType.LANE:
+            continue
+        if not isinstance(el.geometry, Polyline3D):
+            continue
+        pixels = utm_to_bev_pixels(el.geometry.points[:, :2], px, py, yaw, image_size=image_size)
+        _stamp_lane_with_heading(affinity, sin_field, cos_field, pixels, lane_brush_px)
+
+    return {
+        "road_affinity": _to_float_tensor(affinity),
+        "heading_sin": torch.from_numpy(sin_field),
+        "heading_cos": torch.from_numpy(cos_field),
+        "heading_mask": _to_float_tensor(affinity),
+    }
+
+
+def build_road_topology_targets_batch(
+    samples: Iterable[Sample],
+    image_size: int = BEV_SIZE_PX,
+    lane_brush_px: int = 6,
+) -> dict[str, torch.Tensor]:
+    """Batched ``build_road_topology_targets``. Returns ``(B, H, W)`` tensors per key."""
+    per_sample = [build_road_topology_targets(s, image_size, lane_brush_px) for s in samples]
+    if not per_sample:
+        return {}
+    return {k: torch.stack([p[k] for p in per_sample], dim=0) for k in per_sample[0].keys()}
+
+
+def _stamp_lane_with_heading(
+    affinity: np.ndarray,
+    sin_field: np.ndarray,
+    cos_field: np.ndarray,
+    pixels: np.ndarray,
+    brush_px: int,
+) -> None:
+    """Draw a polyline as a fat brush, stamping the local heading into sin / cos fields."""
+    if pixels.shape[0] < 2:
+        return
+    h, w = affinity.shape
+    for i in range(pixels.shape[0] - 1):
+        r0, c0 = int(pixels[i, 0]), int(pixels[i, 1])
+        r1, c1 = int(pixels[i + 1, 0]), int(pixels[i + 1, 1])
+        # Heading in pixel coordinates: row decreases as we move forward in VRF +x, so flip
+        # the row delta sign so heading_cos > 0 for "vehicle forward".
+        dr = -(r1 - r0)
+        dc = c1 - c0
+        norm = (dr * dr + dc * dc) ** 0.5
+        if norm < 1e-6:
+            continue
+        s = dr / norm
+        c = dc / norm
+        for r, col in _bresenham(r0, c0, r1, c1):
+            r_lo = max(0, r - brush_px)
+            r_hi = min(h, r + brush_px + 1)
+            c_lo = max(0, col - brush_px)
+            c_hi = min(w, col + brush_px + 1)
+            if r_lo < r_hi and c_lo < c_hi:
+                affinity[r_lo:r_hi, c_lo:c_hi] = 1
+                sin_field[r_lo:r_hi, c_lo:c_hi] = s
+                cos_field[r_lo:r_hi, c_lo:c_hi] = c
+
+
 # ---------------------------------------------------------------------------
 # Drawing primitives — pure numpy, no external rasterizer needed for MVP.
 # ---------------------------------------------------------------------------
@@ -268,6 +357,8 @@ def _to_float_tensor(mask: np.ndarray) -> torch.Tensor:
 
 
 __all__ = [
+    "build_road_topology_targets",
+    "build_road_topology_targets_batch",
     "build_targets",
     "build_targets_batch",
     "rasterize_polygon",

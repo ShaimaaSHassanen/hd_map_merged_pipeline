@@ -61,6 +61,7 @@ Top-level keys:
 | `val_every_n_epochs` | `1` | Validation cadence |
 | `max_iters` | `null` | Cap total iterations — useful for smoke runs |
 | `dry_run` | `false` | If `true`, build everything but bail before model-forward (skips `NotImplementedError`) |
+| `tensorboard_dir` | `null` | If set, writes per-step `train/loss/<head>` + `train/loss/total` + `train/lr` and per-epoch `val/...` scalars to a timestamped subdirectory under this path. Watch live with `tensorboard --logdir <tensorboard_dir>`. |
 
 ### `finetune_head.yaml`
 
@@ -100,14 +101,41 @@ The runner loads the latest checkpoint per head at inference time via `Branch.lo
 - `focal_loss` — binary focal (Lin et al. 2017), default `α=0.25, γ=2`
 - `smooth_l1` — Huber loss for regression
 - `dice_loss` — for segmentation heads
+- `dice_bce_loss` — Dice + BCE for binary segmentation; used by every per-pixel detector
+- `masked_per_class_bce` — detector-gated per-class BCE for the `*_classifier` heads
+- `masked_heading_cosine_loss` — `1 - cos(angle)` masked & averaged over a binary mask;
+  used by the `road_topology` head's heading channels
 
 Per-head losses combine these. Ground-branch detectors (`curbs`, `marking_line_detector`,
 `marking_polygon_detector`) use `Dice + BCE`. The per-class classifiers
 (`marking_line_classifier`, `marking_polygon_classifier`) use **detector-masked BCE** — per-class
 BCE only contributes loss where the detector target is positive, so background pixels don't
 flood the gradient. The classifier-loss helpers live alongside the heads in
-`branches/ground/heads/marking_line.py` / `marking_polygon.py`. Aerial heads are planned to use
-`focal + smooth_L1` per 3DHDNet §IV-C.
+`branches/ground/heads/marking_line.py` / `marking_polygon.py`. The `road_topology` head sums
+`dice_bce_loss(affinity)` + `masked_heading_cosine_loss(heading)` (no learnable edge head — edges
+are derived deterministically at inference; see [`branches/ground/README.md`](../branches/ground/README.md)
+for the rationale). Aerial heads are planned to use `focal + smooth_L1` per 3DHDNet §IV-C.
+
+## Metrics
+
+[metrics.py](metrics.py) provides the validation-time metric surface:
+
+- `per_class_pr_re_f1(predictions, gt_elements, thresholds=DEFAULT_THRESHOLDS)` — per-`kind`
+  PR / RE / F1 across `MARKING_LINE`, `MARKING_POLYGON`, `CURB`. Greedy 1-to-1 matching using
+  line distance, polygon IoU, or curb distance per the type's `MatchThresholds`.
+- `topology_edge_pr_re_f1(predictions, gt_elements, thresholds=DEFAULT_THRESHOLDS)` —
+  per-`relation_type` PR / RE / F1 for `MapElement(RELATION)` edges, matching by
+  endpoint-pair distance + relation_type equality.
+- `aggregate_metric_dicts(per_sample)` — mean across samples; missing keys are not
+  zero-imputed.
+- `MatchThresholds` (frozen dataclass) — per-kind matching thresholds:
+  `line_distance_m=0.5`, `curb_distance_m=0.5`, `polygon_iou=0.3`, `edge_endpoint_m=2.0`.
+  `DEFAULT_THRESHOLDS` is the module-level default.
+
+`BranchTrainer.validate()` calls both per sample and emits a flat dict with
+`val_loss/<head>`, `val_pr/<kind>`, `val_re/<kind>`, `val_f1/<kind>`, plus
+`val_pr/topology_<relation_type>` etc. for the topology head. `scripts/evaluate.py` runs the
+same matching on a trained checkpoint and prints the aggregated table.
 
 ## Dry-run mode
 
@@ -138,10 +166,10 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Per-class precision / recall / F1 in `evaluate.py`** — geometric matching: distance-to-line for `MARKING_LINE` (per 3DHDNet §V-A criteria), IoU for `MARKING_POLYGON`, point distance for `CURB`. Match GT and predictions, compute confusion matrix per `kind`. | ⬜ | Synthetic test: 5 GT polylines + 5 close predictions → F1 = 1.0; 5 GT + 5 random predictions → F1 ≈ 0 | `core.geometry` (uses `representative_point` / `planar_envelope`) |
-| **Topology-edge precision / recall / F1 in `evaluate.py`** — match predicted `MapElement(RELATION)` edges to GT edges by endpoint-distance + `relation_type` equality. Reported separately from per-class line/polygon metrics so the weak Phase 0 topology baseline is legible. | ⬜ | Synthetic Y-junction: 2 GT successor edges + 2 close predictions → edge F1 = 1.0; 2 GT + 2 random → edge F1 ≈ 0 | `core.geometry`, `branches/ground/README.md` Phase 0 (`road_topology` head) |
-| **Wire metrics into `BranchTrainer.validate()`** — replace the per-head val-loss-only return value with `{val_loss/<head>: float, val_f1/<kind>: float, val_pr/<kind>: float, val_re/<kind>: float}`. | ⬜ | `validate()` returns the rich metrics dict; `fit()` logs them per epoch | None (within training/) |
-| **`docs/baselines/phase_0.md`** — Markdown report committed after the first full training run: hyperparams, train/val loss curves (PNG), per-class F1/PR/RE table on val split. | ⬜ | File exists, has the metrics, can serve as comparison anchor for Phases 1+ | `branches/ground/README.md` Phase 0 (training to convergence) |
+| **Per-class precision / recall / F1 in `evaluate.py`** — geometric matching: distance-to-line for `MARKING_LINE` (per 3DHDNet §V-A criteria), IoU for `MARKING_POLYGON`, point distance for `CURB`. Match GT and predictions, compute confusion matrix per `kind`. | ✅ | Synthetic test: 5 GT polylines + 5 close predictions → F1 = 1.0; 5 GT + 5 random predictions → F1 ≈ 0 | `core.geometry`, `training.metrics` (`per_class_pr_re_f1`) |
+| **Topology-edge precision / recall / F1 in `evaluate.py`** — match predicted `MapElement(RELATION)` edges to GT edges by endpoint-distance + `relation_type` equality. Reported separately from per-class line/polygon metrics so the weak Phase 0 topology baseline is legible. | ✅ | Synthetic Y-junction: 2 GT successor edges + 2 close predictions → edge F1 = 1.0; 2 GT + 2 random → edge F1 ≈ 0 | `core.geometry`, `training.metrics` (`topology_edge_pr_re_f1`), `branches/ground/README.md` Phase 0 (`road_topology` head) |
+| **Wire metrics into `BranchTrainer.validate()`** — replace the per-head val-loss-only return value with `{val_loss/<head>: float, val_f1/<kind>: float, val_pr/<kind>: float, val_re/<kind>: float}`. Topology edges are namespaced under `val_f1/topology_<relation_type>` to avoid collision with line / polygon kinds. | ✅ | `validate()` returns the rich metrics dict; `fit()` logs them per epoch | None (within training/) |
+| **`docs/baselines/phase_0.md`** — Markdown report committed after the first full training run: hyperparams, train/val loss curves (PNG), per-class F1/PR/RE table on val split. | 🟡 | File exists, has the metrics, can serve as comparison anchor for Phases 1+ — skeleton landed at [docs/baselines/phase_0.md](../../docs/baselines/phase_0.md), numbers pending the actual training run | `branches/ground/README.md` Phase 0 (training to convergence) |
 
 ### Phase 3 — Trainer awareness of cross-modal heads
 
@@ -181,7 +209,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 - Training-DB schema for active learning is owned by `review/training_db.py`.
 - Ground branch supervised path: `GroundBranch.compute_loss_batch` runs one backbone forward per batch and computes per-head losses against rasterized BEV targets. Gradient flow verified on real 3DHD samples (3-iter smoke train, loss decreased: 1.94 → 1.62).
 - `BranchTrainer.fit()` calls `compute_loss_batch` (true-batched), consumes `loss_weights` from YAML, and logs per-head loss every `log_every_n_steps`.
-- `BranchTrainer.validate()` returns per-head val loss averaged across the val set (not yet F1/PR/RE — Phase 0 task).
+- `BranchTrainer.validate()` returns per-head val loss + per-`kind` precision/recall/F1 + per-`relation_type` topology edge metrics, averaged across the val set.
 - MAE / weakly-supervised pre-training inner loops still raise `NotImplementedError` (Phase 3 tasks).
 - Aerial branch `compute_loss` is `NotImplementedError` (Phase 4 task).
 - Per-class fine-tuner (`HeadFineTuner`) skeleton exists in `head_finetuner.py`; full implementation is Phase 7.

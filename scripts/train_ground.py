@@ -42,6 +42,7 @@ def main() -> int:
     branch_kwargs = {k: v for k, v in raw["branch"].items() if k != "name"}
     branch = BranchCls(**branch_kwargs)
 
+    tb_dir = raw["trainer"].get("tensorboard_dir")
     cfg = TrainerConfig(
         epochs=int(raw["trainer"].get("epochs", 10)),
         batch_size=int(raw["trainer"].get("batch_size", 2)),
@@ -55,6 +56,7 @@ def main() -> int:
         max_iters=args.max_iters or raw["trainer"].get("max_iters"),
         dry_run=args.dry_run or bool(raw["trainer"].get("dry_run", False)),
         loss_weights={k: float(v) for k, v in (raw.get("loss_weights") or {}).items()},
+        tensorboard_dir=Path(tb_dir) if tb_dir else None,
     )
 
     trainer = GroundTrainer(branch=branch, train_dataset=train_dataset, val_dataset=val_dataset, config=cfg)

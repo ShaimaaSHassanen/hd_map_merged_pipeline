@@ -7,21 +7,12 @@ import numpy as np
 import pytest
 import torch
 
-from data.point_cloud import PointCloud
+from _fixtures import empty_pc, pose
 from data.sample import Sample
-from loaders.split_index import SamplePose
 
 # transformers is installed in the conda env (`hdmp`); skip the test if not present so the rest
 # of the suite stays runnable in environments without it.
 transformers = pytest.importorskip("transformers")
-
-
-def _empty_pc() -> PointCloud:
-    return PointCloud(
-        x=np.zeros(0), y=np.zeros(0), z=np.zeros(0),
-        intensity=np.zeros(0, dtype=np.float32), is_ground=np.zeros(0, dtype=bool),
-        frame="vrf",
-    )
 
 
 def _synthetic_sample(image_size: int = 256) -> Sample:
@@ -30,11 +21,6 @@ def _synthetic_sample(image_size: int = 256) -> Sample:
     from core.element_types import ElementType
     from core.geometry import Polyline3D
 
-    pose = SamplePose(
-        sample_id=1, run_name="T", lat=0.0, lon=0.0, alt=0.0, yaw_deg=0.0,
-        x_utm=0.0, y_utm=0.0, bev_path=None,
-    )
-    # Synthetic BEV — random pixels so the backbone has signal.
     rng = np.random.default_rng(0)
     bev = rng.integers(0, 255, size=(image_size, image_size, 3), dtype=np.uint8)
     el = MapElement(
@@ -43,8 +29,8 @@ def _synthetic_sample(image_size: int = 256) -> Sample:
         attributes={"kind": "solid"},
     )
     return Sample(
-        sample_pose=pose,
-        point_cloud=_empty_pc(),
+        sample_pose=pose(),
+        point_cloud=empty_pc(),
         voxel_grid=None,
         bev_image=bev,
         gt_elements=[el],

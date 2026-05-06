@@ -1,6 +1,7 @@
 """Target rasterization for the ground branch."""
 import numpy as np
 
+from _fixtures import empty_pc, pose
 from branches.ground.targets import (
     rasterize_polyline,
     rasterize_polygon,
@@ -10,25 +11,8 @@ from branches.ground.targets import (
 from core.element import MapElement
 from core.element_types import ElementType
 from core.geometry import Polyline3D, Polygon3D
-from data.point_cloud import PointCloud
 from data.sample import Sample
 from loaders.bev_image import BEV_HALF_EXTENT_M, BEV_SIZE_PX
-from loaders.split_index import SamplePose
-
-
-def _empty_pc() -> PointCloud:
-    return PointCloud(
-        x=np.zeros(0), y=np.zeros(0), z=np.zeros(0),
-        intensity=np.zeros(0, dtype=np.float32), is_ground=np.zeros(0, dtype=bool),
-        frame="vrf",
-    )
-
-
-def _pose(x: float = 0.0, y: float = 0.0, yaw_deg: float = 0.0) -> SamplePose:
-    return SamplePose(
-        sample_id=1, run_name="T", lat=0.0, lon=0.0, alt=0.0, yaw_deg=yaw_deg,
-        x_utm=x, y_utm=y, bev_path=None,
-    )
 
 
 def test_utm_to_bev_pixels_at_pose_is_image_center():
@@ -74,15 +58,15 @@ def test_rasterize_polygon_fills_interior():
 
 def test_build_targets_routes_kind_to_class_mask():
     """A MARKING_LINE element with kind=solid populates the marking_line + solid masks but not dashed."""
-    pose = _pose(x=0.0, y=0.0, yaw_deg=0.0)
+    sample_pose = pose(x_utm=0.0, y_utm=0.0, yaw_deg=0.0)
     el = MapElement(
         element_type=ElementType.MARKING_LINE,
         geometry=Polyline3D(points=np.array([[-3.0, 1.0, 0.0], [3.0, 1.0, 0.0]], dtype=np.float64)),
         attributes={"kind": "solid"},
     )
     sample = Sample(
-        sample_pose=pose,
-        point_cloud=_empty_pc(),
+        sample_pose=sample_pose,
+        point_cloud=empty_pc(),
         voxel_grid=None,
         bev_image=np.zeros((BEV_SIZE_PX, BEV_SIZE_PX, 3), dtype=np.uint8),
         gt_elements=[el],

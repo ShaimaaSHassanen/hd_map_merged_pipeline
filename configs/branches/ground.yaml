@@ -13,6 +13,7 @@ enabled_heads:
   - marking_line_classifier
   - marking_polygon_detector
   - marking_polygon_classifier
+  - road_topology
 
 heads:
   # `min_pixels` is the connected-component pixel threshold used by `elements_from_mask` —
@@ -45,3 +46,13 @@ heads:
       - arrow_deflection_left
       - arrow_deflection_right
       - arrow_left_right
+  # Acknowledged-weak baseline (Phase 0). BEV alone can't reliably recover lane topology;
+  # Phase 2's OSM + trajectory channels are the planned lift. The head is registered, has
+  # gradient flow, and emits a non-empty (possibly nonsense) RELATION list per the Phase 0
+  # acceptance criteria.
+  road_topology:
+    enabled: true
+    affinity_threshold: 0.5
+    min_pixels: 200
+    endpoint_proximity_m: 5.0
+    heading_alignment_cos_min: 0.5

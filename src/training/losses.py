@@ -89,10 +89,36 @@ def masked_per_class_bce(
     return torch.stack(losses).mean()
 
 
+def masked_heading_cosine_loss(
+    sin_pred: torch.Tensor,
+    cos_pred: torch.Tensor,
+    sin_target: torch.Tensor,
+    cos_target: torch.Tensor,
+    mask: torch.Tensor,
+) -> torch.Tensor:
+    """``1 - cos(predicted_heading - target_heading)``, masked & averaged over positive pixels.
+
+    Pred / target are the raw network channels; both are L2-normalized internally so the loss
+    is geometry-correct for any output magnitude. ``mask`` is a binary tensor: only pixels
+    where ``mask > 0.5`` contribute. All inputs are ``(B, H, W)`` floats.
+
+    Returns ``zeros(())`` for samples with an empty mask (the topology head's affinity loss
+    still trains the road-region channel).
+    """
+    pred_norm = torch.sqrt(sin_pred**2 + cos_pred**2).clamp(min=1e-6)
+    target_norm = torch.sqrt(sin_target**2 + cos_target**2).clamp(min=1e-6)
+    cos_diff = (sin_pred * sin_target + cos_pred * cos_target) / (pred_norm * target_norm)
+    per_pixel = 1.0 - cos_diff
+    m = (mask > 0.5).float()
+    denom = m.sum().clamp(min=1.0)
+    return (per_pixel * m).sum() / denom
+
+
 __all__ = [
     "dice_bce_loss",
     "dice_loss",
     "focal_loss",
+    "masked_heading_cosine_loss",
     "masked_per_class_bce",
     "smooth_l1",
 ]

@@ -154,7 +154,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 | # | Phase | Goal | Status | Related sub-folder READMEs |
 |---|---|---|---|---|
-| **0** | Ground-branch MVP on 3DHD | Trained-to-convergence ground branch with per-class metrics, plus a deliberately-weak `road_topology` floor that Phase 2 will improve on. | ⬜ | [branches/ground](src/branches/ground/README.md) · [training](src/training/README.md) |
+| **0** | Ground-branch MVP on 3DHD | Trained-to-convergence ground branch with per-class metrics, plus a deliberately-weak `road_topology` floor that Phase 2 will improve on. | 🟡 | [branches/ground](src/branches/ground/README.md) · [training](src/training/README.md) |
 | **1** | Vector outputs | Replace placeholder mask→rectangle outputs with proper polyline / polygon / point+(size,yaw) vectors across the board. | ⬜ | [branches/ground](src/branches/ground/README.md) · [core](src/core/README.md) · [export](src/export/README.md) |
 | **2** | 3DHD with extended BEV channels | Enrich the BEV input with OSM road + trajectory channels (3 → 7); verify the channels actually help, especially for `road_topology`. | ⬜ | [loaders](src/loaders/README.md) · [branches/ground](src/branches/ground/README.md) |
 | **3** | Query-based fusion + per-head cross-modal heads (foundational scaffold) | Lay the architectural foundation: per-head learnable queries with `attend_to: list[str]`, top-level `branches/heads/` package, learnable vector decoders. Single-modality at this point — every head's `attend_to` is `["ground"]`. | ⬜ | [fusion](src/fusion/README.md) · [branches](src/branches/README.md) · [branches/ground](src/branches/ground/README.md) · [pipeline](src/pipeline/README.md) · [training](src/training/README.md) |

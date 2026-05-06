@@ -8,7 +8,7 @@ All on-disk formats from 3DHD CityScenes (and our compatible production format) 
 |---|---|---|
 | [pointcloud_tile.py](pointcloud_tile.py) | `HD_PointCloud_Tiles/HH_NNN.bin` | `dict[str, np.ndarray]` (`x, y, z, intensity, is_ground`) |
 | [tile_index.py](tile_index.py) | `HD_Map_MetaData/HDPC_TileDefinition.json` | `TileIndex` (planar-point → tile name lookup via STRtree) |
-| [hd_map.py](hd_map.py) | `HD_Map/*.json` (16 files) | `HDMap` (`MapElement` list + spatial index) |
+| [hd_map.py](hd_map.py) | `HD_Map/*.json` (16 files) | `HDMap` (`MapElement` list + spatial index; also synthesizes `MapElement(RELATION)` lane-topology edges from per-lane `successors` lists — see [Derived lane-topology relations](#derived-lane-topology-relations)) |
 | [trajectory.py](trajectory.py) | `Trajectories/<run>/<run>.json` | `list[Pose]` |
 | [split_index.py](split_index.py) | `Dataset/{train,val,test}.json` (3DHD) or `samples.json` (production) | `list[SamplePose]` |
 | [bev_image.py](bev_image.py) | `HD_BEV/<run>/<ID:06d>.png` (PNG) **or** projects from `PointCloud` | `np.ndarray (1024, 1024, 3) uint8` |
@@ -110,6 +110,16 @@ Each file holds a JSON list. Per-entry keys vary by element type — see [hd_map
 - **Point** (Poles, CS_Obstacles_Point): `id, x_utm, y_utm, z_utm, …`
 
 The element type is determined by the file name (not by an inline type field).
+
+### Derived lane-topology relations
+
+3DHD's `Relations.json` only covers sign↔lane and light↔lane edges, not lane→lane connectivity. `HDMap.from_directory(..., derive_lane_relations=True)` (default) compensates by synthesizing extra `MapElement(RELATION)` entries from each `LANE`'s `successors` attribute (`Lanes_Ordinary.json` / `Lanes_Temporary.json`):
+
+- **Geometry**: `Polyline3D` from the predecessor lane's last vertex to the successor's first vertex (gives the spatial index a non-degenerate envelope).
+- **`attributes.relation_type`**: `"successor"` / `"merge"` / `"split"` — cardinality-derived (split when the predecessor has ≥2 outgoing edges, merge when the successor has ≥2 incoming, else successor). Matches the `RelationType` enum in [`core.element_types`](../core/element_types.py).
+- **`attributes.endpoints_utm`**: `[[x_from, y_from], [x_to, y_to]]` — consumed by `topology_edge_pr_re_f1` in [`training/metrics.py`](../training/metrics.py).
+
+Datasets without the `successors` attribute on lanes contribute no derived relations; pass `derive_lane_relations=False` to skip the synthesis entirely.
 
 ### BEV PNG
 

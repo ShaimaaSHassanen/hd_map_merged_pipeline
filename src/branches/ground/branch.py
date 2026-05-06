@@ -14,12 +14,12 @@ import torch
 
 from branches.base import Branch
 from branches.ground.backbone import SegFormerBackbone
-from branches.ground.targets import build_targets_batch
+from branches.ground.targets import build_road_topology_targets_batch, build_targets_batch
 from core.element import MapElement
 from core.registry import register_branch, registry
 from data.collate import bev_to_tensor, module_device
 from data.sample import Sample
-from training.losses import dice_bce_loss, masked_per_class_bce
+from training.losses import dice_bce_loss, masked_heading_cosine_loss, masked_per_class_bce
 
 
 @register_branch("ground_2_5d")
@@ -119,6 +119,22 @@ class GroundBranch(Branch):
                 targets["marking_polygon_classes"],
                 targets["marking_polygon"],
             )
+
+        if "road_topology" in outputs:
+            topo_targets = build_road_topology_targets_batch(samples)
+            topo_targets = {k: v.to(device) for k, v in topo_targets.items()}
+            topo_logits = outputs["road_topology"]
+            affinity_loss = dice_bce_loss(
+                topo_logits[:, 0:1], topo_targets["road_affinity"].unsqueeze(1)
+            )
+            heading_loss = masked_heading_cosine_loss(
+                sin_pred=topo_logits[:, 1],
+                cos_pred=topo_logits[:, 2],
+                sin_target=topo_targets["heading_sin"],
+                cos_target=topo_targets["heading_cos"],
+                mask=topo_targets["heading_mask"],
+            )
+            losses["road_topology"] = affinity_loss + heading_loss
 
         return losses
 

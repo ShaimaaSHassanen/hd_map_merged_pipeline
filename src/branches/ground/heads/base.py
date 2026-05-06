@@ -12,6 +12,7 @@ from branches.ground.heads._classifier import PerClassClassifier
 from core.element import MapElement, SourceInfo
 from core.element_types import ElementType
 from core.geometry import Polyline3D
+from core.mask_utils import connected_components as _connected_components
 from data.sample import Sample
 from loaders.bev_image import BEV_HALF_EXTENT_M, BEV_RESOLUTION_M
 
@@ -199,37 +200,6 @@ def elements_from_mask(
             source=source,
         )
         out.append(el)
-    return out
-
-
-def _connected_components(binary_mask: np.ndarray) -> list[tuple[np.ndarray, float]]:
-    """Pure-numpy 4-connected components. Returns ``[(pixels(N,2), mean_score), …]``."""
-    h, w = binary_mask.shape
-    out: list[tuple[np.ndarray, float]] = []
-    visited = np.zeros_like(binary_mask, dtype=bool)
-    stack: list[tuple[int, int]] = []
-    for sr in range(h):
-        for sc in range(w):
-            if not binary_mask[sr, sc] or visited[sr, sc]:
-                continue
-            stack.append((sr, sc))
-            comp_rows: list[int] = []
-            comp_cols: list[int] = []
-            while stack:
-                r, c = stack.pop()
-                if r < 0 or r >= h or c < 0 or c >= w or visited[r, c] or not binary_mask[r, c]:
-                    continue
-                visited[r, c] = True
-                comp_rows.append(r)
-                comp_cols.append(c)
-                stack.append((r + 1, c))
-                stack.append((r - 1, c))
-                stack.append((r, c + 1))
-                stack.append((r, c - 1))
-            pixels = np.stack([np.array(comp_rows, dtype=np.int32), np.array(comp_cols, dtype=np.int32)], axis=1)
-            # Component score = average mask probability over its pixels — but we only have the
-            # binary mask here. Use 1.0 as a placeholder; callers can refine.
-            out.append((pixels, 1.0))
     return out
 
 
