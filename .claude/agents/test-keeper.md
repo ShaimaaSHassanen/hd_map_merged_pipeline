@@ -34,7 +34,12 @@ The repo-root [conftest.py](../../conftest.py) adds `src/` to `sys.path` — no 
 5. **For new heads / branches / exporters / datasets**, ensure `tests/branches/test_registry_population.py` (or its export equivalent) lists the new registry name.
 6. **For schema changes** (`MapElement`, `Sample`, on-disk JSON, …): coordinate with the schema-keeper agent. Schema fixtures may need regenerating.
 7. **For new scripts**, add a `tests/scripts/test_<script>.py` smoke test that imports the script's `main` and runs with `--help` (no side effects).
-8. **Run the suite again**: `pytest -q` — must pass.
+8. **For every bug fix in the diff** (including latent ones discovered mid-refactor — e.g. a stale name reference in an unreachable codepath, or a silent data-loss bug like the backbone-not-saved one), add a regression test that:
+   - **fails on the pre-fix code** (verify by checking out the parent commit and running it, or by reasoning about which assertion would have caught the bug),
+   - **passes after the fix**,
+   - **exercises the exact path the bug lived in**, not a tangential one. If the bug was unreachable under existing tests (e.g. a threshold that synthetic data never crossed), the regression test's job is to make it reachable — typically by saturating an input, mocking a dependency, or constructing a fixture that hits the broken branch.
+   Before signing off, ask yourself: *would this test have caught the bug if it had existed first?* If the answer isn't a clear yes, the test is wrong shape.
+9. **Run the suite again**: `pytest -q` — must pass.
 
 ## Conventions
 

@@ -116,7 +116,14 @@ def test_detector_forward_inference_missing_ground_raises_keyerror():
 
 
 def test_classifier_forward_inference_tags_each_element_with_its_kind():
-    """Per-class classifier emits one set of elements per class, tagged via ``attributes.kind``."""
+    """Per-class classifier emits one set of elements per class, tagged via ``attributes.kind``.
+
+    Also pins the Option-A ``SourceInfo`` invariant on the classifier dispatch path (line
+    129 of ``_bev_bases.py``, distinct from the detector path at line 73): heads emit
+    ``branch=""`` and let the dispatcher post-stamp. Bias-saturation here forces the binary
+    mask non-empty so the ``SourceInfo`` construction is reached without a ``NameError`` or
+    other latent bug — the same kind of regression the road-topology head had.
+    """
     head = _ClassifierOnly(in_channels=8)
     sample = _bare_sample(image_size=16)
     # Drive a high-confidence class output by biasing one head's weight large.
@@ -128,6 +135,8 @@ def test_classifier_forward_inference_tags_each_element_with_its_kind():
     kinds = {el.attributes.get("kind") for el in elements}
     # Only the saturated class produces above-threshold pixels; the other is empty.
     assert kinds == {"solid"}
+    assert elements[0].source.branch == ""
+    assert elements[0].source.head == head.name
 
 
 def test_classifier_freeze_all_except_class_uses_inherited_classifier_attribute():
