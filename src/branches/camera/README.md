@@ -14,12 +14,12 @@ Perspective-RGB modality. Helps disambiguate:
 
 ```
 camera frames (per-camera) → camera-frame loader → 2D image backbone → feature pyramid
-   (RGB + intrinsics + extrinsics)        (resnet50 / vit-b)        (consumed by query fusion from Phase 3)
+   (RGB + intrinsics + extrinsics)        (resnet50 / vit-b)        (consumed by query fusion from Phase 1)
 ```
 
 A typical sample has multiple cameras (front / side-left / side-right / back). Each camera frame is encoded independently; per-camera features are stacked and tagged with camera identity for the fusion layer to disambiguate.
 
-The camera branch lands directly under the query-based-fusion architecture established in Phase 3 — it exposes `forward_features(sample) -> Tensor` only (no per-branch heads), and per-head cross-modal queries from `branches/heads/` cross-attend.
+The camera branch lands directly under the query-based-fusion architecture established in Phase 1 — it exposes `forward_features(sample) -> Tensor` only (no per-branch heads), and per-head cross-modal queries from `branches/heads/` cross-attend.
 
 ## Configuration (planned)
 
@@ -46,10 +46,10 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 | **`backbone.py`** — wrap `torchvision.models.resnet50` (or HF `ViTModel` for ViT-B option); return per-camera feature pyramid. | ⬜ | Forward `(B, 3, 896, 1600)` → matching feature shapes; pretrained weights load successfully | `environment.yml` (add `torchvision` if not already there — it's a pytorch dep so already present) |
 | **Camera-frame loader** — read production-format camera JSON (intrinsics, extrinsics, image path); yield a `CameraFrame` dataclass. | ⬜ | Test fixture: 1 sample × 4 cameras → 4 `CameraFrame`s with intrinsics+extrinsics+image | `loaders/` (Phase 6 task; this branch consumes the loader's output) |
 | **Sample schema extension** — `Sample.camera_frames: list[CameraFrame] \| None`. `None` for 3DHD; populated for production. | ⬜ | `data.sample` updated; `tests/data/test_*` pass; legacy code unaffected | `data/README.md` Phase 4 |
-| **`CameraBranch.forward_features(sample) -> Tensor`** — runs each camera frame through the backbone, returns a feature tensor consumed by the cross-modal queries from Phase 3. | ⬜ | Synthetic-input test: 4 random `(3, 896, 1600)` tensors → `forward_features` returns the documented shape | `fusion/README.md` Phase 3 |
+| **`CameraBranch.forward_features(sample) -> Tensor`** — runs each camera frame through the backbone, returns a feature tensor consumed by the cross-modal queries from Phase 1. | ⬜ | Synthetic-input test: 4 random `(3, 896, 1600)` tensors → `forward_features` returns the documented shape | `fusion/README.md` Phase 1 |
 | **Synthetic-input smoke test** — random `(B, 3, H, W)` input verifies forward + gradients flow. Cannot test against real GT until Phase 6. | ⬜ | `tests/branches/test_camera_branch_smoke.py` passes | `transformers` / `torchvision` |
-| **Branch ABC compliance** — `forward_features(sample) -> Tensor`; no per-branch heads (the camera branch is a pure feature extractor under the Phase 3 architecture). | ⬜ | Inherits cleanly from `Branch`; no `register_head("camera_2d:*")` calls anywhere | `branches/base.py`, `branches/README.md` Phase 3 |
-| **`attend_to` flips on camera-relevant heads** — `lane_marking`, `curbs`, `marking_polygon`, `traffic_sign`, `traffic_light`, `pole` change `attend_to` from `["ground"]` (or `[ground, aerial]`) to include `"camera"`. | ⬜ | Per-head config YAMLs updated; smoke test verifies queries cross-attend to camera features | `branches/README.md` Phase 3, `fusion/README.md` Phase 3 |
+| **Branch ABC compliance** — `forward_features(sample) -> Tensor`; no per-branch heads (the camera branch is a pure feature extractor under the Phase 1 architecture). | ⬜ | Inherits cleanly from `Branch`; no `register_head("camera_2d:*")` calls anywhere | `branches/base.py`, `branches/README.md` Phase 1 |
+| **`attend_to` flips on camera-relevant heads** — `lane_marking`, `curbs`, `marking_polygon`, `traffic_sign`, `traffic_light`, `pole` change `attend_to` from `["ground"]` (or `[ground, aerial]`) to include `"camera"`. | ⬜ | Per-head config YAMLs updated; smoke test verifies queries cross-attend to camera features | `branches/README.md` Phase 1, `fusion/README.md` Phase 1 |
 
 ### Phase 5 — Modality dropout
 
@@ -66,4 +66,4 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 ## Implementation status
 
-⬜ Not started. Lands in **Phase 4** of the [root roadmap](../../../README.md#phase-4--aerial--camera-branches), after the cross-modal head scaffold from Phase 3 is in place.
+⬜ Not started. Lands in **Phase 4** of the [root roadmap](../../../README.md#phase-4--aerial--camera-branches), after the cross-modal head scaffold from Phase 1 is in place.

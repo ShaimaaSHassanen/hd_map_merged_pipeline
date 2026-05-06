@@ -58,6 +58,13 @@ This section tracks task-level work that lands in `review/`. See the [root READM
 
 Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
+### Phase 6 — Production samples produce review-queue elements
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Verify `ConfidenceRouter.route()` works on production samples** — production has no GT, but the router doesn't need GT; it only thresholds on confidence. | ⬜ | Production fixture run end-to-end → `outputs/<run>/review/queue.jsonl` populated with low-confidence elements | `pipeline/README.md` Phase 6 |
+| **Pre-tuned thresholds for production** — production-data confidence distributions may differ from 3DHD's. Configure per-class thresholds with separate keys for production deployment. | ⬜ | `configs/pipeline.yaml` documents how per-deployment threshold overrides work | `confidence/README.md` |
+
 ### Phase 7 — Production fine-tuning loop
 
 **Open question** (decided in roadmap): production data has no validation labels. Two paths:
@@ -68,14 +75,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
 | **Freeze the review-queue JSONL schema as v1** — add a `schema_version: "1"` field to every emitted record; document the schema explicitly in this README (currently inferred from `_element_to_jsonable`). External labeling tools depend on this contract being stable. | ⬜ | `tests/review/test_queue_roundtrip.py` asserts `schema_version == "1"`; the schema is documented in this file (not just the code) | None |
-| **Promote `HeadFineTuner` from `NotImplementedError` to working** — pull reviewed rows from the training DB matching `<head>:<class>`; freeze everything except the target class's weights via `head.freeze_all_except_class(class_name)`; run a short fine-tune. | ⬜ | Test: route 10 synthetic low-confidence elements to the queue → ingest "reviewed" version with corrections → fine-tune the target head's target class → verify (a) only target weights moved, (b) target-class predictions improved on the original samples | `branches/README.md` Phase 3 (the `freeze_all_except_class` API on `QueryHead`) |
+| **Promote `HeadFineTuner` from `NotImplementedError` to working** — pull reviewed rows from the training DB matching `<head>:<class>`; freeze everything except the target class's weights via `head.freeze_all_except_class(class_name)`; run a short fine-tune. | ⬜ | Test: route 10 synthetic low-confidence elements to the queue → ingest "reviewed" version with corrections → fine-tune the target head's target class → verify (a) only target weights moved, (b) target-class predictions improved on the original samples | `branches/README.md` Phase 1 (the `freeze_all_except_class` API on `QueryHead`) |
 | **Per-exporter patch routing** — when reviewed JSONL ingests, ask each exporter to patch its output file in place rather than just writing a manifest. Today `feedback.py` writes a placeholder `review_patches.jsonl`. | ⬜ | `Lanelet2Exporter.patch(elements, out_path)` rewrites the OSM-XML; same for NDS; `ingest_reviewed` calls each registered exporter's `patch` method | `export/README.md` |
 | **Active-learning improvement metric** — when no production GT exists, measure per-head F1 against the *reviewed subset* (held out as a pseudo-val set). Track over time as more samples get reviewed. | ⬜ | Per-fine-tune-cycle metrics report exists in `outputs/<run>/active_learning_metrics.jsonl`; tracks F1 on the held-out reviewed subset | `training/README.md` |
 | **Document the JSONL contract for sibling labeling-tool repo** — schema spec sufficient to implement an external UI. Cover: which fields are reviewer-editable, which must round-trip unchanged, how `confidence` should be set after review (1.0 = accepted, removed-from-set = rejection). | ⬜ | This README has a "JSONL contract for external labeling tools" section that the sibling repo can implement against | None |
-
-### Phase 6 — Production samples produce review-queue elements
-
-| Task | Status | Acceptance | Cross-folder deps |
-|---|---|---|---|
-| **Verify `ConfidenceRouter.route()` works on production samples** — production has no GT, but the router doesn't need GT; it only thresholds on confidence. | ⬜ | Production fixture run end-to-end → `outputs/<run>/review/queue.jsonl` populated with low-confidence elements | `pipeline/README.md` Phase 6 |
-| **Pre-tuned thresholds for production** — production-data confidence distributions may differ from 3DHD's. Configure per-class thresholds with separate keys for production deployment. | ⬜ | `configs/pipeline.yaml` documents how per-deployment threshold overrides work | `confidence/README.md` |

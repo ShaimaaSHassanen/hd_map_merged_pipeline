@@ -103,15 +103,15 @@ This section tracks task-level work that lands in `pipeline/`. See the [root REA
 
 Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
-### Phase 3 — Query-based fusion integration
+### Phase 1 — Query-based fusion integration
 
-Phase 3 replaces the per-branch `branch.forward(sample) -> list[MapElement]` contract with `branch.forward_features(sample) -> Tensor`, then runs cross-modal `QueryHead`s against those features through `fusion.cross_attention`. The runner drives this new flow. At Phase 3, only ground exists; aerial and camera branches plug in under Phase 4 without runner-level changes.
+Phase 1 replaces the per-branch `branch.forward(sample) -> list[MapElement]` contract with `branch.forward_features(sample) -> Tensor`, then runs cross-modal `QueryHead`s against those features through `fusion.cross_attention`. The runner drives this new flow. At Phase 1, only ground exists; aerial and camera branches plug in under Phase 4 without runner-level changes.
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Runner stage rewrite** — replace the `for branch in branches: branch.forward(sample)` loop with: (1) `features = {b.name: b.forward_features(sample) for b in branches if sample.has_modality(b.name)}`, (2) `for head in heads: elements += head.run(features, sample)`. The legacy path stays gated on `cfg.use_query_fusion: false` until Phase 3 lands. | ⬜ | New `runner.run_query_fusion_sample(sample)` exists alongside the legacy path; toggling `use_query_fusion` in `pipeline.yaml` selects between them; both produce parseable Lanelet2 output | `branches/README.md` Phase 3, `fusion/README.md` Phase 3 |
-| **`pipeline.yaml > heads` top-level section** — heads no longer live under `branches[].enabled_heads`. New schema: `heads: [{name: lane_marking, attend_to: [ground, camera]}, ...]`. Branch config keeps backbone params only. | ⬜ | YAML schema documented in this README; `build_runner_from_config` accepts both schemas during transition (deprecation warning on the legacy form) | `branches/README.md` Phase 3 |
-| **Drop `descriptor_fusion.build_unified_descriptor` call** — under query fusion the branch outputs are already a single list. Replace with `fusion.build_descriptor_from_queries(query_outputs)`. Legacy dedup stays as a final guard. | ⬜ | Runner imports the new function; smoke test produces same exports modulo confidence-tie ordering | `fusion/README.md` Phase 3 |
+| **Runner stage rewrite** — replace the `for branch in branches: branch.forward(sample)` loop with: (1) `features = {b.name: b.forward_features(sample) for b in branches if sample.has_modality(b.name)}`, (2) `for head in heads: elements += head.run(features, sample)`. The legacy path stays gated on `cfg.use_query_fusion: false` until Phase 1 lands. | ⬜ | New `runner.run_query_fusion_sample(sample)` exists alongside the legacy path; toggling `use_query_fusion` in `pipeline.yaml` selects between them; both produce parseable Lanelet2 output | `branches/README.md` Phase 1, `fusion/README.md` Phase 1 |
+| **`pipeline.yaml > heads` top-level section** — heads no longer live under `branches[].enabled_heads`. New schema: `heads: [{name: lane_marking, attend_to: [ground, camera]}, ...]`. Branch config keeps backbone params only. | ⬜ | YAML schema documented in this README; `build_runner_from_config` accepts both schemas during transition (deprecation warning on the legacy form) | `branches/README.md` Phase 1 |
+| **Drop `descriptor_fusion.build_unified_descriptor` call** — under query fusion the branch outputs are already a single list. Replace with `fusion.build_descriptor_from_queries(query_outputs)`. Legacy dedup stays as a final guard. | ⬜ | Runner imports the new function; smoke test produces same exports modulo confidence-tie ordering | `fusion/README.md` Phase 1 |
 
 ### Phase 6 — Production data ingestion + transfer eval
 

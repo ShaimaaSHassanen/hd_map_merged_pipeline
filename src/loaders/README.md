@@ -149,7 +149,7 @@ For production data captured in lat/lon/alt, project to UTM (Zone 39N for Qatar)
 
 This section tracks task-level work that lands in `loaders/`. See the [root README Roadmap](../../README.md#roadmap) for phase-level acceptance criteria and ordering.
 
-### Phase 2 — Extended BEV channels (OSM + trajectory)
+### Phase 3 — Extended BEV channels (OSM + trajectory)
 
 Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
@@ -161,7 +161,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 | **Cache trajectory rasterizations** — same idea; pre-render once per sample at dataset-prep time. | ⬜ | Cache hit returns identical arrays to cold render | `scripts/prepare_dataset.py` invokes the precompute path |
 | **Document OSM tag set used** — which OSM tags map to "road"? `highway=*` minus `footway`/`pedestrian`/etc. Spell it out in the loaders README so future deployments can configure. | ⬜ | Docstring + README table list the included/excluded tags | None |
 
-**Out of scope for Phase 2**: actually wiring the new channels into the backbone — that's the ground-branch's job (see [src/branches/ground/README.md](../branches/ground/README.md) Phase 2 tasks).
+**Out of scope for Phase 3**: actually wiring the new channels into the backbone — that's the ground-branch's job (see [src/branches/ground/README.md](../branches/ground/README.md) Phase 3 tasks).
 
 ### Phase 6 — Production data ingestion
 

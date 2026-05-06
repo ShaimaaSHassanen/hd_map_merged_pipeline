@@ -68,22 +68,22 @@ This section tracks task-level work that lands in `export/`. See the [root READM
 
 Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
-### Phase 1 — Vector-output adaptation (no bbox outputs)
+### Phase 1 — Lane-graph edges export
 
-Phase 1 deprecates `OrientedBox3D` for new traffic_sign / traffic_light / pole MapElements (signs become `Point3D` + `attributes.size_m` + `attributes.yaw_deg`). The exporters need updating to handle the new representation.
+Phase 1's lane-graph decoder emits `MapElement(RELATION)` representing lane successor / merge / split edges. Lanelet2 has `relation` elements for this; NDS has `road.relations`. Verify both exporters emit them correctly.
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Lanelet2 exporter handles `Point3D` traffic signs** — read `attributes.size_m` and `attributes.yaw_deg` (set by the new vector outputs); emit `<node>` with `width`, `height`, `yaw` tags. Stop expecting `OrientedBox3D`. | ⬜ | Synthetic Point3D + attrs round-trips through Lanelet2 OSM-XML; legacy OrientedBox3D path also still works (backward compat for any leftover GT-passthrough flow) | `core/README.md` Phase 1 (`MapElement` schema), `branches/ground/README.md` Phase 1 |
+| **Lane-graph round-trip** — synthetic 3-lane intersection → Lanelet2/NDS → re-parse → 3 lanes + correct successor edges. | ⬜ | Round-trip preserves edges and edge types | `fusion/README.md` Phase 1 (lane-graph decoder), `branches/README.md` Phase 1 |
+
+### Phase 2 — Vector-output adaptation (no bbox outputs)
+
+Phase 2 deprecates `OrientedBox3D` for new traffic_sign / traffic_light / pole MapElements (signs become `Point3D` + `attributes.size_m` + `attributes.yaw_deg`). The exporters need updating to handle the new representation.
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Lanelet2 exporter handles `Point3D` traffic signs** — read `attributes.size_m` and `attributes.yaw_deg` (set by the new vector outputs); emit `<node>` with `width`, `height`, `yaw` tags. Stop expecting `OrientedBox3D`. | ⬜ | Synthetic Point3D + attrs round-trips through Lanelet2 OSM-XML; legacy OrientedBox3D path also still works (backward compat for any leftover GT-passthrough flow) | `core/README.md` Phase 2 (`MapElement` schema), `branches/ground/README.md` Phase 2 |
 | **NDS exporter same treatment** — `road.signs` layer accepts the new representation. | ⬜ | NDS bundle JSON shards reflect the new schema | None |
-
-### Phase 3 — Lane-graph edges export
-
-Phase 3's lane-graph decoder emits `MapElement(RELATION)` representing lane successor / merge / split edges. Lanelet2 has `relation` elements for this; NDS has `road.relations`. Verify both exporters emit them correctly.
-
-| Task | Status | Acceptance | Cross-folder deps |
-|---|---|---|---|
-| **Lane-graph round-trip** — synthetic 3-lane intersection → Lanelet2/NDS → re-parse → 3 lanes + correct successor edges. | ⬜ | Round-trip preserves edges and edge types | `fusion/README.md` Phase 3 (lane-graph decoder), `branches/README.md` Phase 3 |
 
 ### Phase 8 — OpenDRIVE export (lowest priority)
 

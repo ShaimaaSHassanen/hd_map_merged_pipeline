@@ -54,6 +54,8 @@ Dataset configs live in `configs/dataset/`. Both reference adapters share the pa
 | `split` | `train` | Which `Dataset/<split>.json` to load (`train` / `val` / `test`) |
 | `enable_voxelization` | `true` | If false, `Sample.voxel_grid` is `None` |
 | `enable_bev` | `true` | If false, `Sample.bev_image` is a zero-tensor |
+| `enable_point_cloud` | `true` | If false, skip reading `.bin` tiles entirely — `Sample.point_cloud` becomes empty. Use when training a branch that only consumes BEV (the ground branch with pre-rendered PNGs) — saves ~100 MB allocator churn per sample, the difference between fitting in 4 GB RAM and a kernel OOM-kill on long runs. Requires `enable_voxelization=false` and pre-rendered BEVs. |
+| `tile_cache_size` | `24` | LRU cap on the in-memory tile cache (~100 MB per tile, so default ≈ 2.4 GB). Set to `null` for unbounded (legacy behavior — easy to OOM on a real run; the default reflects the safe choice). |
 
 ### `ProductionConfig` adds:
 
@@ -61,6 +63,8 @@ Dataset configs live in `configs/dataset/`. Both reference adapters share the pa
 |---|---|---|
 | `enable_voxelization` | `true` | Same as above |
 | `enable_bev` | `true` | Same as above |
+| `enable_point_cloud` | `true` | Same as above |
+| `tile_cache_size` | `24` | Same as above |
 | `crs` | `EPSG:32639` | Override of the base default — Qatar UTM39N |
 
 ### Coordinate-system handling
@@ -102,11 +106,11 @@ This section tracks task-level work that lands in `data/`. See the [root README 
 
 Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
-### Phase 2 — `Sample.bev_image` channel growth
+### Phase 3 — `Sample.bev_image` channel growth
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **`Sample.bev_image` shape: `(H, W, C)`** — currently hard-coded to `(1024, 1024, 3)` in the docstring/contract. Update to "(H, W, C) where C is config-driven (3 by default, 7 with extended channels)." | ⬜ | Field annotation updated; tests assert `bev_image.shape[2]` matches `config.bev_channels` rather than hardcoding 3 | `loaders/README.md` Phase 2 (channel sources), `branches/ground/README.md` Phase 2 (backbone consumes them) |
+| **`Sample.bev_image` shape: `(H, W, C)`** — currently hard-coded to `(1024, 1024, 3)` in the docstring/contract. Update to "(H, W, C) where C is config-driven (3 by default, 7 with extended channels)." | ⬜ | Field annotation updated; tests assert `bev_image.shape[2]` matches `config.bev_channels` rather than hardcoding 3 | `loaders/README.md` Phase 3 (channel sources), `branches/ground/README.md` Phase 3 (backbone consumes them) |
 | **`bev_to_tensor` in `collate.py`** — works for arbitrary channel count today (uses `permute(2, 0, 1)`), but add a test verifying 7-channel collation matches single-sample `bev_to_tensor` exactly. | ⬜ | New test `tests/data/test_collate_multichannel.py` covers 3-channel and 7-channel paths | None |
 
 ### Phase 4 — Camera frames on Sample

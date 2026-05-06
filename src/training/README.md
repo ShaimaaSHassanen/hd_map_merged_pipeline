@@ -62,6 +62,8 @@ Top-level keys:
 | `max_iters` | `null` | Cap total iterations — useful for smoke runs |
 | `dry_run` | `false` | If `true`, build everything but bail before model-forward (skips `NotImplementedError`) |
 | `tensorboard_dir` | `null` | If set, writes per-step `train/loss/<head>` + `train/loss/total` + `train/lr` and per-epoch `val/...` scalars to a timestamped subdirectory under this path. Watch live with `tensorboard --logdir <tensorboard_dir>`. |
+| `device` | `"auto"` | `"cuda"` / `"cuda:N"` / `"cpu"` / `"auto"` (cuda if available, else cpu). The trainer prints `[trainer] device=<...>` at startup so silent CPU fallback on a CUDA-capable box is visible. |
+| `mixed_precision` | `true` | If `true` and `device` is cuda, wraps the forward pass in `torch.amp.autocast(dtype=fp16)` and uses `GradScaler`. Halves activation memory — required to fit MiT-B2 + 6 ground heads on an 8 GB GPU. Has negligible accuracy impact for this workload. |
 
 ### `finetune_head.yaml`
 
@@ -128,6 +130,10 @@ for the rationale). Aerial heads are planned to use `focal + smooth_L1` per 3DHD
   endpoint-pair distance + relation_type equality.
 - `aggregate_metric_dicts(per_sample)` — mean across samples; missing keys are not
   zero-imputed.
+- `compute_per_sample_metrics(predictions, gt_elements, thresholds=DEFAULT_THRESHOLDS)` —
+  combines `per_class_pr_re_f1` and `topology_edge_pr_re_f1` for one sample, namespacing the
+  edge metrics under `topology_<relation_type>` keys. Used by both `BranchTrainer.validate()`
+  and `scripts/evaluate.py` so the matching logic stays in one place.
 - `MatchThresholds` (frozen dataclass) — per-kind matching thresholds:
   `line_distance_m=0.5`, `curb_distance_m=0.5`, `polygon_iou=0.3`, `edge_endpoint_m=2.0`.
   `DEFAULT_THRESHOLDS` is the module-level default.
@@ -171,11 +177,11 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 | **Wire metrics into `BranchTrainer.validate()`** — replace the per-head val-loss-only return value with `{val_loss/<head>: float, val_f1/<kind>: float, val_pr/<kind>: float, val_re/<kind>: float}`. Topology edges are namespaced under `val_f1/topology_<relation_type>` to avoid collision with line / polygon kinds. | ✅ | `validate()` returns the rich metrics dict; `fit()` logs them per epoch | None (within training/) |
 | **`docs/baselines/phase_0.md`** — Markdown report committed after the first full training run: hyperparams, train/val loss curves (PNG), per-class F1/PR/RE table on val split. | 🟡 | File exists, has the metrics, can serve as comparison anchor for Phases 1+ — skeleton landed at [docs/baselines/phase_0.md](../../docs/baselines/phase_0.md), numbers pending the actual training run | `branches/ground/README.md` Phase 0 (training to convergence) |
 
-### Phase 3 — Trainer awareness of cross-modal heads
+### Phase 1 — Trainer awareness of cross-modal heads
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Trainer awareness of cross-modal heads** — `compute_loss_batch` runs each branch's `forward_features` once, then dispatches the union to all enabled heads (each head pulls from its `attend_to` subset). | ⬜ | One backbone-forward per branch per batch (verified by counting backbone calls); per-head losses summed with `loss_weights` | `branches/README.md` Phase 3; `fusion/README.md` Phase 3 |
+| **Trainer awareness of cross-modal heads** — `compute_loss_batch` runs each branch's `forward_features` once, then dispatches the union to all enabled heads (each head pulls from its `attend_to` subset). | ⬜ | One backbone-forward per branch per batch (verified by counting backbone calls); per-head losses summed with `loss_weights` | `branches/README.md` Phase 1; `fusion/README.md` Phase 1 |
 | **MAE pre-training (ground)** — masked-patch reconstruction on unlabeled BEV crops. Discard decoder; keep encoder weights. Lands once the `forward_features` contract is stable. | ⬜ | MAE training produces an encoder checkpoint; loaded in supervised phase improves downstream F1 vs from-scratch baseline | `branches/ground/README.md` |
 | **Weakly-supervised pre-training (ground)** — train on noisy single-trajectory labels with label-noise-tolerant losses. Drops between MAE and supervised phases. | ⬜ | Phase produces a checkpoint that outperforms the from-scratch baseline by ≥ 1 F1 point on at least one class | `branches/ground/README.md` |
 
@@ -209,7 +215,9 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 - Training-DB schema for active learning is owned by `review/training_db.py`.
 - Ground branch supervised path: `GroundBranch.compute_loss_batch` runs one backbone forward per batch and computes per-head losses against rasterized BEV targets. Gradient flow verified on real 3DHD samples (3-iter smoke train, loss decreased: 1.94 → 1.62).
 - `BranchTrainer.fit()` calls `compute_loss_batch` (true-batched), consumes `loss_weights` from YAML, and logs per-head loss every `log_every_n_steps`.
-- `BranchTrainer.validate()` returns per-head val loss + per-`kind` precision/recall/F1 + per-`relation_type` topology edge metrics, averaged across the val set.
-- MAE / weakly-supervised pre-training inner loops still raise `NotImplementedError` (Phase 3 tasks).
+- Device + precision: `__init__` resolves `config.device` via `_resolve_device()` (`"auto"` → cuda when available else cpu) and calls `branch.to(self.device)` so the model lives where the data will arrive. Prints `[trainer] device=<...>` at startup so silent CPU fallback on a CUDA-capable box is visible. When `mixed_precision=True` and the device is cuda, `fit()` wraps the forward pass in `torch.amp.autocast("cuda", dtype=fp16)` and uses `GradScaler` for the backward — prints `[trainer] mixed_precision=fp16 (autocast on)` once.
+- TensorBoard: when `tensorboard_dir` is set, `__init__` builds a `SummaryWriter` under a timestamped subdirectory (prints `[tensorboard] writing to <path>`). `_log_train_step()` writes per-step `train/loss/total`, `train/loss/<head>`, and `train/lr` (every step — cheap, smoothing handled in the UI); stdout cadence stays gated by `log_every_n_steps`. `validate()`'s metrics dict is forwarded to TensorBoard once per validation epoch.
+- `BranchTrainer.validate()` uses `metrics.compute_per_sample_metrics()` (one helper that combines per-class + topology-edge matching with the `topology_<relation_type>` namespacing) so `evaluate.py` and the trainer's val loop share the exact same logic. Returns per-head val loss + per-`kind` precision/recall/F1 + per-`relation_type` topology edge metrics, averaged across the val set.
+- MAE / weakly-supervised pre-training inner loops still raise `NotImplementedError` (Phase 1 tasks — slot in once the `forward_features` contract is stable).
 - Aerial branch `compute_loss` is `NotImplementedError` (Phase 4 task).
 - Per-class fine-tuner (`HeadFineTuner`) skeleton exists in `head_finetuner.py`; full implementation is Phase 7.
