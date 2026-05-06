@@ -19,7 +19,7 @@ import data.datasets  # noqa: F401
 from core.registry import registry
 from data.datasets.base import dataset_from_config
 from training.trainer_aerial import AerialTrainer
-from training.trainer_base import TrainerConfig
+from training.trainer_base import TrainerConfig, apply_requires_to_dataset_configs
 from utils.logging import setup_logging
 
 
@@ -34,12 +34,14 @@ def main() -> int:
     setup_logging()
     raw = OmegaConf.to_container(OmegaConf.load(args.config), resolve=True)
 
-    train_dataset = dataset_from_config(raw["dataset"])
-    val_dataset = dataset_from_config(raw["val_dataset"]) if raw.get("val_dataset") else None
-
     BranchCls = registry.get_branch(raw["branch"]["name"])
     branch_kwargs = {k: v for k, v in raw["branch"].items() if k != "name"}
     branch = BranchCls(**branch_kwargs)
+
+    apply_requires_to_dataset_configs(raw, branch)
+
+    train_dataset = dataset_from_config(raw["dataset"])
+    val_dataset = dataset_from_config(raw["val_dataset"]) if raw.get("val_dataset") else None
 
     cfg = TrainerConfig(
         epochs=int(raw["trainer"].get("epochs", 10)),

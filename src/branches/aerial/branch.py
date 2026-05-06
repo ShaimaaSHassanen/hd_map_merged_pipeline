@@ -18,6 +18,7 @@ from data.sample import Sample
 @register_branch("aerial_3d")
 class AerialBranch(Branch):
     name = "aerial_3d"
+    requires = ["voxel_grid"]
 
     def __init__(self, enabled_heads: list[str]) -> None:
         super().__init__(enabled_heads=enabled_heads)

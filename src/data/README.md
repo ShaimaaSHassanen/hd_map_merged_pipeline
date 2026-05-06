@@ -15,6 +15,10 @@ Everything that turns raw on-disk data into the unified `Sample` shape that bran
 
 Both `ThreeDHDDataset` and `ProductionDataset` emit this exact shape. **Branches must never branch on dataset type** — they only check `Sample.has_gt` when GT is required (e.g. loss computation).
 
+`Sample.has_field(name) -> bool` returns `True` only when the field is populated with real
+data (not the empty fallback emitted when an `enable_*` flag is off). It powers the
+`Branch.requires` pre-flight check in `BranchTrainer.fit()` — see [training/README.md](../training/README.md).
+
 ## Registered datasets
 
 | Name (registry) | Class | Mode | GT? |
@@ -46,6 +50,8 @@ Dataset configs live in `configs/dataset/`. Both reference adapters share the pa
 | `pose_min_spacing_m` | `2.0` | Drop poses closer than this to the previous kept pose (3DHDNet §III-C) |
 | `bin_scale` | `1000.0` | `.bin` integer scale: `planar_x = x_int / scale + offset_x` |
 | `bin_offset_x` / `bin_offset_y` / `bin_offset_z` | `500_000` / `5_000_000` / `0` | `.bin` integer offsets (3DHD defaults) |
+
+> The `enable_voxelization` / `enable_bev` / `enable_point_cloud` flags are **auto-overridden by the trainer** based on the branch's `Branch.requires` list. Each `scripts/train_*.py` calls `training.trainer_base.dataset_flags_from_requires(branch.requires)` and merges the result into both the `dataset` and `val_dataset` YAML dicts before instantiation. If you set a flag in YAML that the branch needs to be `True`, it'll be flipped to `True` regardless. See [training/README.md](../training/README.md) and [branches/README.md](../branches/README.md#branchrequires--declared-data-dependencies).
 
 ### `ThreeDHDConfig` adds:
 

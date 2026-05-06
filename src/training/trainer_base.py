@@ -27,6 +27,53 @@ from core.element_types import ElementType
 from training.metrics import aggregate_metric_dicts, compute_per_sample_metrics
 
 
+_REQUIRES_TO_DATASET_FLAGS: dict[str, tuple[str, ...]] = {
+    "bev_image": ("enable_bev",),
+    "voxel_grid": ("enable_voxelization", "enable_point_cloud"),
+    "point_cloud": ("enable_point_cloud",),
+}
+
+
+def dataset_flags_from_requires(requires: list[str]) -> dict[str, bool]:
+    """Translate a branch's ``requires`` list into the ``DatasetConfig.enable_*`` flags
+    that must be ``True`` for the dataset to actually populate those Sample fields.
+
+    Returns only the flags to set ``True``; everything else stays at the dataset's default.
+    Train scripts call this and merge the result into the YAML-parsed dataset dict so a
+    branch with ``requires=["bev_image"]`` automatically forces ``enable_bev=True`` even if
+    the YAML left it unset (or set it ``False`` by mistake).
+    """
+    flags: dict[str, bool] = {}
+    for field_name in requires:
+        targets = _REQUIRES_TO_DATASET_FLAGS.get(field_name)
+        if targets is None:
+            raise ValueError(
+                f"unknown Branch.requires field {field_name!r}; "
+                f"valid: {sorted(_REQUIRES_TO_DATASET_FLAGS)}"
+            )
+        for flag in targets:
+            flags[flag] = True
+    return flags
+
+
+def apply_requires_to_dataset_configs(raw: dict, branch: Branch) -> None:
+    """Mutate the parsed YAML config so each dataset slot's ``enable_*`` flags satisfy
+    ``branch.requires``.
+
+    Walks the ``dataset`` and ``val_dataset`` keys; for each slot present, overrides
+    only the enable_* flags listed in ``dataset_flags_from_requires(branch.requires)``.
+    Per-flag value here always wins over the YAML default — a YAML that left ``enable_bev``
+    unset still works for a ground branch that requires ``bev_image``.
+    """
+    flags = dataset_flags_from_requires(branch.requires)
+    for split_key in ("dataset", "val_dataset"):
+        slot = raw.get(split_key)
+        if slot is None:
+            continue
+        for flag_name, flag_value in flags.items():
+            slot[flag_name] = flag_value
+
+
 @dataclass
 class TrainerConfig:
     epochs: int = 10
@@ -158,7 +205,27 @@ class BranchTrainer:
             return torch.zeros((), requires_grad=True)
         return torch.stack(terms).sum()
 
+    def _validate_sample_against_requires(self) -> None:
+        """Hard-fail if the dataset isn't populating fields the branch declared it needs.
+
+        Pulls one sample from ``train_dataset`` and checks every field listed in
+        ``branch.requires`` is actually populated (not the empty fallback). Raises ``ValueError``
+        before the first batch — refuses to silently train on empty data.
+        """
+        if not self.branch.requires:
+            return
+        sample = self.train_dataset[0]
+        missing = [f for f in self.branch.requires if not sample.has_field(f)]
+        if missing:
+            raise ValueError(
+                f"branch '{self.branch.name}' requires {missing} but DatasetConfig has "
+                f"the matching enable_* flag disabled (or the source data is empty). "
+                f"Either flip the flag in the dataset config or drop the field from "
+                f"Branch.requires."
+            )
+
     def fit(self) -> None:
+        self._validate_sample_against_requires()
         train_loader, val_loader = self.build_loaders()
         if self.optimizer is None:
             self.build_optimizer()
@@ -350,4 +417,9 @@ class BranchTrainer:
             )
 
 
-__all__ = ["BranchTrainer", "TrainerConfig"]
+__all__ = [
+    "BranchTrainer",
+    "TrainerConfig",
+    "apply_requires_to_dataset_configs",
+    "dataset_flags_from_requires",
+]

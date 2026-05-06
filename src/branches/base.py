@@ -103,9 +103,15 @@ class Branch(nn.Module, ABC):
 
     The backbone runs once per sample; each enabled head consumes the resulting features. The
     runner calls ``forward(sample)`` at inference and ``compute_loss(sample)`` at training.
+
+    Subclasses declare ``requires`` — the list of ``Sample`` field names the branch reads
+    (e.g. ``["bev_image"]`` for the ground branch, ``["voxel_grid"]`` for the aerial branch).
+    The trainer auto-configures the dataset's ``enable_*`` flags from this list and refuses
+    to start a run when a required field would arrive empty.
     """
 
     name: str
+    requires: list[str] = []
 
     def __init__(self, enabled_heads: Iterable[str]) -> None:
         super().__init__()

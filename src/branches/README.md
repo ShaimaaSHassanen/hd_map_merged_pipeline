@@ -18,6 +18,7 @@ The ground branch's `forward` / `forward_batch` / `compute_loss_batch` are wired
 ```python
 class Branch(nn.Module):
     name: str
+    requires: list[str] = []                                              # Sample fields the branch reads
     enabled_heads: list[str]
     def register_head(self, head: Head) -> None: ...
     def forward(self, sample: Sample) -> list[MapElement]: ...           # inference
@@ -31,6 +32,18 @@ class Head(nn.Module):
     def forward_inference(self, features, sample) -> list[MapElement]: ...
     def compute_loss(self, features, sample) -> Tensor: ...
 ```
+
+### `Branch.requires` — declared data dependencies
+
+Each concrete branch sets `requires: list[str]` to the `Sample` fields its forward / loss path
+reads. `GroundBranch.requires = ["bev_image"]`; `AerialBranch.requires = ["voxel_grid"]`. The
+training scripts (`scripts/train_ground.py`, `scripts/train_aerial.py`) pass this list through
+`training.trainer_base.dataset_flags_from_requires` to auto-set the matching `DatasetConfig.enable_*`
+flags before the dataset is instantiated — a YAML that left `enable_bev` unset still works for
+a ground branch that requires `bev_image`. `BranchTrainer.fit()` then pulls one sample and
+hard-fails with `ValueError` if any required field arrived empty (via `Sample.has_field(name)`),
+so a misconfigured run aborts before the first batch instead of silently feeding zero-tensors
+into autograd.
 
 ## Conventions
 
@@ -75,7 +88,7 @@ The "heads belong to a branch" model is wrong for multi-modal detection. A lane-
 | **Move per-class classifier weights** — the active-learning `freeze_all_except_class` API stays. Now lives on `QueryHead` and operates on per-class query-decoder weights. | ⬜ | `head.freeze_all_except_class("arrow_left")` works; only the target class's weights have `requires_grad=True` after the call | `training.head_finetuner` |
 | **Delete `BinaryDetectorHead` / `PerClassClassifierHead` BEV concretes** — replaced by `QueryHead`. | ⬜ | `branches/ground/heads/_classifier.py` (the `PerClassClassifier` helper) survives but is private to the new query-decoder implementation | `branches/ground/README.md` Phase 1 |
 | **Branch ABC: `forward_features(sample) -> Tensor`** — replaces per-branch `forward(sample)`. Each branch returns its native-space features. Heads pull from `branches[name].forward_features(sample)` selectively. Ground branch implements first; aerial / camera follow in Phase 4. | ⬜ | Ground branch implements `forward_features`; tests verify the contract | `branches/ground/README.md` Phase 1 |
-| **`Branch.requires: list[str]`** — each branch class declares which `Sample` fields it needs (`"bev_image"`, `"voxel_grid"`, `"camera_frames"`). The trainer collects the union from enabled branches and configures the dataset's `enable_point_cloud` / `enable_voxelization` / `enable_bev` flags accordingly. `Sample` is validated against the union — a missing field for a declared-needed key raises a clear error instead of silently emitting empty data and failing later in autograd. Ground branch declares `["bev_image"]`; aerial declares `["voxel_grid"]` (lit up in Phase 4); camera declares `["camera_frames"]` (Phase 4). | ⬜ | Trainer with `branch=ground_2_5d` against `enable_point_cloud: false` succeeds; aerial branch (when it lands in Phase 4) against the same flag raises `ValueError: branch 'aerial_3d' requires 'voxel_grid' but dataset returned empty`. Tests cover happy path + missing-field error. | `data/README.md`, `training/README.md` |
+| **`Branch.requires: list[str]`** — each branch class declares which `Sample` fields it needs (`"bev_image"`, `"voxel_grid"`, `"camera_frames"`). `scripts/train_*.py` translate this list via `training.trainer_base.dataset_flags_from_requires` and overwrite the dataset YAML's `enable_*` flags before instantiation. `BranchTrainer.fit()` validates the first training sample against `branch.requires` (using `Sample.has_field`) — a missing field raises a clear `ValueError` instead of silently emitting empty data and failing later in autograd. Ground branch declares `["bev_image"]`; aerial declares `["voxel_grid"]` (full forward lit up in Phase 4); camera will declare `["camera_frames"]` in Phase 4. | ✅ | Trainer with `branch=ground_2_5d` against `enable_point_cloud: false` succeeds; trainer instantiated with a deliberately-disabled BEV / voxel grid raises `ValueError: branch '<name>' requires [...] but DatasetConfig has the matching enable_* flag disabled`. Covered by `tests/branches/test_branch_requires.py` (13 tests: happy path, error path, `Sample.has_field` semantics). | `data/README.md`, `training/README.md` |
 | **Update head registry naming** — keys become `head:<element_type>:<class>` rather than `<branch>:<head>`. E.g. `head:lane_marking:solid` instead of `ground_2_5d:marking_line_classifier:solid`. | ⬜ | Registry lookup works; existing config YAML keys updated; `tests/branches/test_registry_population.py` covers the new keys | `core/registry.py` (no API change, just key conventions) |
 
 ### Phase 4 — Aerial + Camera branches plug into the scaffold

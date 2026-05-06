@@ -26,6 +26,7 @@ from training.losses import dice_bce_loss, masked_heading_cosine_loss, masked_pe
 @register_branch("ground_2_5d")
 class GroundBranch(Branch):
     name = "ground_2_5d"
+    requires = ["bev_image"]
 
     def __init__(
         self,

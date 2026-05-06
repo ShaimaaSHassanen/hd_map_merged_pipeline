@@ -15,6 +15,17 @@ scheduling.
 All trainers share [trainer_base.py](trainer_base.py) for the standard PyTorch loop (DataLoader →
 optimizer → forward → loss → backward → step → checkpoint).
 
+### Pre-flight: `Branch.requires` validation
+
+`BranchTrainer.fit()` runs `_validate_sample_against_requires()` once at the top of the loop —
+it pulls one sample from `train_dataset` and checks every field declared in `branch.requires`
+is populated (via `Sample.has_field`). If any are missing it raises `ValueError` before the
+first batch — refusing to silently train on empty data. The companion module-level helper
+`dataset_flags_from_requires(requires) -> dict[str, bool]` translates a branch's `requires`
+list into the matching `DatasetConfig.enable_*` flags; `scripts/train_ground.py` and
+`scripts/train_aerial.py` call it and overwrite the YAML dataset config so a branch that
+needs `bev_image` automatically forces `enable_bev=True`.
+
 ## Schedule (typical run)
 
 **Ground branch:**

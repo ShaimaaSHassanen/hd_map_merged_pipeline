@@ -63,5 +63,26 @@ class Sample:
             raise ValueError(f"{where} requires sample.gt_elements (training mode)")
         return self.gt_elements
 
+    def has_field(self, name: str) -> bool:
+        """Return ``True`` when ``name`` is populated with real data (not an empty fallback).
+
+        ``BaseDataset._build_sample`` always emits every Sample field, but fills disabled ones
+        with empty sentinels (zero BEV, zero-point ``PointCloud``, ``voxel_grid=None``). This
+        helper is the contract used by ``Branch.requires`` validation — branches declare which
+        fields they read, and the trainer checks ``sample.has_field(field)`` before training
+        starts to refuse silent empty-data runs.
+        """
+        if name == "bev_image":
+            return self.bev_image is not None and bool(self.bev_image.any())
+        if name == "voxel_grid":
+            return self.voxel_grid is not None
+        if name == "point_cloud":
+            return len(self.point_cloud.x) > 0
+        if name == "gt_elements":
+            return self.gt_elements is not None
+        if name == "sample_pose":
+            return self.sample_pose is not None
+        raise ValueError(f"Sample.has_field: unknown field name {name!r}")
+
 
 __all__ = ["Sample", "VoxelGrid"]
