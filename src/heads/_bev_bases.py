@@ -109,17 +109,29 @@ class _QueryHeadScaffold(QueryHead):
         return self._decoder
 
     def _attend(self, features_per_branch: dict[str, torch.Tensor]) -> torch.Tensor:
-        """Run cross-attention over ``self.attend_to``; return enriched query tokens.
+        """Run cross-attention over the available subset of ``self.attend_to``.
 
-        Each modality's ``(B, C_m, H_m, W_m)`` feature map is projected to ``d_model``,
-        flattened to ``(B, H_m * W_m, d_model)``, augmented with a 2D sinusoidal positional
-        embedding, then concatenated along the sequence dimension by
+        Each available modality's ``(B, C_m, H_m, W_m)`` feature map is projected to
+        ``d_model``, flattened to ``(B, H_m * W_m, d_model)``, augmented with a 2D
+        sinusoidal positional embedding, then concatenated along the sequence dimension by
         :class:`CrossAttentionBlock`. Returns ``(B, num_queries, d_model)``.
+
+        Raises ``ValueError`` if **none** of ``self.attend_to`` are available — the head
+        has nothing to attend to. The trainer / runner pre-checks this and skips the head
+        outright; this raise is the safety net.
         """
-        any_feat = next(iter(features_per_branch.values()))
+        attend_to = self.attended_modalities(features_per_branch)
+        if not attend_to:
+            raise ValueError(
+                f"head {type(self).__name__} declares attend_to={self.attend_to} but "
+                f"none of those modalities are present in features_per_branch "
+                f"(keys={sorted(features_per_branch)}). The dispatcher should have "
+                f"skipped this head."
+            )
+        any_feat = features_per_branch[attend_to[0]]
         batch_size = any_feat.shape[0]
         kv_per_modality: dict[str, torch.Tensor] = {}
-        for modality in self.attend_to:
+        for modality in attend_to:
             features = features_per_branch[modality]
             B, C, H, W = features.shape
             tokens = features.flatten(2).transpose(1, 2)
@@ -129,7 +141,7 @@ class _QueryHeadScaffold(QueryHead):
             )
             kv_per_modality[modality] = tokens + pos.unsqueeze(0)
         queries = self.queries.unsqueeze(0).expand(batch_size, -1, -1).contiguous()
-        return self.attn(queries, kv_per_modality, self.attend_to)
+        return self.attn(queries, kv_per_modality, attend_to)
 
     def _build_targets(self, sample: Sample) -> ElementTargets:
         """Subclass hook returning ``ElementTargets`` for one sample."""

@@ -259,12 +259,12 @@ def test_feature_centric_path_handles_branch_forward_features_not_implemented(tm
     assert "aerial" not in fpb  # NYI branch contributed nothing
 
 
-def test_feature_centric_path_no_post_stamp_when_attend_to_modality_unknown(tmp_path: Path):
-    """Head with ``attend_to=['aerial']`` but no aerial branch in the runner.
+def test_feature_centric_path_skips_head_when_attend_to_modality_unavailable(tmp_path: Path):
+    """Head with ``attend_to=['aerial']`` but no aerial branch in the runner is skipped.
 
-    ``resolve_owning_branch`` returns ``None``; ``stamp_source_branch_if_unset(elements, None)``
-    is a no-op. The element our stub head emits keeps ``source.branch=""``, and gets bucketed
-    into ``branch_outputs['_unattached']`` rather than under any real branch.
+    Modality-dropout dispatch: a head is silently skipped when none of its declared
+    ``attend_to`` modalities are present in ``features_per_branch``. No element is emitted.
+    The head's ``forward_inference`` is never called.
     """
     ground = _SentinelGroundBranch()
     head = _RecordingHead("aerial_only_head", attend_to=["aerial"])
@@ -272,10 +272,8 @@ def test_feature_centric_path_no_post_stamp_when_attend_to_modality_unknown(tmp_
 
     results = runner.run()
 
-    elements = results[0].export_set
-    assert len(elements) == 1
-    assert elements[0].source.branch == ""
-    assert "_unattached" in results[0].branch_outputs
+    assert results[0].export_set == []
+    assert head.received == [], "head's forward_inference should not have been invoked"
 
 
 def test_feature_centric_head_inference_keyerror_is_swallowed(tmp_path: Path):

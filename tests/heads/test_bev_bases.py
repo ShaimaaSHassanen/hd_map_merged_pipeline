@@ -218,3 +218,17 @@ def test_decoder_is_not_a_submodule_of_head():
     assert not any(k.startswith("_decoder") or k.startswith("decoder.") for k in state_keys), (
         f"decoder weights leaked into head state_dict: {state_keys}"
     )
+
+
+def test_attend_raises_when_no_attended_modality_available():
+    """Head with ``attend_to=["ground"]`` given a features dict without ``ground`` raises.
+
+    This is the safety net — the trainer / runner pre-checks ``attended_modalities`` and
+    silently skips the head; this raise catches the case where someone bypasses the
+    dispatcher and calls ``_attend`` directly with a mismatched features dict.
+    """
+    head = _CurbLikeHead(decoder=_polyline_decoder(), in_channels=8, num_queries=4, num_attn_heads=2)
+    head.eval()
+    features = {"aerial": torch.randn(1, 8, 4, 4)}
+    with pytest.raises(ValueError, match="none of those modalities"):
+        head._attend(features)

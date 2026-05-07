@@ -80,6 +80,21 @@ class QueryHead(nn.Module, ABC):
         Should raise ``ValueError`` if ``sample.gt_elements is None``.
         """
 
+    def attended_modalities(self, features_per_branch: dict[str, torch.Tensor]) -> list[str]:
+        """The subset of ``self.attend_to`` actually present in ``features_per_branch``.
+
+        Heads gracefully degrade onto whichever subset of their declared modalities is
+        available at dispatch time — a head with ``attend_to=["ground", "camera"]`` runs
+        on a sample with only ground features by attending to ground alone. Returns the
+        intersection in the head's declaration order so attention behaviour is
+        deterministic.
+
+        The trainer / runner pre-checks this; an empty list means the head can't run on
+        this batch and is silently skipped (no entry in ``compute_batch_losses`` output,
+        no element emission from ``forward_inference``).
+        """
+        return [m for m in self.attend_to if m in features_per_branch]
+
     def _require_gt_batch(self, samples: list[Sample]) -> None:
         """Validate ``samples`` for ``compute_loss``: non-empty + every sample has GT.
 

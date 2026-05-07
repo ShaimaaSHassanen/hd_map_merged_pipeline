@@ -86,6 +86,19 @@ def apply_requires_to_dataset_configs(raw: dict, branch: Branch) -> None:
             slot[flag_name] = flag_value
 
 
+def _branch_runnable_on(branch: Branch, samples: list[Sample]) -> bool:
+    """A branch is runnable on a batch when every sample populates its required fields.
+
+    Underpins the modality-dropout dispatch: branches with unmet ``requires`` are silently
+    skipped, their modality is absent from ``features_per_branch``, and downstream heads
+    that needed that modality fall back to whichever subset they can attend to (or skip
+    too if the intersection is empty).
+    """
+    if not samples:
+        return False
+    return all(all(s.has_field(f) for f in branch.requires) for s in samples)
+
+
 def iter_trainable_components(
     branch: Branch,
     top_level_components: dict[str, dict[str, nn.Module]],
@@ -343,24 +356,33 @@ class BranchTrainer:
                     module.eval()
 
     def _features_per_branch_batch(self, samples: list) -> dict[str, torch.Tensor]:
-        """Run every branch's ``forward_features_batch`` once and key the result by modality.
+        """Run available branches and key the result by modality.
 
-        Phase 1 has a single branch, but the dict shape is the multi-modal contract heads
-        consume — Phase 3 plugs aerial / camera in by registering more branches; the head
-        dispatch loop below is unchanged.
+        A branch contributes to the dict only when every sample in the batch has the
+        fields the branch declares in ``Branch.requires``. Mixed batches (some samples
+        with the modality, some without) skip the branch — caller is responsible for
+        sorting samples into homogeneous batches per modality availability.
         """
-        return {modality_key(self.branch): self.branch.forward_features_batch(samples)}
+        out: dict[str, torch.Tensor] = {}
+        if _branch_runnable_on(self.branch, samples):
+            out[modality_key(self.branch)] = self.branch.forward_features_batch(samples)
+        return out
 
     def _predict_one_sample(self, sample: Sample) -> list[MapElement]:
         """Single-sample feature-centric inference for ``validate()``.
 
-        Mirrors the pipeline runner's per-sample path: extract branch features once, dispatch
-        to every registered head's ``forward_inference``, and post-stamp ``SourceInfo.branch``
-        with the owning branch's name on elements emitted with ``branch=""``.
+        Mirrors the pipeline runner's per-sample path: extract available branch features,
+        dispatch to every head whose ``attend_to`` overlaps the available modalities, and
+        post-stamp ``SourceInfo.branch`` with the owning branch's name on elements emitted
+        with ``branch=""``. Heads with no available modalities are skipped.
         """
-        features_per_branch = {modality_key(self.branch): self.branch.forward_features(sample)}
+        features_per_branch: dict[str, torch.Tensor] = {}
+        if _branch_runnable_on(self.branch, [sample]):
+            features_per_branch[modality_key(self.branch)] = self.branch.forward_features(sample)
         elements: list[MapElement] = []
         for head in self.top_level_components.get("heads", {}).values():
+            if not head.attended_modalities(features_per_branch):
+                continue
             elements.extend(
                 stamp_source_branch_if_unset(
                     list(head.forward_inference(features_per_branch, sample)),
@@ -370,13 +392,15 @@ class BranchTrainer:
         return elements
 
     def compute_batch_losses(self, samples: list) -> dict[str, torch.Tensor]:
-        """Per-head losses for a batch — feature-centric dispatch.
+        """Per-head losses for a batch — feature-centric dispatch with modality dropout.
 
-        One backbone forward per batch (``branch.forward_features_batch``); each head's
+        One backbone forward per available branch; each head's
         ``compute_loss(features_per_branch, samples)`` consumes the shared feature map and
-        returns its scalar loss. Heads not in ``top_level_components["heads"]`` contribute
-        nothing — the dict is keyed by ``head.name`` so ``TrainerConfig.loss_weights`` and
-        TensorBoard scalars match their YAML entries.
+        returns its scalar loss. Heads with zero overlap between ``attend_to`` and the
+        available modalities are silently skipped (no entry in the returned dict). Heads
+        not in ``top_level_components["heads"]`` contribute nothing — the dict is keyed by
+        ``head.name`` so ``TrainerConfig.loss_weights`` and TensorBoard scalars match
+        their YAML entries.
         """
         if not samples:
             return {}
@@ -384,10 +408,12 @@ class BranchTrainer:
         if not heads:
             return {}
         features_per_branch = self._features_per_branch_batch(samples)
-        return {
-            head_name: head.compute_loss(features_per_branch, samples)
-            for head_name, head in heads.items()
-        }
+        losses: dict[str, torch.Tensor] = {}
+        for head_name, head in heads.items():
+            if not head.attended_modalities(features_per_branch):
+                continue
+            losses[head_name] = head.compute_loss(features_per_branch, samples)
+        return losses
 
     def weighted_total(self, head_losses: dict[str, torch.Tensor]) -> torch.Tensor:
         """Sum ``head_losses`` weighted by ``config.loss_weights`` (default weight 1.0)."""

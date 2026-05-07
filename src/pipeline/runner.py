@@ -109,22 +109,33 @@ class PipelineRunner:
         return result
 
     def _dispatch_feature_centric(self, sample: Sample, result: SampleResult) -> None:
-        """Phase-1 dispatch: per-branch ``forward_features`` → top-level heads' ``forward_inference``.
+        """Per-branch ``forward_features`` → top-level heads' ``forward_inference``.
+
+        Branches whose ``requires`` fields aren't all populated by the sample are skipped.
+        Heads whose ``attend_to`` modalities have zero overlap with the available
+        ``features_per_branch`` are skipped. The remaining heads attend to whichever subset
+        of their declared modalities is actually present — graceful degradation rather than
+        all-or-nothing.
 
         Each emitted element gets its ``SourceInfo.branch`` post-stamped to the branch whose
         modality first appears in the head's ``attend_to`` list — single-owner attribution
-        even for future multi-modal heads.
+        even for multi-modal heads.
         """
         features_per_branch: dict[str, object] = {}
         for branch in self.branches:
             timing = StageTiming(name=f"features:{branch.name}")
-            try:
-                if self.config.skip_branch_inference:
-                    pass
-                else:
+            if self.config.skip_branch_inference:
+                pass
+            elif not all(sample.has_field(f) for f in branch.requires):
+                log.debug(
+                    "branch %s skipped — sample lacks required fields %s",
+                    branch.name, branch.requires,
+                )
+            else:
+                try:
                     features_per_branch[modality_key(branch)] = branch.forward_features(sample)
-            except NotImplementedError:
-                log.warning("branch %s.forward_features() not implemented — skipping", branch.name)
+                except NotImplementedError:
+                    log.warning("branch %s.forward_features() not implemented — skipping", branch.name)
             timing.stop()
             result.timings.append(timing)
             result.branch_outputs[branch.name] = []
@@ -133,15 +144,21 @@ class PipelineRunner:
             timing = StageTiming(name=f"head:{head.name}")
             owning_branch = resolve_owning_branch(head, self.branches)
             owning_name = owning_branch.name if owning_branch is not None else None
-            try:
-                if self.config.skip_branch_inference:
-                    elements: list[MapElement] = []
-                else:
-                    raw = list(head.forward_inference(features_per_branch, sample))
-                    elements = stamp_source_branch_if_unset(raw, owning_name)
-            except (NotImplementedError, KeyError):
-                log.warning("head %s.forward_inference() failed — yielding empty list", head.name)
-                elements = []
+            attended = (
+                head.attended_modalities(features_per_branch)
+                if hasattr(head, "attended_modalities")
+                else [m for m in getattr(head, "attend_to", []) if m in features_per_branch]
+            )
+            if self.config.skip_branch_inference or not attended:
+                elements: list[MapElement] = []
+                if not self.config.skip_branch_inference:
+                    log.debug(
+                        "head %s skipped — none of attend_to=%s in features_per_branch=%s",
+                        head.name, head.attend_to, sorted(features_per_branch),
+                    )
+            else:
+                raw = list(head.forward_inference(features_per_branch, sample))
+                elements = stamp_source_branch_if_unset(raw, owning_name)
             timing.stop()
             result.timings.append(timing)
             # Bucket head outputs under the owning branch in result.branch_outputs so the dedup
