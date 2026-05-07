@@ -35,7 +35,7 @@ DatasetCls = registry.get_dataset("three_dhd")  # or "production"
 
 ## Configuration
 
-Dataset configs live in `configs/dataset/`. Both reference adapters share the params below (defined in [datasets/base.py](datasets/base.py) as `DatasetConfig`); each adds a few of its own.
+Dataset configs live in [`configs/datasets/`](../../configs/datasets/). Both reference adapters share the params below (defined in [datasets/base.py](datasets/base.py) as `DatasetConfig`); each adds a few of its own. The `split` field is supplied at runtime — train scripts set it directly when building train / val datasets via `training.trainer_base.build_train_val_datasets`.
 
 ### Shared params (`DatasetConfig`)
 
@@ -87,6 +87,10 @@ Built-in adapters assume `BinTileSpec.crs == config.crs` — no in-pipeline proj
 | [transforms/voxelize.py](transforms/voxelize.py) | VRF point cloud → sparse occupied-voxel list (3DHDNet-inspired) |
 | [transforms/augment.py](transforms/augment.py) | Random translation + yaw — training only |
 
+## Augmentations
+
+[augmentations/](augmentations/) is a separate sub-package — the `Augmenter` ABC + reference transforms applied at *training* time only via [`AugmentedDataset`](augmented_dataset.py). Distinct from `transforms/`, which runs unconditionally inside the dataset adapter. See [augmentations/README.md](augmentations/README.md) for the contract and the GT-aware flip details. The `bev:` block in [configs/training.yaml](../../configs/training.yaml) drives the train-time augmenter chain; aerial / camera blocks are TODO under Phase 4 (Roadmap Tasks below).
+
 ## Plugging in your own data
 
 Two paths:
@@ -98,7 +102,7 @@ Two paths:
 1. Read [datasets/base.py](datasets/base.py) for the `BaseDataset` contract and the `DatasetConfig` defaults.
 2. Reuse `loaders/` modules where possible. If your point clouds aren't in the int32-scaled `.bin` format, add a new reader under `loaders/` (then update [loaders/README.md](../loaders/README.md)).
 3. Subclass `BaseDataset`, register via `@register_dataset("<name>")`, populate every `Sample` field. Set `gt_elements = None` if you have no GT.
-4. Add `configs/dataset/<name>.yaml`.
+4. Add `configs/datasets/<name>.yaml`.
 5. Add `tests/data/test_<name>.py`.
 6. Use the `data-source-author` agent to scaffold this — it handles the registry + config + test boilerplate.
 
@@ -125,6 +129,8 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 |---|---|---|---|
 | **`Sample.camera_frames: list[CameraFrame] \| None`** — `None` for 3DHD; populated for production. Each `CameraFrame` carries `image: np.ndarray (H, W, 3)`, `intrinsics: np.ndarray (3, 3)`, `extrinsics: np.ndarray (4, 4)`, `camera_id: str`. | ⬜ | Field added to `Sample`; existing tests pass; new test verifies `camera_frames=None` is the legacy default | `branches/camera/README.md` Phase 4, `loaders/README.md` Phase 6 |
 | **Production dataset adapter populates `camera_frames`** — `ProductionDataset.__getitem__` reads camera frames via `loaders.camera_frame_loader`. | ⬜ | Production fixture sample has `camera_frames` populated with N entries (one per camera); 3DHD samples still have `camera_frames=None` | `loaders/README.md` Phase 6 |
+| **Aerial-modality augmentation** — extend `data/augmentations/` with voxel-space transforms (random rotation about z, voxel dropout, point-feature noise) and add an `aerial:` block under `configs/training.yaml > augmentation`. The factory in `data/augmentations/base.py` already supports per-modality lists; only new `Augmenter` subclasses + a config block are needed. PR-4 shipped BEV-only; this Phase 4 task fills the aerial gap once `AerialBranch.forward_features` lands. | ⬜ | New `Augmenter` subclasses under `data/augmentations/aerial_*.py`; `tests/data/augmentations/test_aerial_*.py` cover GT-aware behavior; `configs/training.yaml` gains an `aerial:` block alongside `bev:` | `branches/aerial/README.md` Phase 4 |
+| **Camera-modality augmentation** — extend `data/augmentations/` with 2D image transforms (color jitter beyond BEV's, blur, photometric distortion, random horizontal flip — but only after the camera intrinsics / extrinsics are mirrored too, otherwise back-projection breaks). Add a `camera:` block under `configs/training.yaml > augmentation`. | ⬜ | New `Augmenter` subclasses under `data/augmentations/camera_*.py`; tests cover the GT-alignment-via-extrinsics-flip invariant; YAML gains a `camera:` block | `branches/camera/README.md` Phase 4 |
 
 ### Phase 5 — Modality-presence signaling
 

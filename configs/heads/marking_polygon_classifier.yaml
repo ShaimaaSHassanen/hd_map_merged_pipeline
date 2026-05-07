@@ -1,0 +1,18 @@
+# Polygon-marking classifier — registry key `head:marking_polygon:classifier`. See
+# `src/heads/marking_polygon.py::MarkingPolygonClassifierHead`. Per-class binary classifiers
+# with independent weights — covers the 10 ground-marking polygon classes from 3DHD.
+
+loss_weight: 0.5
+kwargs:
+  min_pixels: 40
+  classes:
+    - pedestrian_crossing
+    - chevron
+    - arrow_left
+    - arrow_straight
+    - arrow_right
+    - arrow_straight_left
+    - arrow_straight_right
+    - arrow_deflection_left
+    - arrow_deflection_right
+    - arrow_left_right

@@ -1,29 +1,40 @@
-"""Common trainer plumbing — DataLoader / optimizer / loop / checkpointing.
+"""Common trainer plumbing — DataLoader / optimizer / loop / categorized checkpointing.
 
-Subclasses add branch-specific phases (MAE pre-train, weakly-supervised stage, knowledge
-distillation). The supervised path uses ``branch.compute_loss_batch(samples)`` when the branch
-exposes it (true-batched forward — one backbone pass per batch); otherwise falls back to a
-per-sample loop. ``--dry-run`` short-circuits before the model forward so the surrounding
-plumbing (DataLoader, optimizer, ckpt paths) can be smoke-tested.
+PR-4 added the trainable-component contract: branches own their backbone (via
+``Branch.named_components()``); heads / fusion / decoders are top-level and registered
+through the trainer's ``top_level_components`` dict. Every component round-trips through
+``training.checkpoints.{save_component, load_component, save_best}`` under
+``<ckpt_dir>/<category>/<name>.{pt,best.pt,json}``.
+
+PR-4 also added tiered validation (subset-val every N steps, full-val every N epochs) and
+iter-based termination (``max_iters`` is the primary stop; ``epochs`` defaults to a high
+sentinel so it rarely fires first).
+
+Subclasses (``GroundTrainer``, ``AerialTrainer``) override ``run_phase`` hooks. The
+supervised path uses ``branch.compute_loss_batch(samples)`` when the branch exposes it
+(true-batched forward — one backbone pass per batch); otherwise falls back to a per-sample
+loop. ``--dry-run`` short-circuits before the model forward so the surrounding plumbing
+(DataLoader, optimizer, ckpt paths) can be smoke-tested.
 """
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from dataclasses import dataclass, field
+from itertools import islice
 from pathlib import Path
+from typing import Iterator
 
 import torch
-from torch import optim
-from torch.utils.data import DataLoader
+from torch import nn, optim
+from torch.utils.data import DataLoader, Subset
 from tqdm.auto import tqdm
 
 from branches.base import Branch
+from core.element_types import ElementType
 from data.collate import collate_samples
 from data.datasets.base import BaseDataset
-from training.checkpoints import save_checkpoint
-from collections import Counter
-
-from core.element_types import ElementType
+from training.checkpoints import load_component, save_best, save_component
 from training.metrics import aggregate_metric_dicts, compute_per_sample_metrics
 
 
@@ -39,9 +50,6 @@ def dataset_flags_from_requires(requires: list[str]) -> dict[str, bool]:
     that must be ``True`` for the dataset to actually populate those Sample fields.
 
     Returns only the flags to set ``True``; everything else stays at the dataset's default.
-    Train scripts call this and merge the result into the YAML-parsed dataset dict so a
-    branch with ``requires=["bev_image"]`` automatically forces ``enable_bev=True`` even if
-    the YAML left it unset (or set it ``False`` by mistake).
     """
     flags: dict[str, bool] = {}
     for field_name in requires:
@@ -60,10 +68,8 @@ def apply_requires_to_dataset_configs(raw: dict, branch: Branch) -> None:
     """Mutate the parsed YAML config so each dataset slot's ``enable_*`` flags satisfy
     ``branch.requires``.
 
-    Walks the ``dataset`` and ``val_dataset`` keys; for each slot present, overrides
-    only the enable_* flags listed in ``dataset_flags_from_requires(branch.requires)``.
-    Per-flag value here always wins over the YAML default — a YAML that left ``enable_bev``
-    unset still works for a ground branch that requires ``bev_image``.
+    Walks the ``dataset`` and ``val_dataset`` keys; for each slot present, overrides only
+    the enable_* flags listed in ``dataset_flags_from_requires(branch.requires)``.
     """
     flags = dataset_flags_from_requires(branch.requires)
     for split_key in ("dataset", "val_dataset"):
@@ -74,33 +80,155 @@ def apply_requires_to_dataset_configs(raw: dict, branch: Branch) -> None:
             slot[flag_name] = flag_value
 
 
+def iter_trainable_components(
+    branch: Branch,
+    top_level_components: dict[str, dict[str, nn.Module]],
+) -> Iterator[tuple[str, str, nn.Module]]:
+    """Yield ``(category, name, module)`` for every trainable component a trainer manages.
+
+    Free function so non-trainer callers (PR-5's per-component freeze, ``head_finetuner``,
+    eval / export tools) can walk the same set without instantiating a ``BranchTrainer``.
+
+    Branch-owned components come from :meth:`Branch.named_components` (today: backbones);
+    top-level components (heads / fusion / decoders) come from ``top_level_components``.
+
+    **Per-class subcomponent layout**: when a top-level head implements
+    :meth:`QueryHead.named_subcomponents` and yields one or more ``(sub_name, sub_module)``
+    pairs, this iterator yields one component per subcomponent under the slash-pathed name
+    ``<head_name>/<sub_name>`` instead of the bundled head module. The per-class classifier
+    heads use this so each ``stop_line`` / ``solid`` / ``dashed`` weight set lands in its own
+    ``heads/marking_line_classifier/<class>.pt`` file — Phase 7's active-learning loop can
+    ship a single-class delta without touching the others.
+    """
+    yield from branch.named_components()
+    for category, modules in top_level_components.items():
+        for name, module in modules.items():
+            subs = list(getattr(module, "named_subcomponents", lambda: iter(()))())
+            if subs:
+                for sub_name, sub_module in subs:
+                    yield (category, f"{name}/{sub_name}", sub_module)
+            else:
+                yield (category, name, module)
+
+
+def build_train_val_datasets(
+    dataset_cfg: dict,
+    branch: Branch,
+) -> tuple[BaseDataset, BaseDataset]:
+    """Build train + val datasets from a single per-dataset YAML and a branch.
+
+    The dataset config (e.g. ``configs/datasets/3dhd.yaml``) carries the dataset's intrinsic
+    properties; only the ``split`` field varies between train and val. ``Branch.requires``
+    drives the ``enable_*`` flags via :func:`apply_requires_to_dataset_configs`.
+
+    Returns ``(train_dataset, val_dataset)``. Used by every train script that consumes the
+    PR-4 config layout.
+    """
+    from data.datasets.base import dataset_from_config
+
+    raw_for_requires = {
+        "dataset": {**dataset_cfg, "split": "train"},
+        "val_dataset": {**dataset_cfg, "split": "val"},
+    }
+    apply_requires_to_dataset_configs(raw_for_requires, branch)
+    train_dataset = dataset_from_config(raw_for_requires["dataset"])
+    val_dataset = dataset_from_config(raw_for_requires["val_dataset"])
+    return train_dataset, val_dataset
+
+
 @dataclass
 class TrainerConfig:
-    epochs: int = 10
+    # ─── Termination ─────────────────────────────────────────────────────────
+    # ``max_iters`` is the primary stop condition. ``epochs`` defaults to a high sentinel
+    # so it rarely fires first; per-run YAMLs typically set ``max_iters: <target>``.
+    epochs: int = 10_000
+    max_iters: int | None = None
+
+    # ─── Optimizer / batching ────────────────────────────────────────────────
     batch_size: int = 2
     num_workers: int = 0
     learning_rate: float = 2e-4
     weight_decay: float = 0.0
     grad_clip: float | None = 5.0
+
+    # ─── Checkpointing (PR-4 categorized layout) ─────────────────────────────
     ckpt_dir: Path = field(default_factory=lambda: Path("checkpoints"))
+    save_every_n_steps: int | None = None  # periodic latest snapshot; None = end-of-epoch only
+    track_best_metric: str = "val_f1/macro"  # which scalar drives ``.best.pt``
+    best_metric_mode: str = "max"  # "max" or "min"
+
+    # ─── Validation cadence (tiered) ─────────────────────────────────────────
+    val_every_n_epochs: int = 1               # full val on epoch boundaries
+    val_every_n_steps_subset: int | None = None  # cheap subset val every N steps
+    val_subset_size: int = 64                 # samples in subset val
+
+    # ─── Logging ─────────────────────────────────────────────────────────────
     log_every_n_steps: int = 50
-    val_every_n_epochs: int = 1
-    val_every_n_steps: int | None = None  # if set, also validate every N training steps
-    max_iters: int | None = None
-    dry_run: bool = False
+    tensorboard_dir: Path | None = None  # None = no SummaryWriter
+
+    # ─── Misc ────────────────────────────────────────────────────────────────
     loss_weights: dict[str, float] = field(default_factory=dict)
-    tensorboard_dir: Path | None = None  # if set, SummaryWriter writes per-step + per-epoch scalars here
-    device: str = "auto"  # "cuda", "cuda:N", "cpu", or "auto" (cuda if available else cpu)
-    mixed_precision: bool = True  # autocast forward in fp16; halves activation memory on cuda
+    device: str = "auto"  # "cuda", "cuda:N", "cpu", or "auto"
+    mixed_precision: bool = True
+    dry_run: bool = False
+
+    @classmethod
+    def from_dict(
+        cls,
+        training_cfg: dict,
+        *,
+        max_iters_override: int | None = None,
+        dry_run_override: bool = False,
+        loss_weights: dict[str, float] | None = None,
+    ) -> "TrainerConfig":
+        """Build a ``TrainerConfig`` from the ``training_cfg`` block of a parsed YAML.
+
+        ``max_iters_override`` and ``dry_run_override`` are CLI passthroughs (``--max-iters``,
+        ``--dry-run``) that win over the YAML value. ``loss_weights`` comes from the
+        per-head config files (caller assembles the dict; trainer doesn't have that
+        information itself).
+        """
+        from core.config import as_bool
+
+        tb_dir = training_cfg.get("tensorboard_dir")
+        return cls(
+            epochs=int(training_cfg.get("epochs", 10_000)),
+            max_iters=max_iters_override or training_cfg.get("max_iters"),
+            batch_size=int(training_cfg.get("batch_size", 1)),
+            num_workers=int(training_cfg.get("num_workers", 0)),
+            learning_rate=float(training_cfg.get("learning_rate", 2e-4)),
+            weight_decay=float(training_cfg.get("weight_decay", 0.0)),
+            grad_clip=training_cfg.get("grad_clip"),
+            ckpt_dir=Path(training_cfg.get("ckpt_dir", "checkpoints")),
+            save_every_n_steps=training_cfg.get("save_every_n_steps"),
+            track_best_metric=str(training_cfg.get("track_best_metric", "val_f1/macro")),
+            best_metric_mode=str(training_cfg.get("best_metric_mode", "max")),
+            log_every_n_steps=int(training_cfg.get("log_every_n_steps", 50)),
+            val_every_n_epochs=int(training_cfg.get("val_every_n_epochs", 1)),
+            val_every_n_steps_subset=training_cfg.get("val_every_n_steps_subset"),
+            val_subset_size=int(training_cfg.get("val_subset_size", 64)),
+            dry_run=dry_run_override or bool(training_cfg.get("dry_run", False)),
+            loss_weights=loss_weights or {},
+            tensorboard_dir=Path(tb_dir) if tb_dir else None,
+            device=str(training_cfg.get("device", "auto")),
+            mixed_precision=as_bool(training_cfg.get("mixed_precision", False)),
+        )
 
 
 class BranchTrainer:
-    """Base trainer. Subclasses (`GroundTrainer`, `AerialTrainer`) override ``run_phase`` hooks."""
+    """Base trainer. Subclasses (`GroundTrainer`, `AerialTrainer`) override ``run_phase`` hooks.
+
+    PR-4: holds a ``top_level_components: dict[str, dict[str, nn.Module]]`` populated by the
+    train script (heads from the YAML's ``enabled_heads`` list, fusion / decoders from
+    later PRs). Combined with ``branch.named_components()`` (yields the backbone), the
+    trainer iterates the full set on every save / load.
+    """
 
     branch: Branch
     train_dataset: BaseDataset
     val_dataset: BaseDataset | None
     config: TrainerConfig
+    top_level_components: dict[str, dict[str, nn.Module]]
 
     def __init__(
         self,
@@ -108,36 +236,40 @@ class BranchTrainer:
         train_dataset: BaseDataset,
         val_dataset: BaseDataset | None,
         config: TrainerConfig,
+        top_level_components: dict[str, dict[str, nn.Module]] | None = None,
     ) -> None:
         self.branch = branch
         self.train_dataset = train_dataset
         self.val_dataset = val_dataset
         self.config = config
+        self.top_level_components = top_level_components or {}
         self.device = self._resolve_device()
+        # Transitional mirror: PR-3c removed `self.branch.heads` population from `GroundBranch.__init__`
+        # because heads are now top-level. But `GroundBranch.compute_loss_batch` still reads
+        # `self.heads["marking_line_classifier"]` etc. internally — PR-5 lifts loss into per-head
+        # dispatch and retires this. Until then, mirror heads back onto the branch so the
+        # transitional loss path keeps working. Trainer remains the authority for save/load
+        # via `top_level_components`; `branch.heads` is just an alias.
+        for head_name, head_module in self.top_level_components.get("heads", {}).items():
+            self.branch.heads[head_name] = head_module
+
         self.branch.to(self.device)
+        # Move every top-level component to the same device. Heads / fusion / decoders
+        # registered via ``top_level_components`` may be parameter-bearing.
+        for cat in self.top_level_components.values():
+            for module in cat.values():
+                module.to(self.device)
         print(f"[trainer] device={self.device}", flush=True)
         self.optimizer: optim.Optimizer | None = None
         self._writer = self._build_writer()
 
     def _resolve_device(self) -> torch.device:
-        """Resolve ``config.device`` to a concrete ``torch.device``.
-
-        ``"auto"`` picks ``cuda`` when available and falls back to ``cpu`` — and prints which
-        choice was made (silent CPU fallback on a CUDA-capable box was the bug that wasted
-        a multi-hour run before this method existed).
-        """
         spec = self.config.device
         if spec == "auto":
             return torch.device("cuda" if torch.cuda.is_available() else "cpu")
         return torch.device(spec)
 
     def _build_writer(self):
-        """Construct a ``torch.utils.tensorboard.SummaryWriter`` if ``tensorboard_dir`` is set.
-
-        Returns ``None`` otherwise — every ``self._writer`` call site guards on this. The writer
-        appends a timestamped subdirectory so successive runs don't overwrite each other in
-        TensorBoard's UI.
-        """
         if self.config.tensorboard_dir is None:
             return None
         import datetime as _dt
@@ -171,8 +303,20 @@ class BranchTrainer:
         return train_loader, val_loader
 
     def build_optimizer(self) -> None:
+        # Dedup by parameter id — the transitional ``branch.heads`` mirror means top-level
+        # head modules also appear in ``branch.parameters()``. PyTorch warns (and will
+        # eventually error) on duplicate parameter groups; collecting via a seen-set keeps
+        # one entry per parameter regardless of which container yielded it.
+        seen: set[int] = set()
+        params: list = []
+        for module in (self.branch, *(m for cat in self.top_level_components.values() for m in cat.values())):
+            for p in module.parameters():
+                if id(p) in seen:
+                    continue
+                seen.add(id(p))
+                params.append(p)
         self.optimizer = optim.Adam(
-            self.branch.parameters(),
+            params,
             lr=self.config.learning_rate,
             weight_decay=self.config.weight_decay,
         )
@@ -206,12 +350,6 @@ class BranchTrainer:
         return torch.stack(terms).sum()
 
     def _validate_sample_against_requires(self) -> None:
-        """Hard-fail if the dataset isn't populating fields the branch declared it needs.
-
-        Pulls one sample from ``train_dataset`` and checks every field listed in
-        ``branch.requires`` is actually populated (not the empty fallback). Raises ``ValueError``
-        before the first batch — refuses to silently train on empty data.
-        """
         if not self.branch.requires:
             return
         sample = self.train_dataset[0]
@@ -224,11 +362,60 @@ class BranchTrainer:
                 f"Branch.requires."
             )
 
+    def _iter_components(self) -> Iterator[tuple[str, str, nn.Module]]:
+        """Thin wrapper for :func:`iter_trainable_components` against this trainer's state."""
+        return iter_trainable_components(self.branch, self.top_level_components)
+
+    def _load_all_components(self) -> None:
+        """Cold-start fallback per category: missing ``.pt`` is fine, just log it.
+
+        Loaded categories: backbones (cold-start = HF-pretrained init from the branch's
+        ``__init__``), heads / fusion / decoders (cold-start = fresh init). The trainer
+        doesn't need to know which init each module wants — modules are responsible for
+        their own ``__init__``-time defaults; ``load_component`` either loads the saved
+        weights or returns False.
+        """
+        for category, name, module in self._iter_components():
+            loaded = load_component(module, self.config.ckpt_dir, category=category, name=name)
+            if loaded:
+                print(f"[trainer] loaded {category}/{name}.pt", flush=True)
+            else:
+                print(
+                    f"[trainer] {category}/{name}.pt missing — cold-starting from module init",
+                    flush=True,
+                )
+
+    def _save_all_components(self, *, epoch: int, step: int) -> None:
+        """Periodic / end-of-epoch save: every component's latest ``.pt`` snapshot."""
+        for category, name, module in self._iter_components():
+            save_component(
+                module,
+                self.config.ckpt_dir,
+                category=category,
+                name=name,
+                metadata={"epoch": epoch, "step": step},
+            )
+
+    def _save_best_components(self, *, metric_value: float, epoch: int, step: int) -> None:
+        """Tracked-metric improved → write ``.best.pt`` for every component."""
+        for category, name, module in self._iter_components():
+            save_best(
+                module,
+                self.config.ckpt_dir,
+                category=category,
+                name=name,
+                metric_value=metric_value,
+                metric_name=self.config.track_best_metric,
+                mode=self.config.best_metric_mode,
+                metadata={"epoch": epoch, "step": step},
+            )
+
     def fit(self) -> None:
         self._validate_sample_against_requires()
         train_loader, val_loader = self.build_loaders()
         if self.optimizer is None:
             self.build_optimizer()
+        self._load_all_components()
 
         amp_enabled = self.config.mixed_precision and self.device.type == "cuda"
         scaler = torch.amp.GradScaler("cuda", enabled=amp_enabled)
@@ -265,56 +452,99 @@ class BranchTrainer:
                     global_step += 1
                     progress.set_postfix(loss=f"{loss.item():.4f}", step=global_step)
                     self._log_train_step(global_step, epoch, loss, head_losses)
+
+                    # Tiered validation: cheap subset val every N steps.
                     if (
-                        self.config.val_every_n_steps is not None
+                        self.config.val_every_n_steps_subset is not None
                         and val_loader is not None
-                        and global_step % self.config.val_every_n_steps == 0
+                        and global_step % self.config.val_every_n_steps_subset == 0
                     ):
-                        self._run_validation(val_loader, epoch, global_step)
-                        self.branch.train()  # validate() flipped to eval; restore
+                        self._run_validation(
+                            val_loader,
+                            epoch,
+                            global_step,
+                            subset_size=self.config.val_subset_size,
+                            scalar_prefix="val_subset",
+                        )
+                        self.branch.train()
+
+                    # Periodic latest-snapshot save (no .best update, no val cost).
+                    if (
+                        self.config.save_every_n_steps is not None
+                        and global_step % self.config.save_every_n_steps == 0
+                    ):
+                        self._save_all_components(epoch=epoch, step=global_step)
+
+                    # Iter-based termination — primary stop.
                     if self.config.max_iters is not None and global_step >= self.config.max_iters:
                         progress.close()
-                        self._save_all_heads(epoch=epoch, step=global_step)
+                        self._save_all_components(epoch=epoch, step=global_step)
                         return
 
                 progress.close()
+
+                # End-of-epoch full validation + best-tracking.
                 if val_loader is not None and (epoch + 1) % self.config.val_every_n_epochs == 0:
-                    self._run_validation(val_loader, epoch, global_step)
-                self._save_all_heads(epoch=epoch, step=global_step)
+                    metrics = self._run_validation(
+                        val_loader,
+                        epoch,
+                        global_step,
+                        subset_size=None,
+                        scalar_prefix="val",
+                    )
+                    tracked = metrics.get(self.config.track_best_metric)
+                    if tracked is not None:
+                        self._save_best_components(
+                            metric_value=float(tracked), epoch=epoch, step=global_step
+                        )
+                self._save_all_components(epoch=epoch, step=global_step)
         finally:
             if self._writer is not None:
                 self._writer.flush()
                 self._writer.close()
 
-    def _run_validation(self, val_loader: DataLoader, epoch: int, global_step: int) -> None:
-        """Run ``validate()`` and emit its metrics to stdout + TensorBoard.
+    def _run_validation(
+        self,
+        val_loader: DataLoader,
+        epoch: int,
+        global_step: int,
+        *,
+        subset_size: int | None = None,
+        scalar_prefix: str = "val",
+    ) -> dict[str, float]:
+        """Run ``validate()`` and emit its metrics under ``<scalar_prefix>/...`` to TensorBoard.
 
-        Called both at end-of-epoch (always) and every ``val_every_n_steps`` (if configured).
-        Centralizing here means the two call sites can't drift in what they emit. ``validate()``
-        flips the branch to ``eval`` mode; the caller is responsible for flipping back to
-        ``train`` if mid-epoch.
-
-        Stdout shows only the macro summary (loss / pr / re / f1 + topology macros) — full
-        per-kind detail goes to TensorBoard. Use ``tqdm.write`` so the line appears above the
-        active progress bar without clobbering it.
+        ``subset_size=None`` runs the full val pass (canonical metrics for the baseline
+        doc); a non-None value runs the cheap tiered-validation subset and tags scalars
+        under ``val_subset/*`` so they don't poison the canonical ``val/*`` series.
         """
-        metrics = self.validate(val_loader)
+        metrics = self.validate(val_loader, subset_size=subset_size)
         if not metrics:
-            return
+            return {}
+        retagged = {
+            (scalar_prefix + "/" + k.split("/", 1)[1] if k.startswith("val_") else k): v
+            for k, v in metrics.items()
+        }
+        # ``validate()`` returns keys like "val_loss/curbs", "val_f1/macro" etc. — re-tag
+        # the leading "val_" portion to either "val" or "val_subset" so subset runs don't
+        # share scalar names with full-val runs.
         if self._writer is not None:
-            for k, v in metrics.items():
+            for k, v in retagged.items():
                 self._writer.add_scalar(k, v, global_step)
             self._writer.flush()
-        # Stdout summary — totals/macros only.
-        loss_keys = [k for k in metrics if k.startswith("val_loss/")]
-        loss_mean = sum(metrics[k] for k in loss_keys) / len(loss_keys) if loss_keys else 0.0
-        f1_macro = metrics.get("val_f1/macro", 0.0)
-        topo_f1 = metrics.get("val_f1/topology_macro", 0.0)
+        loss_keys = [k for k in retagged if "/loss/" in k.replace("val_subset", "val")]
+        loss_mean = (sum(retagged[k] for k in loss_keys) / len(loss_keys)) if loss_keys else 0.0
+        f1_macro = retagged.get(f"{scalar_prefix}/f1/macro", 0.0)
+        topo_f1 = retagged.get(f"{scalar_prefix}/f1/topology_macro", 0.0)
+        kind = "val" if subset_size is None else f"val/subset[{subset_size}]"
         tqdm.write(
-            f"  [val] step={global_step} epoch={epoch} "
+            f"  [{kind}] step={global_step} epoch={epoch} "
             f"loss={loss_mean:.4f} f1_macro={f1_macro:.4f} f1_topology_macro={topo_f1:.4f}",
             file=sys.stderr,
         )
+        # Return the canonically-keyed (val_*) metrics so callers like the best-tracker can
+        # look up ``val_f1/macro`` without caring whether it came from a full or subset run.
+        return metrics
 
     def _log_train_step(
         self,
@@ -323,14 +553,6 @@ class BranchTrainer:
         total_loss: torch.Tensor,
         head_losses: dict[str, torch.Tensor],
     ) -> None:
-        """Per-step TensorBoard scalars (cheap, every step) + occasional stdout summary.
-
-        TensorBoard receives full per-head detail every step. Stdout, gated by
-        ``log_every_n_steps``, shows only the total — per-head numbers belong in TensorBoard's
-        rich UI, not in a console log line that the tqdm progress bar already shows the same
-        ``loss=`` value for. ``tqdm.write`` is used so the line slots above the active progress
-        bar without clobbering it.
-        """
         if self._writer is not None:
             self._writer.add_scalar("train/loss/total", float(total_loss.item()), global_step)
             for name, value in head_losses.items():
@@ -344,30 +566,40 @@ class BranchTrainer:
                 file=sys.stderr,
             )
 
-    def validate(self, val_loader: DataLoader) -> dict[str, float]:
-        """Per-head val loss + per-``kind`` precision / recall / F1 across the val set.
+    def validate(
+        self,
+        val_loader: DataLoader,
+        *,
+        subset_size: int | None = None,
+    ) -> dict[str, float]:
+        """Per-head val loss + per-``kind`` precision / recall / F1.
 
-        Loss is averaged per-batch; the geometric metrics are computed per-sample (one
-        ``branch.forward(sample)`` call yielding ``MapElement`` predictions) and averaged
-        across samples via :func:`training.metrics.aggregate_metric_dicts`. Topology-edge
-        metrics are namespaced under a ``topology_<relation_type>`` key so they don't collide
-        with per-class line / polygon kinds.
+        ``subset_size=None`` (default) iterates the full ``val_loader``. A non-``None``
+        value caps batches at ``ceil(subset_size / batch_size)`` for the cheap tiered run.
 
-        Returned keys:
+        Returned keys (prefix is always ``val_*`` regardless of subset/full — the caller
+        re-tags them for TensorBoard):
         - ``val_loss/<head>`` — mean per-head loss
         - ``val_pr/<kind>`` / ``val_re/<kind>`` / ``val_f1/<kind>`` — per-class metric
-        - ``val_pr/topology_<relation_type>`` / ``val_re/...`` / ``val_f1/...`` — per-edge metric
+        - ``val_pr/topology_<relation_type>`` etc. — per-edge metric
+        - ``val_f1/macro`` and ``val_f1/topology_macro`` — summary scalars
         """
         self.branch.eval()
         loss_sums: dict[str, float] = {}
         n_loss_batches = 0
         per_sample_metrics: list[dict[str, float]] = []
         gt_kind_counts: Counter[str] = Counter()
+        seen_samples = 0
+
         with torch.no_grad():
             for batch in val_loader:
+                if subset_size is not None and seen_samples >= subset_size:
+                    break
                 if not batch["has_gt"]:
                     continue
                 samples = batch["samples"]
+                if subset_size is not None:
+                    samples = samples[: subset_size - seen_samples]
                 head_losses = self.compute_batch_losses(samples)
                 for k, v in head_losses.items():
                     loss_sums[k] = loss_sums.get(k, 0.0) + float(v.item())
@@ -378,12 +610,17 @@ class BranchTrainer:
                         compute_per_sample_metrics(preds, sample.gt_elements or [])
                     )
                     for el in sample.gt_elements or []:
-                        if el.element_type in (ElementType.MARKING_LINE, ElementType.MARKING_POLYGON, ElementType.CURB):
+                        if el.element_type in (
+                            ElementType.MARKING_LINE,
+                            ElementType.MARKING_POLYGON,
+                            ElementType.CURB,
+                        ):
                             gt_kind_counts[el.kind or el.element_type.value] += 1
                         elif el.element_type is ElementType.RELATION:
                             rel_type = (el.attributes or {}).get("relation_type")
                             if rel_type is not None:
                                 gt_kind_counts[f"topology_{rel_type}"] += 1
+                seen_samples += len(samples)
 
         out: dict[str, float] = {}
         if n_loss_batches > 0:
@@ -391,35 +628,29 @@ class BranchTrainer:
                 out[f"val_loss/{k}"] = v / n_loss_batches
         for k, v in aggregate_metric_dicts(per_sample_metrics).items():
             out[f"val_{k}"] = v
-        # GT counts per kind — match what evaluate.py prints + the baseline doc tables.
         for kind, count in gt_kind_counts.items():
             out[f"val_gt_count/{kind}"] = float(count)
-        # Macro aggregates — single summary scalars matching the "mean F1 across kinds" + "mean
-        # topology F1" lines in docs/baselines/phase_<N>.md. Easier to spot regressions over
-        # epochs than scrolling through per-kind plots.
         for prefix in ("val_pr", "val_re", "val_f1"):
-            kind_keys = [k for k in out if k.startswith(f"{prefix}/") and not k.startswith(f"{prefix}/topology_")]
+            kind_keys = [
+                k for k in out if k.startswith(f"{prefix}/") and not k.startswith(f"{prefix}/topology_")
+            ]
             if kind_keys:
                 out[f"{prefix}/macro"] = sum(out[k] for k in kind_keys) / len(kind_keys)
-            topo_keys = [k for k in out if k.startswith(f"{prefix}/topology_") and k != f"{prefix}/topology_macro"]
+            topo_keys = [
+                k
+                for k in out
+                if k.startswith(f"{prefix}/topology_") and k != f"{prefix}/topology_macro"
+            ]
             if topo_keys:
                 out[f"{prefix}/topology_macro"] = sum(out[k] for k in topo_keys) / len(topo_keys)
         return out
-
-    def _save_all_heads(self, *, epoch: int, step: int) -> None:
-        for head_name, head in self.branch.heads.items():
-            save_checkpoint(
-                head,
-                self.config.ckpt_dir,
-                branch=self.branch.name,
-                head=head_name,
-                metadata={"epoch": epoch, "step": step},
-            )
 
 
 __all__ = [
     "BranchTrainer",
     "TrainerConfig",
     "apply_requires_to_dataset_configs",
+    "build_train_val_datasets",
     "dataset_flags_from_requires",
+    "iter_trainable_components",
 ]

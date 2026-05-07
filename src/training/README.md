@@ -30,83 +30,108 @@ needs `bev_image` automatically forces `enable_bev=True`.
 
 **Ground branch:**
 ```bash
-python scripts/train_ground.py --config configs/training/train_ground.yaml --phase mae
-python scripts/train_ground.py --config configs/training/train_ground.yaml --phase weakly_supervised
-python scripts/train_ground.py --config configs/training/train_ground.yaml --phase supervised
+python scripts/train_ground.py --branch-config configs/branches/ground.yaml --phase mae
+python scripts/train_ground.py --branch-config configs/branches/ground.yaml --phase weakly_supervised
+python scripts/train_ground.py --branch-config configs/branches/ground.yaml --phase supervised
 ```
 
 **Aerial branch:**
 ```bash
-python scripts/train_aerial.py --config configs/training/train_aerial.yaml --phase teacher
-python scripts/train_aerial.py --config configs/training/train_aerial.yaml --phase distill
+python scripts/train_aerial.py --branch-config configs/branches/aerial.yaml --phase teacher
+python scripts/train_aerial.py --branch-config configs/branches/aerial.yaml --phase distill
 ```
+
+Per-run knobs (`--max-iters`, `--dry-run`) override the YAML.
 
 ## Configuration
 
-Training configs live in `configs/training/`. Three files: per-branch end-to-end (`train_ground.yaml`, `train_aerial.yaml`) and per-head review-driven fine-tune (`finetune_head.yaml`).
+PR-4 replaced the per-script monolithic YAML with a composed layout under `configs/`:
 
-### `train_ground.yaml` / `train_aerial.yaml`
-
-Top-level keys:
-
-| Key | Meaning |
+| File | Owns |
 |---|---|
-| `dataset` | Train-split dataset config (see [data/README.md#configuration](../data/README.md#configuration) for the full param list) |
-| `val_dataset` | (Optional) val-split dataset config — same schema |
-| `branch` | Branch config: `name` + `enabled_heads` (list of top-level head registry keys `head:<element_type>:<class>` post-PR-3c) + branch-specific extras (e.g. `backbone_variant` for ground); per-head constructor kwargs go under `branch.head_kwargs` keyed by the same registry keys |
-| `trainer` | Training-loop config (see below) |
-| `distillation` | (Aerial only) thresholds `T_low` / `T_high` for the GT-refinement step (THMA Eqs. 2-4) |
+| [configs/training.yaml](../../configs/training.yaml) | Shared `trainer:` defaults + `augmentation:` block |
+| [configs/branches/ground.yaml](../../configs/branches/ground.yaml) / [aerial.yaml](../../configs/branches/aerial.yaml) | Branch arch (backbone variant, etc.) + `enabled_heads:` (list of `head:<element_type>:<class>` registry keys) |
+| [configs/heads/<head>.yaml](../../configs/heads/) | Per-head `loss_weight` + constructor `kwargs` |
+| [configs/datasets/<name>.yaml](../../configs/datasets/) | Intrinsic dataset properties; `split` set at runtime |
+| [configs/fusion/cross_attention.yaml](../../configs/fusion/cross_attention.yaml) | Stub — fills in with PR-6 |
+| [configs/decoders/{polyline,polygon,point_attrs,lane_graph}.yaml](../../configs/decoders/) | Stubs — fill in with PR-7 / Phase 2 |
+
+`scripts/train_ground.py` / `train_aerial.py` compose `training.yaml` + the chosen `branches/<branch>.yaml` + `datasets/3dhd.yaml` + each per-head config. `core.config.load_config(path)` resolves transitive `includes:` blocks via `OmegaConf.merge` (see [core/README.md](../core/README.md)). `TrainerConfig.from_dict(training_cfg, max_iters_override=, dry_run_override=, loss_weights=)` is the canonical builder; it folds in the assembled per-head loss weights and CLI overrides.
 
 ### `trainer.*` keys (`TrainerConfig` in [trainer_base.py](trainer_base.py))
 
 | Key | Default | Meaning |
 |---|---|---|
-| `epochs` | `10` | Outer loop count |
+| `epochs` | `10_000` | Outer loop count — high sentinel; `max_iters` is the primary stop |
+| `max_iters` | `null` | Iter-based termination (primary stop). CLI `--max-iters` wins over YAML |
 | `batch_size` | `2` | Per-DataLoader batch (point clouds stay ragged; only BEVs stack) |
 | `num_workers` | `0` | DataLoader workers — bump for real training |
 | `learning_rate` | `2e-4` | Adam LR |
 | `weight_decay` | `0.0` | Adam weight decay |
 | `grad_clip` | `5.0` | Max gradient norm; `null` to disable |
-| `ckpt_dir` | `./checkpoints` | Per-head checkpoints land at `<ckpt_dir>/<branch>/<head>.pt` |
+| `ckpt_dir` | `./checkpoints` | Categorized checkpoint root (see [Checkpoint conventions](#checkpoint-conventions)) |
+| `save_every_n_steps` | `null` | Periodic latest-snapshot save (no val cost). `null` = end-of-epoch only |
+| `track_best_metric` | `val_f1/macro` | Scalar key from `validate()` that drives `.best.pt` updates |
+| `best_metric_mode` | `max` | `"max"` (higher = better) or `"min"` (e.g. for loss-tracking) |
 | `log_every_n_steps` | `50` | Console-log cadence |
-| `val_every_n_epochs` | `1` | Validation cadence (epochs) |
-| `val_every_n_steps` | `null` | If set, also run validation every N training steps. Useful on long epochs (e.g. full 3DHD train at `batch_size: 1` is 57k iters) where you'd otherwise wait the entire epoch for val cards to appear in TensorBoard. Each pass scans the val_dataset, so don't set this absurdly low. |
-| `max_iters` | `null` | Cap total iterations — useful for smoke runs |
-| `dry_run` | `false` | If `true`, build everything but bail before model-forward (skips `NotImplementedError`) |
-| `tensorboard_dir` | `null` | If set, writes per-step `train/loss/<head>` + `train/loss/total` + `train/lr` and per-epoch `val/val_loss/<head>` + `val/val_pr,re,f1/<kind>` + `val/val_pr,re,f1/topology_<relation_type>` + `val/val_f1/macro` + `val/val_f1/topology_macro` + `val/val_gt_count/<kind>` scalars to a timestamped subdirectory under this path. Same metrics as the baseline doc tables. Watch live with `tensorboard --logdir <tensorboard_dir>`. |
-| `device` | `"auto"` | `"cuda"` / `"cuda:N"` / `"cpu"` / `"auto"` (cuda if available, else cpu). The trainer prints `[trainer] device=<...>` at startup so silent CPU fallback on a CUDA-capable box is visible. |
-| `mixed_precision` | `true` | If `true` and `device` is cuda, wraps the forward pass in `torch.amp.autocast(dtype=fp16)` and uses `GradScaler`. Halves activation memory — required to fit MiT-B2 + 6 ground heads on an 8 GB GPU. Has negligible accuracy impact for this workload. |
+| `val_every_n_epochs` | `1` | Full-val cadence (epochs); scalars tagged under `val/*` |
+| `val_every_n_steps_subset` | `null` | If set, run a cheap subset val every N steps; tagged under `val_subset/*` so it doesn't poison the canonical `val/*` series |
+| `val_subset_size` | `64` | Sample cap for the subset val pass |
+| `dry_run` | `false` | Bail before model-forward (smoke-test plumbing only) |
+| `tensorboard_dir` | `null` | If set, writes per-step train scalars + per-validation `val/*` and `val_subset/*` scalars to a timestamped subdirectory. Watch live with `tensorboard --logdir <tensorboard_dir>` |
+| `device` | `"auto"` | `"cuda"` / `"cuda:N"` / `"cpu"` / `"auto"` (cuda if available, else cpu). Prints `[trainer] device=<...>` at startup so silent CPU fallback is visible |
+| `mixed_precision` | `true` | If `true` and `device` is cuda, wraps forward in `torch.amp.autocast(dtype=fp16)` + `GradScaler`. Halves activation memory — required to fit MiT-B2 + 6 ground heads on 8 GB |
 
-### `finetune_head.yaml`
+### Tiered validation
 
-| Key | Meaning |
-|---|---|
-| `branch` | Branch registry name (e.g. `ground_2_5d`) |
-| `head` | Head short-name (e.g. `marking_line_classifier`) |
-| `training_db` | Path to the JSONL emitted by the review loop |
-| `trainer` | Same `TrainerConfig` schema as above; LR usually smaller (`5e-5`) |
+Two cadences run side-by-side:
+
+- **Full val** every `val_every_n_epochs` epochs — canonical baseline metrics, scalars tagged under `val/*`. Drives `.best.pt` updates via `track_best_metric`.
+- **Subset val** every `val_every_n_steps_subset` steps — caps batches at `ceil(val_subset_size / batch_size)`, scalars tagged under `val_subset/*`. Cheap live signal on long epochs without poisoning the canonical series.
+
+`validate()` accepts `subset_size: int | None`; `_run_validation()` re-tags the returned `val_*` keys onto either `val/*` or `val_subset/*` per the caller.
+
+### Iter-based termination
+
+`max_iters` is the primary stop condition. `epochs` defaults to `10_000` (high sentinel) so it rarely fires first; per-run YAML or `--max-iters N` sets the real bound. The trainer flushes a final `_save_all_components` when `max_iters` is hit.
 
 ## Checkpoint conventions
 
-Per-head `.pt` files under `<ckpt_dir>/<branch_name>/<head_name>.pt`, with sibling `<head_name>.json` carrying epoch/step/timestamp metadata. Example:
+PR-4 introduced the trainable-component contract. Branches own their backbone via `Branch.named_components()` (yields `(category, name, module)` triples — defaults to `("backbones", branch.name, self.backbone)` when `self.backbone` exists). Heads / fusion / decoders are top-level and registered by the train script through the trainer's `top_level_components: dict[str, dict[str, nn.Module]]` argument. The free function `iter_trainable_components(branch, top_level_components)` (in [trainer_base.py](trainer_base.py)) is the shared walk for non-trainer callers.
+
+[checkpoints.py](checkpoints.py) provides:
+
+| Function | Writes / reads |
+|---|---|
+| `save_component(module, ckpt_dir, *, category, name, metadata=None)` | `<ckpt_dir>/<category>/<name>.pt` + `.json` sibling |
+| `load_component(module, ckpt_dir, *, category, name, strict=False) -> bool` | Returns `False` (cold-start signal) when the file is missing — caller decides per-category fallback |
+| `save_best(module, ckpt_dir, *, category, name, metric_value, metric_name, mode="max", metadata=None) -> bool` | `<ckpt_dir>/<category>/<name>.best.pt` + `.json` only when the metric improves on the previous best |
+| `_write_metadata(...)` | Internal — single source of truth for the `.json` metadata shape |
+
+Disk layout:
 
 ```
 checkpoints/
-├── ground_2_5d/
+├── backbones/
+│   ├── ground_2_5d.pt          # latest snapshot
+│   ├── ground_2_5d.best.pt     # best on tracked metric
+│   ├── ground_2_5d.json        # metadata sibling for the latest
+│   └── ground_2_5d.best.json   # metadata sibling for the best
+├── heads/
 │   ├── curbs.pt
-│   ├── curbs.json
+│   ├── curbs.best.pt
 │   ├── marking_line_detector.pt
 │   ├── marking_line_classifier.pt
-│   ├── marking_polygon_detector.pt
-│   ├── marking_polygon_classifier.pt
 │   └── ...
-└── aerial_3d/
-    ├── traffic_sign.pt
-    ├── pole.pt
-    └── construction.pt
+├── fusion/                     # populated by PR-6 onward
+└── decoders/                   # populated by PR-7 / Phase 2
 ```
 
-PR-3c (landed) removed `Branch.load_weights`. PR-4 will introduce a `Branch.named_components`-based contract; in the interim, per-head checkpoints are loaded directly by the trainer via `training.checkpoints.load_checkpoint` and the runner skips weight loading until that lands.
+The `.json` metadata sibling carries `{step, epoch, metric_name, metric_value, saved_at, ...}`. Cold-start (missing `.pt`) is per-category — backbones fall back to HF-pretrained init from the branch's `__init__`; heads / fusion / decoders fall back to fresh init. The trainer logs `[trainer] <category>/<name>.pt missing — cold-starting from module init` so a missing checkpoint is never silent.
+
+`BranchTrainer` exposes the iteration / save helpers (`_iter_components`, `_load_all_components`, `_save_all_components`, `_save_best_components`); they all delegate to the free `iter_trainable_components` walker.
+
+The legacy `save_checkpoint` / `load_checkpoint` API (and the per-branch `<ckpt_dir>/<branch>/<head>.pt` shape, which silently lost the SegFormer backbone fine-tune) are gone. Don't reference them.
 
 ## Losses
 
@@ -163,17 +188,6 @@ same matching on a trained checkpoint and prints the aggregated table.
 python scripts/train_ground.py --config <cfg> --max-iters 1 --dry-run
 ```
 
-## What's wired today
-
-- `BranchTrainer` loop (DataLoader, optimizer, grad-clip, per-epoch checkpoints).
-- Phase dispatch (`run_phase` on each subclass).
-- Per-head checkpoint save/load.
-- Training-DB schema for active learning is owned by `review/training_db.py`.
-- Ground branch supervised path: `GroundBranch.compute_loss` (single sample) and
-  `compute_loss_batch` (batched) are both functional. Per-head losses (`curbs`,
-  `marking_line_detector`, `marking_line_classifier`, `marking_polygon_detector`,
-  `marking_polygon_classifier`) compute against rasterized BEV targets and produce gradients.
-
 ## Roadmap Tasks
 
 This section tracks training-loop work. See the [root README Roadmap](../../README.md#roadmap) for phase-level acceptance.
@@ -221,15 +235,20 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 ## What's wired today
 
-- `BranchTrainer` loop (DataLoader, optimizer, grad-clip, per-epoch checkpoints).
+- `BranchTrainer` loop (DataLoader, optimizer, grad-clip).
+- Trainable-component contract (PR-4): `Branch.named_components()` (yields backbone) + trainer's `top_level_components: dict[str, dict[str, nn.Module]]` (heads / fusion / decoders). Categorized save/load via `save_component` / `load_component` / `save_best` under `<ckpt_dir>/<category>/<name>.{pt,best.pt,json}`. Cold-start fallback per category (backbone → HF init, heads / fusion / decoders → fresh init). Replaces the legacy `<ckpt_dir>/<branch>/<head>.pt` shape that silently lost the SegFormer backbone fine-tune (regression test in `tests/training/`).
+- Iter-based termination: `max_iters` is the primary stop; `epochs` defaults to a high sentinel (`10_000`).
+- Tiered validation: `val_every_n_steps_subset` runs cheap subset val tagged under `val_subset/*`; `val_every_n_epochs` runs full val tagged under `val/*` and drives `.best.pt` via `track_best_metric` + `best_metric_mode`.
+- Periodic snapshot save: `save_every_n_steps` writes the latest `.pt` for every component without running val.
+- Composed config layout: `TrainerConfig.from_dict(training_cfg, max_iters_override=, dry_run_override=, loss_weights=)` builds from `configs/training.yaml > trainer:`; train scripts assemble `loss_weights` from each enabled head's `configs/heads/<head>.yaml > loss_weight`.
+- Train-time augmentation wired through [`AugmentedDataset`](../data/augmented_dataset.py) (built from `configs/training.yaml > augmentation.bev`); val/test stay raw.
 - Phase dispatch (`run_phase` on each subclass).
-- Per-head checkpoint save/load via `training.checkpoints.load_checkpoint`/`save_checkpoint`.
 - Training-DB schema for active learning is owned by `review/training_db.py`.
 - Ground branch supervised path: `GroundBranch.compute_loss_batch` runs one backbone forward per batch and computes per-head losses against rasterized BEV targets. Gradient flow verified on real 3DHD samples (3-iter smoke train, loss decreased: 1.94 → 1.62).
-- `BranchTrainer.fit()` calls `compute_loss_batch` (true-batched), consumes `loss_weights` from YAML, and logs per-head loss every `log_every_n_steps`.
-- Device + precision: `__init__` resolves `config.device` via `_resolve_device()` (`"auto"` → cuda when available else cpu) and calls `branch.to(self.device)` so the model lives where the data will arrive. Prints `[trainer] device=<...>` at startup so silent CPU fallback on a CUDA-capable box is visible. When `mixed_precision=True` and the device is cuda, `fit()` wraps the forward pass in `torch.amp.autocast("cuda", dtype=fp16)` and uses `GradScaler` for the backward — prints `[trainer] mixed_precision=fp16 (autocast on)` once.
-- TensorBoard: when `tensorboard_dir` is set, `__init__` builds a `SummaryWriter` under a timestamped subdirectory (prints `[tensorboard] writing to <path>`). `_log_train_step()` writes per-step `train/loss/total`, `train/loss/<head>`, and `train/lr` (every step — cheap, smoothing handled in the UI); stdout cadence stays gated by `log_every_n_steps`. `validate()`'s metrics dict is forwarded to TensorBoard once per validation epoch.
-- `BranchTrainer.validate()` uses `metrics.compute_per_sample_metrics()` (one helper that combines per-class + topology-edge matching with the `topology_<relation_type>` namespacing) so `evaluate.py` and the trainer's val loop share the exact same logic. Returns per-head val loss + per-`kind` precision/recall/F1 + per-`relation_type` topology edge metrics, averaged across the val set.
+- `BranchTrainer.fit()` calls `compute_loss_batch` (true-batched), consumes `loss_weights` from the assembled per-head dict, and logs per-head loss every `log_every_n_steps`.
+- Device + precision: `__init__` resolves `config.device` via `_resolve_device()` (`"auto"` → cuda when available else cpu) and calls `branch.to(self.device)` (plus every `top_level_components` module) so the model lives where the data will arrive. Prints `[trainer] device=<...>` at startup. When `mixed_precision=True` and the device is cuda, `fit()` wraps the forward pass in `torch.amp.autocast("cuda", dtype=fp16)` and uses `GradScaler` for the backward — prints `[trainer] mixed_precision=fp16 (autocast on)` once.
+- TensorBoard: when `tensorboard_dir` is set, `__init__` builds a `SummaryWriter` under a timestamped subdirectory (prints `[tensorboard] writing to <path>`). `_log_train_step()` writes per-step `train/loss/total`, `train/loss/<head>`, and `train/lr`; stdout cadence stays gated by `log_every_n_steps`. Validation metrics forward to TensorBoard once per validation pass under either `val/*` or `val_subset/*`.
+- `BranchTrainer.validate()` accepts `subset_size: int | None` and uses `metrics.compute_per_sample_metrics()` (the helper that combines per-class + topology-edge matching with the `topology_<relation_type>` namespacing) so `evaluate.py` and the trainer's val loop share the exact same logic. Returns per-head val loss + per-`kind` precision/recall/F1 + per-`relation_type` topology edge metrics.
 - MAE / weakly-supervised pre-training inner loops still raise `NotImplementedError` (Phase 1 tasks — slot in once the `forward_features` contract is stable).
 - Aerial branch `compute_loss` is `NotImplementedError` (Phase 4 task).
 - Per-class fine-tuner (`HeadFineTuner`) skeleton exists in `head_finetuner.py`; full implementation is Phase 7.

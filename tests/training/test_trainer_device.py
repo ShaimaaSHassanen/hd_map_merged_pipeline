@@ -7,25 +7,9 @@ in one test (``expected`` adapts to the host).
 from __future__ import annotations
 
 import torch
-from torch import nn
 
-from branches.base import Branch
-from data.sample import Sample
+from _fixtures import make_stub_branch
 from training.trainer_base import BranchTrainer, TrainerConfig
-
-
-class _StubBranch(Branch):
-    name = "stub"
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._param = nn.Parameter(torch.zeros(1))
-
-    def forward_features(self, sample: Sample) -> torch.Tensor:
-        return torch.zeros(1)
-
-    def compute_loss(self, sample: Sample):
-        return {"stub_head": torch.zeros((), requires_grad=True)}
 
 
 def test_explicit_cpu_and_auto_device_resolution():
@@ -34,7 +18,7 @@ def test_explicit_cpu_and_auto_device_resolution():
     Both modes must move the branch's parameters onto the chosen device — silent CPU fallback
     on a CUDA-capable box was the bug that motivated ``_resolve_device`` in the first place.
     """
-    cpu_branch = _StubBranch()
+    cpu_branch = make_stub_branch(head_name=None)
     cpu_trainer = BranchTrainer(
         branch=cpu_branch,
         train_dataset=[],
@@ -44,7 +28,7 @@ def test_explicit_cpu_and_auto_device_resolution():
     assert cpu_trainer.device.type == "cpu"
     assert next(cpu_branch.parameters()).device.type == "cpu"
 
-    auto_branch = _StubBranch()
+    auto_branch = make_stub_branch(head_name=None)
     auto_trainer = BranchTrainer(
         branch=auto_branch,
         train_dataset=[],

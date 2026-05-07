@@ -60,8 +60,14 @@ def test_mixed_precision_true_on_cpu_bypasses_autocast(tmp_path):
         ckpt_dir=tmp_path / "ckpt",
         log_every_n_steps=1,
     )
+    # PR-4: heads are top-level components — register the stub_head module via
+    # ``top_level_components`` so the trainer saves it under ``ckpt/heads/stub_head.pt``.
     trainer = BranchTrainer(
-        branch=branch, train_dataset=samples, val_dataset=None, config=cfg
+        branch=branch,
+        train_dataset=samples,
+        val_dataset=None,
+        config=cfg,
+        top_level_components={"heads": {"stub_head": branch.heads["stub_head"]}},
     )
     trainer.fit()  # must not raise
-    assert (tmp_path / "ckpt" / "stub" / "stub_head.pt").exists()
+    assert (tmp_path / "ckpt" / "heads" / "stub_head.pt").exists()

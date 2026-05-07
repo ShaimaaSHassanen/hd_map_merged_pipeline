@@ -52,7 +52,7 @@ PR-3b migrated all six heads to the top-level [`src/heads/`](../../heads/README.
 | `head:marking_polygon:classifier` | [src/heads/marking_polygon.py](../../heads/marking_polygon.py) | `MARKING_POLYGON` (with `attributes.kind`) | Per-class: `pedestrian_crossing`, `chevron`, 8 arrow types. |
 | `head:road_topology` | [src/heads/road_topology.py](../../heads/road_topology.py) | `RELATION` (lane successor / merge / split edges); also `LANE` centerlines as a side-output | Predicts road-region affinity + per-pixel heading from BEV; post-processes to lane centerlines + connectivity. **Acknowledged-weak baseline** — BEV alone can't reliably recover topology. Phase 3's OSM + trajectory channels are expected to lift this substantially. |
 
-`GroundBranch.__init__` accepts an `enabled_heads: list[str] | None` of top-level head registry keys (`head:<element_type>:<class>`); each is resolved via `registry.get_head` and instantiated into `self.heads[head.name]`. The runner usage path passes `enabled_heads=None` (heads live at top level under `configs/pipeline.yaml > heads:`); the trainer path lists the keys explicitly under `configs/training/train_ground.yaml > branch.enabled_heads`. The `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table is gone (PR-3c).
+`GroundBranch.__init__` accepts an `enabled_heads: list[str] | None` of top-level head registry keys (`head:<element_type>:<class>`); each is resolved via `registry.get_head` and instantiated into `self.heads[head.name]`. The runner usage path passes `enabled_heads=None` (heads live at top level under `configs/pipeline.yaml > heads:`); the trainer path lists the keys explicitly under `configs/branches/ground.yaml > enabled_heads:`, and per-head constructor kwargs / loss weights live in `configs/heads/<key_with_colons_as_underscores>.yaml`. The `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table is gone (PR-3c).
 
 ### Why `stop_line` is under the line classifier (not polygon)
 
@@ -66,15 +66,15 @@ The polygon dataset's stop_line is the only conversion of this kind today. To ad
 
 ## Configuration
 
-`GroundBranch` constructor params (passed via `configs/training/train_ground.yaml > branch.*` for trainer use; `configs/pipeline.yaml > heads:` is read top-level by the runner — see [pipeline/README.md](../../pipeline/README.md)):
+`GroundBranch` constructor params (passed via `configs/branches/ground.yaml` for trainer use; `configs/pipeline.yaml > heads:` is read top-level by the runner — see [pipeline/README.md](../../pipeline/README.md)):
 
 | Key | Default | Meaning |
 |---|---|---|
 | `name` | `ground_2_5d` | Branch registry name |
 | `backbone_variant` | `MiT-B2` | SegFormer encoder variant |
 | `bev_crop_size_px` | `1024` (= `BEV_SIZE_PX`) | Center-crop the loaded `(B, 3, 1024, 1024)` BEV to `(B, 3, S, S)` before the backbone forward, where `S = bev_crop_size_px`. `1024` = no crop (canonical Phase 0 spec, ±25.6 m field of view). Smaller values trade FOV for ~quadratically less self-attention memory (`512` ≈ ±12.8 m, ~4× cheaper). Resolution stays at 0.05 m/px regardless. **Model-architecture knob — changing it changes baseline numbers**, so the canonical Phase 0 anchor on a larger box should leave it at 1024. |
-| `enabled_heads` | `None` (runner) / explicit registry-key list (trainer) | When non-empty, each entry is a top-level registry key (`head:<element_type>:<class>`) instantiated into `self.heads`. The runner passes `None` because heads live at top level under `configs/pipeline.yaml > heads:`. |
-| `head_kwargs` | `{}` | `dict[head_key, dict]` — per-head constructor kwargs (e.g. `head:marking_line:classifier: {classes: [solid, dashed, stop_line]}`). |
+| `enabled_heads` | `None` (runner) / explicit registry-key list (trainer) | When non-empty, each entry is a top-level registry key (`head:<element_type>:<class>`) instantiated into `self.heads`. The runner passes `None` because heads live at top level under `configs/pipeline.yaml > heads:`. (Post-PR-4 the trainer path no longer goes through `GroundBranch.__init__` for head construction — `scripts/train_ground.py` instantiates heads directly from each `configs/heads/<head>.yaml` and registers them on the trainer's `top_level_components`.) |
+| `head_kwargs` | `{}` | `dict[head_key, dict]` — per-head constructor kwargs (e.g. `head:marking_line:classifier: {classes: [solid, dashed, stop_line]}`). Trainer path now reads these from `configs/heads/<head>.yaml > kwargs:` instead. |
 
 Per-class confidence thresholds live in `configs/pipeline.yaml > confidence.thresholds` keyed by `kind`. See [confidence/README.md](../../confidence/README.md).
 
@@ -114,8 +114,8 @@ Each classifier is a `PerClassClassifier` ([heads/_classifier.py](heads/_classif
 
 ```bash
 # 1. Add the class to the appropriate classifier's `classes` list under
-#    configs/training/train_ground.yaml > branch.head_kwargs (key
-#    `head:marking_line:classifier` or `head:marking_polygon:classifier`).
+#    configs/heads/marking_line_classifier.yaml > kwargs.classes (or
+#    configs/heads/marking_polygon_classifier.yaml).
 # 2. Add a per-class threshold to configs/pipeline.yaml > confidence.thresholds.
 # 3. (If needed) add a kind mapping to the dataset's taxonomy under loaders/taxonomies/.
 # 4. Fine-tune only the new class's classifier weights:

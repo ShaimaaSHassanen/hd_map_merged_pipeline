@@ -1,0 +1,3 @@
+# Stub for PR-7 / Phase 2 (learnable polyline decoder). Today the decoders are pass-through
+# — `src/fusion/decoders/polyline.py` returns existing mask-derived geometry. Phase 2 wires
+# learnable weights and this file fills in.

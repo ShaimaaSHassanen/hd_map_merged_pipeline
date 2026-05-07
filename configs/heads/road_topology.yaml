@@ -1,0 +1,12 @@
+# Road-topology head — registry key `head:road_topology`. See
+# `src/heads/road_topology.py::RoadTopologyHead`. Acknowledged-weak baseline — BEV alone
+# can't reliably recover lane topology. Phase 3's OSM + trajectory channels are the planned
+# lift. Down-weighted in the multi-task loss so it doesn't drown the per-class line/polygon
+# heads.
+
+loss_weight: 0.3
+kwargs:
+  affinity_threshold: 0.5
+  min_pixels: 200
+  endpoint_proximity_m: 5.0
+  heading_alignment_cos_min: 0.5

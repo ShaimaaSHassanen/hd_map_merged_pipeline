@@ -28,10 +28,10 @@ Each dataset config declares **one** CRS — the frame the dataset returns and t
 | Production — lat/lon at capture | not supported on disk | project to UTM at capture time, then pick the matching `BinTileSpec.utm_zone(...)` |
 
 ```yaml
-# configs/dataset/3dhd_cityscenes.yaml
+# configs/datasets/3dhd.yaml
 crs: "EPSG:32632"
 
-# configs/dataset/production.yaml (Qatar)
+# configs/datasets/production.yaml (Qatar)
 crs: "EPSG:32639"
 ```
 

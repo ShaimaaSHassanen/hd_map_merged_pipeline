@@ -17,6 +17,17 @@ Framework-level abstractions that everything else depends on. **No ML, no IO, no
 
 `MapElement` is sacrosanct — every branch head emits it, every exporter consumes it. Schema changes should go through the `schema-keeper` agent.
 
+## Config composition
+
+[config.py](config.py) — composable YAML loader for the per-component config layout under `configs/`.
+
+| Symbol | Purpose |
+|---|---|
+| `load_config(path)` | Load a YAML, recursively resolve `includes:`, return a plain `dict`. Files merge left-to-right via `OmegaConf.merge`; the including file's keys override every include. The `includes:` key is stripped from the result. `${oc.env:...}` interpolations resolve at the end. ~50-line subset of Hydra composition — by design |
+| `as_bool(v)` | Coerce a config value to `bool` with case-insensitive truthy/falsy spellings. Native `bool` passes through; strings (every `${oc.env:...}` interpolation produces a string) match against `"true"/"1"/"yes"/"on"` vs `"false"/"0"/"no"/"off"/""`. Defends against the `bool("false") == True` footgun |
+
+Used by every train script (`scripts/train_ground.py`, `scripts/train_aerial.py`) and `scripts/run_inference.py` (which reads `configs/pipeline.yaml`'s `includes:` block).
+
 ## Registries
 
 [registry.py](registry.py) exposes four decorators and a read-side accessor:

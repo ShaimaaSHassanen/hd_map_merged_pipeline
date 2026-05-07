@@ -64,10 +64,10 @@ the system prompt's "don't spawn agents unless asked" default for this project. 
 delegate to the relevant `*-author` agent BEFORE scaffolding new code; after any change
 touching ≥3 files run the **post-feature triad in two stages** — first `code-reuse-scout`
 alone (apply its refactors before Stage 2 so the API surface is settled), then `doc-keeper`
-+ `test-keeper` in parallel (so they document and pin the *final* surface, not soon-to-be-
-renamed symbols); consult `schema-keeper` before any `MapElement` / `ElementType` edit.
-A `UserPromptSubmit` hook in [.claude/settings.json](settings.json) re-injects this policy
-each turn so it stays in context.
++ `test-keeper` + `config-keeper` in parallel (so they document, pin, and config-sync the
+*final* surface, not soon-to-be-renamed symbols); consult `schema-keeper` before any
+`MapElement` / `ElementType` edit. A `UserPromptSubmit` hook in
+[.claude/settings.json](settings.json) re-injects this policy each turn so it stays in context.
 
 ## Where to look
 

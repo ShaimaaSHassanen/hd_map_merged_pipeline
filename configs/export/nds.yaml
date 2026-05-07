@@ -1,4 +1,12 @@
 # NDS exporter options.
+#
+# TODO(post-PR-4): wire `pipeline.runner.build_runner_from_config` to load this file and
+# pass kwargs to `NDSExporter.__init__`. The runner currently instantiates exporters with
+# no args, and `NDSExporter.__init__` itself takes no kwargs — every key below is
+# documentation-only. When the real binary NDS encoding lands, surface the relevant knobs
+# here AND extend the `NDSExporter` ctor + the runner's exporter-construction path in
+# lockstep.
+#
 # Currently a placeholder — emits a directory bundle with JSON shards per NDS layer. Replace
 # with real binary NDS encoding once the format mapping is finalized.
 

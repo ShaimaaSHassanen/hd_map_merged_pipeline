@@ -151,6 +151,17 @@ class BEVPerClassClassifierQueryHead(QueryHead):
             "PR-4 lifts loss computation into per-head dispatch."
         )
 
+    def named_subcomponents(self):
+        """Per-class layout: each ``nn.Conv2d`` becomes its own checkpoint file.
+
+        Phase-7 active-learning use case: re-train just one class's weights on review
+        feedback and ship the single-class delta as ``heads/<head_name>/<class_name>.pt``
+        without disturbing the others. Subcomponents exhaust the head's weights — there are
+        no shared layers in this architecture today (the classifier IS the per-class convs);
+        if a future variant adds shared layers it must yield them here too.
+        """
+        return self.classifier.named_class_modules()
+
 
 __all__ = [
     "BEVBinaryDetectorQueryHead",

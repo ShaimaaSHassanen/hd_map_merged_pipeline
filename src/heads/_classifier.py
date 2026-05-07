@@ -38,6 +38,15 @@ class PerClassClassifier(nn.Module):
     def class_names(self) -> list[str]:
         return list(self._heads.keys())
 
+    def named_class_modules(self):
+        """Yield ``(class_name, conv_module)`` pairs — independently-trainable per-class weights.
+
+        Used by the trainer's per-class checkpoint layout: each class is its own
+        ``nn.Conv2d`` and lands in ``<ckpt_dir>/heads/<head_name>/<class_name>.pt`` so
+        Phase 7's active-learning loop can ship a single-class update.
+        """
+        return iter(self._heads.items())
+
     def add_class(self, name: str) -> None:
         """Register a new per-class head with freshly-initialized weights.
 

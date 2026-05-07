@@ -12,6 +12,7 @@ The legacy ``Head`` / ``DetectorHead`` / ``ClassifierHead`` ABCs (and the
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import Iterator
 
 import torch
 from torch import nn
@@ -92,6 +93,24 @@ class QueryHead(nn.Module, ABC):
             )
         classifier.freeze_all_except(class_name)
 
+    def named_subcomponents(self) -> Iterator[tuple[str, nn.Module]]:
+        """Yield ``(sub_name, module)`` when the head has independently-checkpointable parts.
+
+        Default returns empty (single-file heads). Override on heads whose weight sets are
+        meant to round-trip independently — typically per-class classifier heads in the
+        detect-then-classify ground-marking architecture, where each class is its own
+        ``nn.Conv2d`` with no softmax coupling and Phase 7's active-learning loop wants to
+        ship a single class's update without touching the others.
+
+        **Contract**: when a head yields any subcomponents, the trainer saves *only* the
+        yielded submodules under ``<ckpt_dir>/heads/<head_name>/<sub_name>.pt`` and skips
+        writing the bundled ``<ckpt_dir>/heads/<head_name>.pt``. Submodules must
+        therefore exhaust the head's weight-bearing modules — a head with shared layers
+        before the per-class branches needs to yield those too, otherwise their weights
+        are silently lost on save / load.
+        """
+        return iter(())
+
 
 class Branch(nn.Module, ABC):
     """A detection branch — a per-modality feature extractor.
@@ -162,6 +181,23 @@ class Branch(nn.Module, ABC):
     @abstractmethod
     def compute_loss(self, sample: Sample) -> dict[str, torch.Tensor]:
         """Training path: per-head loss tensors keyed by head name (so trainers can weight them)."""
+
+    def named_components(self) -> Iterator[tuple[str, str, nn.Module]]:
+        """Yield ``(category, name, module)`` triples for each trainable component this branch owns.
+
+        PR-4's checkpoint contract: the trainer iterates this to know what to save / load
+        under ``checkpoints/<category>/<name>.pt``. Default implementation yields the
+        backbone (when present) under ``("backbones", self.name, self.backbone)``; concrete
+        branches with multiple parameter-bearing modules override.
+
+        Heads, fusion, and decoders are *not* owned by branches — they live at the trainer /
+        runner level under their own categories (``heads``, ``fusion``, ``decoders``) and are
+        registered via the trainer's ``top_level_components`` dict. See
+        :class:`training.trainer_base.BranchTrainer`.
+        """
+        backbone = getattr(self, "backbone", None)
+        if backbone is not None:
+            yield ("backbones", self.name, backbone)
 
 
 def resolve_owning_branch(head: QueryHead, branches: list[Branch]) -> Branch | None:

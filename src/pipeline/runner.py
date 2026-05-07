@@ -184,8 +184,53 @@ class PipelineRunner:
         return out
 
 
-def build_runner_from_config(cfg: dict) -> PipelineRunner:
-    """Construct a runner from a parsed YAML config dict — used by `scripts/run_inference.py`."""
+def _load_inference_checkpoints(
+    branches_list: list,
+    heads_list: list,
+    ckpt_dir: Path,
+) -> None:
+    """Cold-start-friendly checkpoint loading for the inference runner.
+
+    Walks the same per-component shape the trainer uses (``branch.named_components()`` for
+    backbones + per-head ``named_subcomponents()`` for per-class classifier subs + flat
+    layout for everything else). Missing ``.pt`` files log a one-line cold-start notice and
+    leave the module at its constructor-default state — exactly the active-learning seam
+    where you ship a single class's ``.pt`` and the rest stay fresh-init.
+    """
+    from training.checkpoints import load_component
+
+    def _try_load(module, *, category: str, name: str) -> None:
+        ok = load_component(module, ckpt_dir, category=category, name=name)
+        if ok:
+            log.info("loaded %s/%s.pt", category, name)
+        else:
+            log.warning("%s/%s.pt missing — cold-starting from module init", category, name)
+
+    for branch in branches_list:
+        for category, name, module in branch.named_components():
+            _try_load(module, category=category, name=name)
+
+    for head in heads_list:
+        head_name = getattr(head, "name", type(head).__name__)
+        subs = list(getattr(head, "named_subcomponents", lambda: iter(()))())
+        if subs:
+            for sub_name, sub_module in subs:
+                _try_load(sub_module, category="heads", name=f"{head_name}/{sub_name}")
+        else:
+            _try_load(head, category="heads", name=head_name)
+
+
+def build_runner_from_config(cfg: dict, *, ckpt_dir: Path | None = None) -> PipelineRunner:
+    """Construct a runner from a parsed YAML config dict — used by `scripts/run_inference.py`.
+
+    PR-4: when ``ckpt_dir`` is provided (or ``${HD_MAP_CHECKPOINT_DIR}`` is set in the env),
+    every constructed component (branch backbones + top-level heads, including per-class
+    classifier subcomponents) is loaded from ``<ckpt_dir>/<category>/<name>.pt``. Missing
+    files cold-start gracefully — Phase 7's mix-and-match deployment ("solid from yesterday,
+    stop_line from today") is just dropping the right ``.pt`` files into the directory.
+    """
+    import os
+
     from data.datasets.base import dataset_from_config
 
     # Trigger registry side-effects (branches and top-level heads).
@@ -209,6 +254,14 @@ def build_runner_from_config(cfg: dict) -> PipelineRunner:
     for head_key in cfg.get("heads", []):
         HeadCls = registry.get_head(head_key)
         head_instances.append(HeadCls())
+
+    # Resolve checkpoint directory: explicit arg → env var → None (no-op cold-start).
+    resolved_ckpt_dir = ckpt_dir
+    if resolved_ckpt_dir is None:
+        env_ckpt = os.environ.get("HD_MAP_CHECKPOINT_DIR")
+        resolved_ckpt_dir = Path(env_ckpt) if env_ckpt else None
+    if resolved_ckpt_dir is not None and resolved_ckpt_dir.exists():
+        _load_inference_checkpoints(branch_instances, head_instances, resolved_ckpt_dir)
 
     exporters = [registry.get_exporter(name)() for name in cfg.get("exporters", [])]
 

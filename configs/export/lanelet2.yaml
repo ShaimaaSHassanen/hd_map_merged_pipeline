@@ -1,4 +1,12 @@
 # Lanelet2 exporter options.
+#
+# TODO(post-PR-4): wire `pipeline.runner.build_runner_from_config` to load this file and
+# pass `source_crs` (and any future kwargs) to `Lanelet2Exporter.__init__`. The runner
+# currently instantiates exporters with no args (`registry.get_exporter(name)()`), so the
+# keys below are documentation-only until that wiring lands. The defaults baked into
+# `src/export/lanelet2.py` are used in the meantime — change those defaults if your
+# deployment differs from 3DHD's UTM32N.
+#
 # `source_crs` is the working CRS the pipeline runs in (UTM); the exporter projects to WGS84
 # at write time because Lanelet2 OSM-XML uses lat/lon nodes.
 

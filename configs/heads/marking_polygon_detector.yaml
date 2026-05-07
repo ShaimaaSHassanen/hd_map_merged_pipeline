@@ -1,0 +1,7 @@
+# Polygon-marking detector — registry key `head:marking_polygon:detector`. See
+# `src/heads/marking_polygon.py::MarkingPolygonDetectorHead`. Binary "any polygon-marking
+# pixel?" detector that gates the classifier's loss.
+
+loss_weight: 1.0
+kwargs:
+  min_pixels: 80

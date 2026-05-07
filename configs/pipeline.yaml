@@ -1,32 +1,21 @@
-# End-to-end pipeline configuration consumed by `scripts/run_inference.py`.
-# Override at the CLI with Hydra-style dotted keys, e.g.
-#   python scripts/run_inference.py --config configs/pipeline.yaml dataset.split=test
-#
-# `skip_branch_inference: true` lets the foundation smoke test produce empty exports without
-# hitting NotImplementedError in branch.forward(). Flip to false once branches are implemented.
+# Inference pipeline — composed by `scripts/run_inference.py` via `core.config.load_config`.
+# `includes` are merged left-to-right; the file's own keys override every include.
 
+includes:
+  - datasets/3dhd.yaml
+
+# Dataset overrides for inference (split=test by default).
 dataset:
-  name: three_dhd
-  root: ${oc.env:HD_MAP_DATASET_ROOT}
   split: test
-  crs: "EPSG:32632"
-  pose_min_spacing_m: 2.0
-  voxel_size_m: 0.4
-  max_points_per_voxel: 100
-  bin_scale: 1000.0
-  bin_offset_x: 500000.0
-  bin_offset_y: 5000000.0
-  bin_offset_z: 0.0
 
+# Branches the runner instantiates. Architecture params live in `branches/<branch>.yaml`;
+# the runner only needs the registry name here.
 branches:
   - name: ground_2_5d
   - name: aerial_3d
 
-# PR-3c: heads live at top level (not nested under ``branches[].enabled_heads``).
-# Each entry is a registry key (``head:<element_type>:<class>``); the head's own
-# ``attend_to`` declares which branches' features it consumes.
-# Aerial-only heads (traffic_sign, pole, construction) will be added once their
-# QueryHead-based equivalents land in Phase 4.
+# Top-level head registry keys. Each head's own `attend_to` declares which branches' features
+# it consumes. Aerial-only heads (traffic_sign, pole, construction) land in Phase 4.
 heads:
   - head:curb
   - head:marking_line:detector
@@ -37,8 +26,8 @@ heads:
 exporters: [lanelet2, nds]
 
 # Confidence thresholds. Lookup precedence per element:
-#   1. thresholds[attributes.kind]   (per-class — preferred)
-#   2. thresholds[element_type]      (per-shape fallback)
+#   1. thresholds[attributes.kind]    (per-class — preferred)
+#   2. thresholds[element_type]       (per-shape fallback)
 #   3. default
 # Per-class thresholds are placeholders to be tuned post-training.
 confidence:
@@ -75,4 +64,4 @@ fusion:
   distance_threshold_m: 0.5
 
 out_dir: outputs/run_001
-skip_branch_inference: true  # flip to false when branches are implemented
+skip_branch_inference: true   # flip to false once branches are implemented

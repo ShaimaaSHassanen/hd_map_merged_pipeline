@@ -1,58 +1,21 @@
-# Ground branch (2.5D BEV) configuration.
-#
-# Detect-then-classify architecture. Each enabled head is instantiated by GroundBranch.__init__;
-# the rest stay registered but inactive. The two `*_classifier` heads accept a `classes` list
-# defining their per-class binary heads (independent weights, no softmax coupling).
+# Ground branch (2.5D BEV) — `ground_2_5d`, modality `ground`. Architecture parameters +
+# the registry-key list of heads it dispatches over. Per-head architecture / kwargs / loss
+# weights live one-file-per-head under `configs/heads/<head_name>.yaml`. The training script
+# composes this with `configs/training.yaml`, `configs/datasets/3dhd.yaml`, and each
+# enabled head's config.
 
-name: ground_2_5d
-backbone_variant: MiT-B2
+name: ground_2_5d                # registry name
+backbone_variant: MiT-B2         # smaller variants (MiT-B0, MiT-B1) trade accuracy for memory
+bev_crop_size_px: 1024           # 1024 = canonical Phase 0 (no crop, ±25.6 m FOV); smaller = OOM-tuned
+backbone_pretrained: true        # ImageNet-pretrained init via HuggingFace; false for fresh init
 
+# Heads dispatched against ground features. Each entry is a registry key as it appears in
+# `@register_head(...)` under `src/heads/`. Per-head architecture / loss_weight live in
+# `configs/heads/<key_with_colons_as_underscores>.yaml`.
 enabled_heads:
-  - curbs
-  - marking_line_detector
-  - marking_line_classifier
-  - marking_polygon_detector
-  - marking_polygon_classifier
-  - road_topology
-
-heads:
-  # `min_pixels` is the connected-component pixel threshold used by `elements_from_mask` —
-  # detections smaller than this are dropped during inference. Tune per-class after training:
-  # too low → fragments / noise dominate; too high → small instances get missed.
-  curbs:
-    enabled: true
-    min_pixels: 200
-  marking_line_detector:
-    enabled: true
-    min_pixels: 80
-  marking_line_classifier:
-    enabled: true
-    min_pixels: 40
-    classes: [solid, dashed, stop_line]
-  marking_polygon_detector:
-    enabled: true
-    min_pixels: 80
-  marking_polygon_classifier:
-    enabled: true
-    min_pixels: 40
-    classes:
-      - pedestrian_crossing
-      - chevron
-      - arrow_left
-      - arrow_straight
-      - arrow_right
-      - arrow_straight_left
-      - arrow_straight_right
-      - arrow_deflection_left
-      - arrow_deflection_right
-      - arrow_left_right
-  # Acknowledged-weak baseline (Phase 0). BEV alone can't reliably recover lane topology;
-  # Phase 2's OSM + trajectory channels are the planned lift. The head is registered, has
-  # gradient flow, and emits a non-empty (possibly nonsense) RELATION list per the Phase 0
-  # acceptance criteria.
-  road_topology:
-    enabled: true
-    affinity_threshold: 0.5
-    min_pixels: 200
-    endpoint_proximity_m: 5.0
-    heading_alignment_cos_min: 0.5
+  - head:curb
+  - head:marking_line:detector
+  - head:marking_line:classifier
+  - head:marking_polygon:detector
+  - head:marking_polygon:classifier
+  - head:road_topology

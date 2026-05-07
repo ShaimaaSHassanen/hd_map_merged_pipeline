@@ -1,18 +1,17 @@
-# Aerial branch (3D PC) configuration.
+# Aerial branch (3D LiDAR voxel grid) — `aerial_3d`, modality `aerial`. Architecture
+# parameters + heads it dispatches over. Phase 4 lands the real implementation; today the
+# branch's `forward_features` raises `NotImplementedError` and the `enabled_heads` list is
+# empty pending the head migration to `src/heads/` (Phase 4).
+#
+# Note: `voxel_size_m` and `max_points_per_voxel` are dataset-side config (see
+# `configs/datasets/3dhd.yaml`), NOT branch-side — the voxelizer runs in the dataset
+# adapter. `AerialBranch.__init__` doesn't accept them; passing them via the branch
+# kwargs path would raise `TypeError`.
 
 name: aerial_3d
-voxel_size_m: 0.4
-max_points_per_voxel: 100
 
-enabled_heads:
-  - traffic_sign
-  - pole
-  - construction
-
-heads:
-  traffic_sign:
-    enabled: true
-  pole:
-    enabled: true
-  construction:
-    enabled: true
+# Heads will be migrated to top-level `head:<element_type>:<class>` keys when Phase 4 wires
+# `AerialBranch.forward_features`. Until then, the legacy aerial heads remain registered
+# under `branches/aerial/heads/` with `aerial_3d:<head_name>` keys, but the trainer doesn't
+# instantiate them (the branch is stubbed). Leave empty for Phase 1.
+enabled_heads: []

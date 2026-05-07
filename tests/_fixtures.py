@@ -102,4 +102,78 @@ def y_junction_sample(*, full_bev: bool = False) -> Sample:
     )
 
 
-__all__ = ["empty_pc", "pose", "y_junction_sample"]
+def make_stub_branch(
+    *,
+    name: str = "stub",
+    requires: list[str] | None = None,
+    head_name: str | None = "stub_head",
+    head_module: "torch.nn.Module | None" = None,
+    forward_override=None,
+    compute_loss_batch_value: float | None = None,
+):
+    """Build a minimal stub ``Branch`` for trainer / dispatch tests.
+
+    Replaces the 5+ near-identical ``_StubBranch`` definitions across
+    ``tests/training/test_trainer_*.py`` and ``tests/branches/test_branch_requires.py``.
+
+    Knobs (all optional):
+    - ``name`` — registry-style branch name (default ``"stub"``).
+    - ``requires`` — sets ``Branch.requires`` per-instance for
+      ``test_branch_requires.py``-style tests.
+    - ``head_name`` — register a single head into ``branch.heads`` under this key. Pass
+      ``None`` to skip (zero-head branch).
+    - ``head_module`` — the actual head module. Defaults to ``nn.Linear(1, 1)`` if a
+      ``head_name`` is given. Use ``nn.Parameter(torch.zeros(1))`` style if a particular
+      test wants minimal params.
+    - ``forward_override`` — callable ``(self, sample) -> list[MapElement]``. Replaces the
+      default ``forward`` (which returns ``[]``) — used by tests that need a "perfect
+      detector" stub returning ``sample.gt_elements``.
+    - ``compute_loss_batch_value`` — when set, ``compute_loss_batch`` returns
+      ``{head_name: torch.zeros(()) + value}`` (constant scalar). Used by validate-tests
+      that need a non-degenerate loss path.
+    """
+    import torch
+    from torch import nn
+
+    from branches.base import Branch
+
+    class _StubBranch(Branch):
+        pass
+
+    _StubBranch.name = name
+    if requires is not None:
+        _StubBranch.requires = list(requires)
+
+    def _init(self) -> None:
+        Branch.__init__(self)
+        self._param = nn.Parameter(torch.zeros(1))
+        if head_name is not None:
+            self.heads[head_name] = head_module if head_module is not None else nn.Linear(1, 1)
+
+    def _forward_features(self, sample):
+        return torch.zeros(1)
+
+    def _compute_loss(self, sample):
+        return {}
+
+    def _compute_loss_batch(self, samples):
+        v = compute_loss_batch_value or 0.0
+        return {head_name or "loss": torch.zeros((), requires_grad=True) + v}
+
+    _StubBranch.__init__ = _init
+    _StubBranch.forward_features = _forward_features
+    _StubBranch.compute_loss = _compute_loss
+    if forward_override is not None:
+        _StubBranch.forward = forward_override
+    if compute_loss_batch_value is not None or head_name is not None:
+        _StubBranch.compute_loss_batch = _compute_loss_batch
+
+    # ``ABCMeta`` computes ``__abstractmethods__`` at class-definition time. Methods we
+    # bolt on post-hoc don't update that set, so the class stays uninstantiable. Clear it
+    # explicitly — every abstract slot has a concrete override above.
+    _StubBranch.__abstractmethods__ = frozenset()
+
+    return _StubBranch()
+
+
+__all__ = ["empty_pc", "make_stub_branch", "pose", "y_junction_sample"]

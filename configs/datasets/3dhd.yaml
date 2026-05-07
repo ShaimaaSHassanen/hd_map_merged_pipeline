@@ -1,0 +1,38 @@
+# 3DHD CityScenes — full HD map + GT labels (training/dev mode).
+# Used by `scripts/prepare_dataset.py`, `scripts/train.py`, `scripts/pretrain_*.py`, and
+# inference when `--dataset three_dhd` is passed. The `split` field is supplied at runtime
+# (typically `train` for training, `val` for validation, `test` for inference). Per-split
+# YAML duplicates are intentionally avoided — the only thing that varies between splits
+# is `split:`, which the train script sets directly.
+#
+# `enable_*` flags are auto-derived from `Branch.requires` (PR-1 mechanism — see
+# `src/training/trainer_base.py::apply_requires_to_dataset_configs`). Don't set them here.
+#
+# Wrapped under a `dataset:` key so this file can be `includes:`-merged into pipeline.yaml
+# without colliding with top-level keys; consumers always dereference `cfg["dataset"]`.
+
+dataset:
+  name: three_dhd
+  root: ${oc.env:HD_MAP_DATASET_ROOT}
+  crs: "EPSG:32632"           # UTM32N — Hamburg, Germany (3DHD's native frame)
+  pose_min_spacing_m: 2.0     # 3DHDNet §III-C
+  voxel_size_m: 0.4
+  max_points_per_voxel: 100
+
+  # .bin tile coordinate scaling (3DHD defaults)
+  bin_scale: 1000.0
+  bin_offset_x: 500000.0
+  bin_offset_y: 5000000.0
+  bin_offset_z: 0.0
+
+  # VRF crop extents (3DHDNet §III-C)
+  crop:
+    x_min: -10.0
+    x_max: 50.8
+    y_min: -20.0
+    y_max: 20.0
+    z_min: -2.0
+    z_max: 7.6
+
+  # Bounded LRU tile cache — each .bin tile is ~100 MB; 24 caps the cache at ~2.4 GB.
+  tile_cache_size: 24

@@ -15,6 +15,7 @@ intended way work gets done here — not optional decoration.
 | `roadmap-tracker` | Forward-looking phase-status audit — picks the next PR. Run before planning a new feature. |
 | `doc-keeper` | After code changes — sync section READMEs, CLAUDE.md, and `.claude/{agents,commands}/` for drift. |
 | `test-keeper` | After code changes — write/update tests to match new code. |
+| `config-keeper` | After code changes that add / remove / rename a configurable knob — sync the `configs/` tree (kill dead keys, surface missing keys, validate `includes:` chains). |
 | `code-reuse-scout` | After any change touching ≥3 files or adding a new module — find duplicate logic + extraction opportunities (read-only). |
 | `schema-keeper` | BEFORE editing `MapElement` / `ElementType` / on-disk JSON schemas — maps blast radius. |
 | `dataset-explorer` | When the user wants to inspect a dataset on disk (counts, distributions, integrity). |
@@ -38,10 +39,13 @@ THIS project, the agents are the work pattern.
    when the refactor lands. Stage 1's job is to *settle the API surface* before anyone
    describes or pins it.
 
-   **Stage 2 (parallel, single message, two Agent calls)** — once the surface is settled:
+   **Stage 2 (parallel, single message, three Agent calls)** — once the surface is settled:
    - `doc-keeper` (sync READMEs + .claude/ docs)
    - `test-keeper` (cover new code with tests, including regression tests for any bugs
      fixed in Stage 1)
+   - `config-keeper` (sync configs/ tree if any configurable knob was added / removed /
+     renamed; can be skipped when the change is purely internal and touches no config-driven
+     knobs)
 
    Do all of this BEFORE reporting the task done. Stage 2 runs in parallel so it's fast;
    Stage 1 must run first.

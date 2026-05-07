@@ -24,6 +24,7 @@ class Branch(nn.Module):
     def forward_features(self, sample: Sample) -> Tensor: ...             # ABSTRACT — native-space features
     def forward(self, sample: Sample) -> list[MapElement]: ...            # transitional shim — used by trainer.validate; PR-5 retires
     def compute_loss(self, sample: Sample) -> dict[str, Tensor]: ...      # training
+    def named_components(self) -> Iterator[tuple[str, str, nn.Module]]: ...  # PR-4 trainable-component contract
 
 class QueryHead(nn.Module):                                               # only head ABC after PR-3c
     name: str
@@ -72,6 +73,14 @@ hard-fails with `ValueError` if any required field arrived empty (via `Sample.ha
 so a misconfigured run aborts before the first batch instead of silently feeding zero-tensors
 into autograd.
 
+### `Branch.named_components` — trainable-component contract
+
+PR-4 (landed) added `named_components()` on the ABC. Yields `(category, name, module)` triples for every trainable component a branch *owns* — today just the backbone. The default impl yields `("backbones", self.name, self.backbone)` when `self.backbone` exists; concrete branches with multiple parameter-bearing modules override.
+
+Heads, fusion, and decoders are **not** owned by branches — they're top-level and live in the trainer's `top_level_components: dict[str, dict[str, nn.Module]]`. `training.trainer_base.iter_trainable_components(branch, top_level_components)` is the shared walk both the trainer and non-trainer callers (eval, export, future per-component freeze) use. Saved checkpoints land at `<ckpt_dir>/<category>/<name>.{pt,best.pt,json}`. See [training/README.md#checkpoint-conventions](../training/README.md#checkpoint-conventions).
+
+The pre-PR-4 `<ckpt_dir>/<branch>/<head>.pt` layout silently dropped the SegFormer backbone fine-tune (the backbone wasn't in the saved set); PR-4 fixed that and the regression test pins it.
+
 ## Conventions
 
 1. **Heads are one-per-file.** Each new head lives at [`src/heads/<head_name>.py`](../heads/README.md) and registers itself with `@register_head("head:<element_type>:<class>")`. (PR-3c retired the legacy `<branch>:<head_name>` keys + the back-compat shims under `branches/ground/heads/`.)
@@ -90,9 +99,10 @@ Manually, the steps are:
 2. Create `src/heads/<head>.py`. Subclass `QueryHead` (or one of the BEV bases in [src/heads/_bev_bases.py](../heads/_bev_bases.py)). Implement `forward_inference(features_per_branch, sample)` and `compute_loss(features_per_branch, sample)`. Set `attend_to` to the modality aliases the head's queries should cross-attend to.
 3. Decorate the class with `@register_head("head:<element_type>:<class>")`.
 4. Import the new module from `src/heads/__init__.py` so the registry sees it on package import.
-5. Add the head's registry key (`head:<element_type>:<class>`) to the top-level `heads:` list in `configs/pipeline.yaml` (runner) and to `branch.enabled_heads` in `configs/training/train_<branch>.yaml` (trainer).
-6. Add a confidence threshold under `configs/pipeline.yaml > confidence.thresholds.<element_type>`.
-7. Update the head list in this README's branch table and in [src/heads/README.md](../heads/README.md).
+5. Add the head's registry key (`head:<element_type>:<class>`) to the top-level `heads:` list in `configs/pipeline.yaml` (runner) and to `enabled_heads:` in `configs/branches/<branch>.yaml` (trainer).
+6. Create `configs/heads/<key_with_colons_as_underscores>.yaml` with the head's `loss_weight` and constructor `kwargs`.
+7. Add a confidence threshold under `configs/pipeline.yaml > confidence.thresholds.<element_type>`.
+8. Update the head list in this README's branch table and in [src/heads/README.md](../heads/README.md).
 
 ## Roadmap Tasks
 
@@ -119,7 +129,7 @@ The "heads belong to a branch" model is wrong for multi-modal detection. A lane-
 | **Delete `branches/ground/heads/`** — directory + all contents (`base.py`, `_classifier.py`, `curbs.py`, `marking_line.py`, `marking_polygon.py`, `road_topology.py`). | ✅ | PR-3c (landed) deleted the directory; `src/heads/` is the only home. | `branches/ground/README.md` Phase 1 |
 | **Branch ABC: `forward_features(sample) -> Tensor`** — replaces per-branch `forward(sample)` as the abstract method. Each branch returns its native-space features; the inherited default `Branch.forward()` dispatches those features to every registered head's `forward_inference`. Ground branch implements first; aerial / camera follow in Phase 4. | ✅ | `Branch.forward_features` is the new abstract method; default `Branch.forward()` calls it once + iterates `self.heads`. `GroundBranch.forward_features(sample)` (single) + `forward_features_batch(samples)` (batched) return `(B, C, S, S)` post-decoder; aerial branch raises `NotImplementedError` in `forward_features` (Phase 4). Covered by `tests/branches/test_ground_forward_features.py` (4 tests: single shape, batched shape, golden parity vs manual feature + per-head dispatch, single-vs-batched feature parity). | `branches/ground/README.md` Phase 1 |
 | **`Branch.requires: list[str]`** — each branch class declares which `Sample` fields it needs (`"bev_image"`, `"voxel_grid"`, `"camera_frames"`). `scripts/train_*.py` translate this list via `training.trainer_base.dataset_flags_from_requires` and overwrite the dataset YAML's `enable_*` flags before instantiation. `BranchTrainer.fit()` validates the first training sample against `branch.requires` (using `Sample.has_field`) — a missing field raises a clear `ValueError` instead of silently emitting empty data and failing later in autograd. Ground branch declares `["bev_image"]`; aerial declares `["voxel_grid"]` (full forward lit up in Phase 4); camera will declare `["camera_frames"]` in Phase 4. | ✅ | Trainer with `branch=ground_2_5d` against `enable_point_cloud: false` succeeds; trainer instantiated with a deliberately-disabled BEV / voxel grid raises `ValueError: branch '<name>' requires [...] but DatasetConfig has the matching enable_* flag disabled`. Covered by `tests/branches/test_branch_requires.py` (13 tests: happy path, error path, `Sample.has_field` semantics). | `data/README.md`, `training/README.md` |
-| **Update head registry naming** — keys become `head:<element_type>:<class>` rather than `<branch>:<head>`. E.g. `head:lane_marking:solid` instead of `ground_2_5d:marking_line_classifier:solid`. | ✅ | PR-3c (landed) — `configs/training/train_ground.yaml > branch.enabled_heads` and `configs/pipeline.yaml > heads:` use the `head:<element_type>:<class>` keys directly. The legacy `<branch>:<head>` keys + the `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table on `GroundBranch` are gone. | `core/registry.py` (no API change, just key conventions) |
+| **Update head registry naming** — keys become `head:<element_type>:<class>` rather than `<branch>:<head>`. E.g. `head:lane_marking:solid` instead of `ground_2_5d:marking_line_classifier:solid`. | ✅ | PR-3c (landed) — `configs/branches/ground.yaml > enabled_heads:` and `configs/pipeline.yaml > heads:` use the `head:<element_type>:<class>` keys directly (path was `configs/training/train_ground.yaml` pre-PR-4). The legacy `<branch>:<head>` keys + the `_LEGACY_HEAD_NAME_TO_NEW_KEY` translation table on `GroundBranch` are gone. | `core/registry.py` (no API change, just key conventions) |
 
 ### Phase 4 — Aerial + Camera branches plug into the scaffold
 

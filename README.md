@@ -121,14 +121,13 @@ The data layer abstracts both modes behind a single `Sample` schema — branches
   HD_MAP_MIXED_PRECISION=true       # fp16 autocast — halves activation memory
   ```
 
-  **Model-architecture settings** in [configs/training/train_ground.yaml](configs/training/train_ground.yaml) (these change baseline numbers, so edit here, not in `.env`):
+  **Model-architecture settings** in [configs/branches/ground.yaml](configs/branches/ground.yaml) (these change baseline numbers, so edit here, not in `.env`):
   ```yaml
-  branch:
-    backbone_variant: MiT-B0     # was MiT-B2 — ~1.2 GB smaller activations
-    bev_crop_size_px: 512        # was 1024 — ~4× less self-attention memory; ±12.8 m FOV
-  trainer:
-    batch_size: 1
+  # configs/branches/ground.yaml
+  backbone_variant: MiT-B0     # was MiT-B2 — ~1.2 GB smaller activations
+  bev_crop_size_px: 512        # was 1024 — ~4× less self-attention memory; ±12.8 m FOV
   ```
+  …and `batch_size: 1` under `trainer:` in [configs/training.yaml](configs/training.yaml).
 
   Gradient checkpointing on the encoder is **always on** — no knob needed; it's free memory at a small compute cost and has zero impact on baseline numbers. If still tight, run training from a TTY (`sudo systemctl stop gdm`) to free the ~2 GB the desktop session takes. **Note**: any non-default `backbone_variant` / `bev_crop_size_px` values mean the resulting F1 numbers are *not* the canonical Phase 0 baseline — keep them as a separate experimental config and re-run with the defaults on a larger box for the apples-to-apples anchor.
 - **Ampere or newer** — bump `batch_size` to 2 or 4 and consider switching `mixed_precision` to bf16 in the trainer (currently fp16 for Pascal compatibility).
@@ -144,31 +143,115 @@ The full dataset isn't required to run tests (`pytest -q`) or smoke the training
 
 ## Quickstart
 
+Three stages: **Setup** (one-time), **Training** (iterate per branch), **Inference** (deploy / evaluate).
+
+### Setup
+
 ```bash
-# 1. Create env (conda)
+# 1. Create env (conda — no pip install path)
 conda env create -f environment.yml
 conda activate hdmp
 
-# 2. Configure dataset paths
+# 2. Configure paths via .env (HD_MAP_DATASET_ROOT, HD_MAP_CHECKPOINT_DIR, HD_MAP_LOG_DIR, etc.)
 cp .env.example .env
 $EDITOR .env
 
-# 3. Sanity-check the data layer
-python scripts/prepare_dataset.py --config configs/dataset/3dhd_cityscenes.yaml --limit 5
+# 3. Sanity-check the data layer (verifies tile loading + BEV + voxelization on 5 samples)
+python scripts/prepare_dataset.py --config configs/datasets/3dhd.yaml --limit 5
+```
 
-# 4. Train a branch end-to-end on the 3DHD train split
-python scripts/train_ground.py --config configs/training/train_ground.yaml
-python scripts/train_aerial.py --config configs/training/train_aerial.yaml
+### Training
 
-# 5. Watch training live in TensorBoard (separate terminal, while step 4 runs)
+Two scripts:
+
+- **`scripts/train.py`** — unified supervised training. Branches no longer own heads (PR-3c), so the supervised path is shared across modalities. `--branch <ground|aerial>` selects which one runs.
+- **`scripts/pretrain_<branch>.py`** — branch-specific pre-training curricula that don't fit the unified shape (MAE on unlabeled BEV crops for ground; KD distillation for aerial — these have per-branch optimizer schedules and different loss surfaces).
+
+Each script composes its effective config from `configs/training.yaml` (shared trainer defaults + augmentation) + `configs/branches/<branch>.yaml` (architecture + `enabled_heads` registry-key list) + `configs/datasets/3dhd.yaml` (dataset properties; `split` set to `train`/`val` at runtime) + per-head `configs/heads/<head_name>.yaml` (loss_weight + kwargs). The shared composition lives in `src/training/setup.py::build_trainer` — both `train.py` and `pretrain_*.py` call it.
+
+```bash
+# Branch-specific pre-training curricula (run before supervised training).
+python scripts/pretrain_ground.py --phase mae --max-iters 20000
+python scripts/pretrain_ground.py --phase weakly_supervised --max-iters 30000
+python scripts/pretrain_aerial.py --phase distill --max-iters 30000
+
+# Supervised training, ground branch. Runs until trainer.max_iters (set per-run via CLI or
+# configs/training.yaml). epochs defaults to a high sentinel (10 000) so iter-based
+# termination dominates.
+python scripts/train.py --branch ground --max-iters 50000
+
+# Supervised training, aerial branch — Phase 4 wires up forward_features; today this is a
+# smoke-only path.
+python scripts/train.py --branch aerial --dry-run
+
+# Resume training: rerun the same command. `_load_all_components` auto-loads what's
+# already in $HD_MAP_CHECKPOINT_DIR; missing components cold-start from module init.
+python scripts/train.py --branch ground --max-iters 50000
+
+# Watch live in TensorBoard (separate terminal). See §"TensorBoard logging" for the scalar tags.
 tensorboard --logdir ${HD_MAP_LOG_DIR:-./logs}
-# Then open http://localhost:6006 — see step §"TensorBoard logging" below for the scalar tags.
+```
 
-# 6. Run inference and emit Lanelet2 + NDS
-python scripts/run_inference.py --dataset three_dhd  --split test --out outputs/run_001
-python scripts/run_inference.py --dataset production --data-root /path/to/prod --out outputs/run_002
+**Checkpoint layout** (lands under `$HD_MAP_CHECKPOINT_DIR`, default `./checkpoints`):
 
-# 7. Re-ingest reviewed low-confidence elements
+```
+checkpoints/
+├── backbones/
+│   ├── ground_2_5d.pt          ← latest snapshot (overwritten on save)
+│   ├── ground_2_5d.best.pt     ← snapshot from the best val/f1/macro so far
+│   └── ground_2_5d.json        ← metadata sibling: {step, epoch, saved_at, ...}
+└── heads/
+    ├── curbs.pt                ← single-class head: flat layout
+    ├── road_topology.pt
+    ├── marking_line_detector.pt
+    ├── marking_line_classifier/   ← per-class classifier head: subdirectory per class
+    │   ├── solid.pt
+    │   ├── dashed.pt
+    │   └── stop_line.pt
+    └── marking_polygon_classifier/
+        ├── pedestrian_crossing.pt
+        ├── chevron.pt
+        └── ...
+```
+
+Per-class subdirectories are the key seam for the active-learning loop: re-train one class on review-fed data, ship just that single `.pt` file, leave the rest untouched.
+
+### Inference
+
+```bash
+# Default: load checkpoints from $HD_MAP_CHECKPOINT_DIR (or ./checkpoints), 3DHD test split,
+# emit Lanelet2 + NDS to outputs/run_001 + a review queue for low-confidence elements.
+python scripts/run_inference.py --config configs/pipeline.yaml --out outputs/run_001
+
+# Pick a specific training run's checkpoints.
+python scripts/run_inference.py \
+    --config configs/pipeline.yaml \
+    --checkpoint-dir outputs/run_2026-05-07/checkpoints \
+    --out outputs/run_002
+
+# Production data (no GT, just predictions).
+python scripts/run_inference.py \
+    --dataset production --data-root /path/to/prod \
+    --out outputs/run_003
+
+# Mix-and-match per-class checkpoints (active-learning workflow): assemble a checkpoint
+# directory by hand, point inference at it. Missing files cold-start.
+mkdir -p inference_ckpts/{backbones,heads/marking_line_classifier}
+cp last_week/backbones/ground_2_5d.pt                         inference_ckpts/backbones/
+cp last_week/heads/curbs.pt                                   inference_ckpts/heads/
+cp last_week/heads/marking_line_detector.pt                   inference_ckpts/heads/
+cp run_A/heads/marking_line_classifier/solid.pt               inference_ckpts/heads/marking_line_classifier/
+cp today/heads/marking_line_classifier/dashed.pt              inference_ckpts/heads/marking_line_classifier/
+cp today/heads/marking_line_classifier/stop_line.pt           inference_ckpts/heads/marking_line_classifier/
+python scripts/run_inference.py --config configs/pipeline.yaml --checkpoint-dir inference_ckpts/
+
+# Smoke run: cap at 5 samples (no real exports written).
+python scripts/run_inference.py --config configs/pipeline.yaml --max-samples 5
+```
+
+**Active-learning loop close**: re-ingest reviewed low-confidence elements back into the training database for the next per-class fine-tune.
+
+```bash
 python scripts/ingest_review.py --reviewed outputs/run_001/review/reviewed.jsonl
 ```
 
@@ -188,15 +271,18 @@ Scalar tags emitted per run:
 | `train/loss/total` | every step | Weighted sum of all per-head losses (the optimization target) |
 | `train/loss/<head>` | every step | Per-head loss component, e.g. `train/loss/curbs`, `train/loss/road_topology` |
 | `train/lr` | every step | Current learning rate |
-| `val/val_loss/<head>` | every epoch | Per-head loss on the val split |
-| `val/val_pr/<kind>` / `val_re/<kind>` / `val_f1/<kind>` | every epoch | Per-`kind` precision / recall / F1 (e.g. `val_f1/solid`, `val_f1/pedestrian_crossing`) — same numbers that go into the baseline doc tables |
-| `val/val_pr/topology_<relation_type>` etc. | every epoch | Topology-edge metrics, namespaced under `topology_<relation_type>` so they don't collide with per-class kinds |
-| `val/val_f1/macro` | every epoch | Mean F1 across all per-`kind` line/polygon/curb metrics — single summary scalar, easiest knob to watch for regressions over epochs |
-| `val/val_f1/topology_macro` | every epoch | Mean F1 across topology relation_types — separate from `macro` so the weak-baseline topology score doesn't drag the overall summary down |
-| `val/val_gt_count/<kind>` | every epoch | GT element count per `kind` on the val split (e.g. `val_gt_count/solid`). Mirrors the GT-count column of the baseline doc tables — useful when an F1 of 0 turns out to be "no GT in the val split" rather than a bug. |
+| `val/val_loss/<head>` | per full-val pass | Per-head loss on the val split |
+| `val/val_pr/<kind>` / `val_re/<kind>` / `val_f1/<kind>` | per full-val pass | Per-`kind` precision / recall / F1 (e.g. `val_f1/solid`, `val_f1/pedestrian_crossing`) — same numbers that go into the baseline doc tables |
+| `val/val_pr/topology_<relation_type>` etc. | per full-val pass | Topology-edge metrics, namespaced under `topology_<relation_type>` so they don't collide with per-class kinds |
+| `val/val_f1/macro` | per full-val pass | Mean F1 across all per-`kind` line/polygon/curb metrics — single summary scalar, easiest knob to watch for regressions |
+| `val/val_f1/topology_macro` | per full-val pass | Mean F1 across topology relation_types — separate from `macro` so the weak-baseline topology score doesn't drag the overall summary down |
+| `val/val_gt_count/<kind>` | per full-val pass | GT element count per `kind` on the val split (e.g. `val_gt_count/solid`). Mirrors the GT-count column of the baseline doc tables — useful when an F1 of 0 turns out to be "no GT in the val split" rather than a bug |
+| `val_subset/<same suffixes as val/*>` | every `val_every_n_steps_subset` | Cheap subset val (capped at `val_subset_size` samples) — live signal on long epochs without poisoning the canonical `val/*` series. Disabled when `val_every_n_steps_subset: null` |
+
+Full val runs every `val_every_n_epochs` epochs and drives `.best.pt` updates via `track_best_metric`; subset val (`val_subset/*`) is the live-monitoring tier. See [training/README.md#tiered-validation](src/training/README.md#tiered-validation).
 
 Override the log directory per-box via `HD_MAP_LOG_DIR` in `.env`, or per-run via the
-`trainer.tensorboard_dir` knob in [configs/training/train_ground.yaml](configs/training/train_ground.yaml). Set
+`trainer.tensorboard_dir` knob in [configs/training.yaml](configs/training.yaml). Set
 `tensorboard_dir: null` (or unset `HD_MAP_LOG_DIR`) to disable logging entirely.
 
 The trainer also prints `[tensorboard] writing to <path>` at startup so you can copy the path
@@ -245,6 +331,12 @@ Skim this once and the section deep-dives read more easily. Concepts are grouped
 - **MAE (Masked Auto-Encoder)** — concrete SSL technique: mask out patches of a BEV crop and train the network to reconstruct them. Pre-trains the ground backbone on unlabeled data.
 - **KD (Knowledge Distillation)** — pre-training signal where a smaller "student" network learns to mimic a larger "teacher" network. Pre-trains the aerial branch.
 - **ImageNet pre-training** — standard 2D image-classification weights used to initialize the camera backbone.
+
+### Training cadence
+
+- **Trainable component** — any parameter-bearing module the trainer manages: a branch's backbone, a head, a fusion module, a decoder. Each is identified by `(category, name)` and round-trips through `<ckpt_dir>/<category>/<name>.{pt,best.pt,json}`. Branches own their backbone via `Branch.named_components()`; heads / fusion / decoders are top-level and registered through the trainer's `top_level_components` dict. See [training/README.md#checkpoint-conventions](src/training/README.md#checkpoint-conventions).
+- **Iter-based termination** — `max_iters` is the primary stop condition; `epochs` defaults to a high sentinel (`10_000`) so per-run YAML or `--max-iters N` is what actually bounds the run.
+- **Tiered validation** — full val (canonical `val/*` metrics, drives `.best.pt`) runs every `val_every_n_epochs` epochs; cheap subset val (`val_subset/*`, capped at `val_subset_size`) runs every `val_every_n_steps_subset` steps for live monitoring on long epochs.
 
 ### Fusion
 
