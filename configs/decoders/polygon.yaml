@@ -1,1 +1,8 @@
-# Stub for PR-7 / Phase 2 (learnable polygon decoder). See `decoders/polyline.yaml`.
+# Polygon geometry decoder — registry key `decoder:polygon`. See `src/decoders/polygon.py`.
+# Shared by every polygon-shaped head (marking polygons today; future closed-shape elements).
+# Maps fused query tokens to (presence, vertices).
+
+kwargs:
+  d_model: 256
+  num_points: 8            # polygon perimeter sampled to 8 vertices
+  hidden: 256

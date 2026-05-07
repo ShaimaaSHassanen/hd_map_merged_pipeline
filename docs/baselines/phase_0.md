@@ -1,10 +1,16 @@
 # Phase 0 — Ground-branch MVP on 3DHD
 
 Baseline-anchor doc for the first end-to-end ground-branch training run on the 3DHD CityScenes
-train split. The numbers in this file are the floor that Phases 1+ are expected to clear.
+train split.
 
-> **Status**: training run not yet executed — fill the `TODO: <after run>` placeholders below
-> after invoking the schedule in [§ How to reproduce](#how-to-reproduce).
+> **Status**: superseded — the Phase 0 model used dense per-pixel mask heads (`Dice + BCE`
+> detector + `masked-BCE` per-class classifier, mask post-processing → connected components →
+> polyline). The current ground branch uses query-based detection: per-head learnable
+> queries → cross-attention → per-query geometry decoder → Hungarian-matched set-prediction
+> loss. The architectural shift means in-flight Phase 0 training numbers are **not
+> comparable** to the post-shift model. The next training run produces the Phase 1 baseline
+> in [phase_1.md](phase_1.md); the tables below are kept as a record of the dense-mask
+> training schedule used during the MVP and should not be used for regression comparison.
 
 ## Run summary
 

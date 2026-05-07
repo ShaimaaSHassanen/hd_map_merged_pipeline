@@ -1,8 +1,4 @@
-"""``QueryHead`` ABC contract — defaults, abstract enforcement, freeze API, nn.Module-ness.
-
-PR-3a introduces the ``QueryHead`` ABC; no concrete subclass exists yet (PR-3b migrates the
-five heads). This test pins the contract so PR-3b's migrations can't silently regress it.
-"""
+"""``QueryHead`` ABC contract — defaults, abstract enforcement, freeze API, nn.Module-ness."""
 from __future__ import annotations
 
 import numpy as np
@@ -16,18 +12,21 @@ from core.element import MapElement, SourceInfo
 from core.element_types import ElementType
 from core.geometry import Polyline3D
 from data.sample import Sample
-from heads._classifier import PerClassClassifier
 
 
 class _SentinelQueryHead(QueryHead):
-    """Minimal concrete ``QueryHead`` that returns sentinel values — no real model."""
+    """Minimal concrete ``QueryHead`` used to exercise the ABC contract.
+
+    Owns a ``classifier`` exposing ``freeze_all_except`` so the default
+    :meth:`QueryHead.freeze_all_except_class` impl has a hook to defer to.
+    """
 
     name = "sentinel_query_head"
     output_element_types = (ElementType.MARKING_LINE,)
 
     def __init__(self) -> None:
         super().__init__()
-        self.classifier = PerClassClassifier(in_channels=4, class_names=["a", "b"])
+        self.classifier = _StubPerClassClassifier(["a", "b"])
 
     def forward_inference(
         self,
@@ -37,22 +36,33 @@ class _SentinelQueryHead(QueryHead):
         return [
             MapElement(
                 element_type=ElementType.MARKING_LINE,
-                geometry=Polyline3D(
-                    points=np.zeros((2, 3), dtype=np.float64),
-                    frame="utm",
-                ),
+                geometry=Polyline3D(points=np.zeros((2, 3), dtype=np.float64), frame="utm"),
                 attributes={"_branches_seen": sorted(features_per_branch.keys())},
                 confidence=1.0,
-                source=SourceInfo(branch="ground_2_5d", head=self.name, sample_id=sample.key),
+                source=SourceInfo(branch="", head=self.name, sample_id=sample.key),
             )
         ]
 
     def compute_loss(
         self,
         features_per_branch: dict[str, torch.Tensor],
-        sample: Sample,
+        samples: list[Sample],
     ) -> torch.Tensor:
         return features_per_branch["ground"].sum() * 0.0
+
+
+class _StubPerClassClassifier(nn.Module):
+    """Tiny stand-in matching the ``freeze_all_except`` contract used by the default impl."""
+
+    def __init__(self, class_names: list[str]) -> None:
+        super().__init__()
+        self.class_names = list(class_names)
+        self._heads = nn.ModuleDict({c: nn.Linear(2, 1) for c in self.class_names})
+
+    def freeze_all_except(self, class_name: str) -> None:
+        for c, head in self._heads.items():
+            for p in head.parameters():
+                p.requires_grad = c == class_name
 
 
 def _sample() -> Sample:
@@ -87,7 +97,7 @@ def test_cannot_instantiate_without_implementing_abstract_methods():
         name = "missing_forward"
         output_element_types = (ElementType.CURB,)
 
-        def compute_loss(self, features_per_branch, sample):
+        def compute_loss(self, features_per_branch, samples):
             return torch.tensor(0.0)
 
     class MissingLoss(QueryHead):
@@ -133,7 +143,7 @@ def test_freeze_all_except_class_raises_when_no_classifier():
         def forward_inference(self, features_per_branch, sample):
             return []
 
-        def compute_loss(self, features_per_branch, sample):
+        def compute_loss(self, features_per_branch, samples):
             return torch.tensor(0.0)
 
     with pytest.raises(NotImplementedError):
@@ -141,7 +151,7 @@ def test_freeze_all_except_class_raises_when_no_classifier():
 
 
 def test_forward_inference_receives_features_per_branch_dict():
-    """The dispatch shape matches the multi-modal contract — keyed by branch name."""
+    """The dispatch shape matches the multi-modal contract — keyed by branch modality."""
     head = _SentinelQueryHead()
     sample = _sample()
     features = {"ground": torch.zeros(1, 4, 8, 8)}
@@ -154,6 +164,6 @@ def test_compute_loss_returns_scalar_tensor():
     head = _SentinelQueryHead()
     sample = _sample()
     features = {"ground": torch.ones(1, 4, 8, 8)}
-    loss = head.compute_loss(features, sample)
+    loss = head.compute_loss(features, [sample])
     assert isinstance(loss, torch.Tensor)
     assert loss.ndim == 0

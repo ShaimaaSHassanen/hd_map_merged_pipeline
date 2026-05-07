@@ -90,9 +90,9 @@ Phase 2 has two halves:
 | **Lanelet2 exporter handles `Point3D` traffic signs** — read `attributes.size_m` and `attributes.yaw_deg` (set by the new vector outputs); emit `<node>` with `width`, `height`, `yaw` tags. Stop expecting `OrientedBox3D`. Now also covers any new attributes added by the superset for signs (e.g. Autoware's `subtype` / `traffic_sign_type` codes). | ⬜ | Synthetic Point3D + attrs round-trips through Lanelet2 OSM-XML; legacy OrientedBox3D path also still works (backward compat for any leftover GT-passthrough flow) | `core/README.md` Phase 2 (`MapElement` schema), `branches/ground/README.md` Phase 2 |
 | **NDS exporter same treatment** — `road.signs` layer accepts the new representation + any superset-driven new fields. | ⬜ | NDS bundle JSON shards reflect the new schema | None |
 
-### Phase 8 — OpenDRIVE export (lowest priority)
+### Phase 6 — OpenDRIVE export (lowest priority)
 
-Hold until Lanelet2 + NDS are validated end-to-end on production data (Phase 6+) and the production fine-tuning loop has stabilised the predictions (Phase 7).
+Hold until Lanelet2 + NDS are validated end-to-end on production data (Phase 4+) and the production fine-tuning loop has stabilised the predictions (Phase 5).
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
@@ -102,14 +102,14 @@ Hold until Lanelet2 + NDS are validated end-to-end on production data (Phase 6+)
 | **Round-trip test** — Lanelet2 export → import as OpenDRIVE → parse — geometry should be lossless modulo coord-system precision. | ⬜ | Synthetic element list survives round-trip; vertex positions agree to within `1e-6` m | None |
 | **Validate in CARLA / esmini** — load the exported `.xodr` in a real industry consumer. | ⬜ | At least one industry tool accepts the file without errors | None |
 
-### Phase 9 — Incremental-patch output (change detection)
+### Phase 7 — Incremental-patch output (change detection)
 
-Phase 9 introduces `MapElement.attributes.change_status` (`NEW` / `MODIFIED` / `UNCHANGED` / `REMOVED`) and `attributes.existing_id`. Exporters consume these tags to emit either a full tile or a patch that updates an existing one. See [change_detection/README.md](../change_detection/README.md) for the diff contract.
+Phase 7 introduces `MapElement.attributes.change_status` (`NEW` / `MODIFIED` / `UNCHANGED` / `REMOVED`) and `attributes.existing_id`. Exporters consume these tags to emit either a full tile or a patch that updates an existing one. See [change_detection/README.md](../change_detection/README.md) for the diff contract.
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Lanelet2 incremental mode** — `export.lanelet2.incremental: true` emits OSM `<modify>` / `<delete>` / `<create>` actions keyed on `attributes.existing_id`. Status `UNCHANGED` is omitted from the patch. | ⬜ | JOSM applies the patch to the original `.osm` and produces the predicted state byte-identical modulo whitespace. Round-trip test: `original + patch == predicted_full_tile`. | `change_detection/README.md` Phase 9 |
-| **NDS incremental mode** — `export.nds.incremental: true` emits per-shard override JSON (replace / delete / append per layer). | ⬜ | Synthetic existing-bundle + override applied via the placeholder loader produces the predicted shard set. | `change_detection/README.md` Phase 9 |
-| **OpenDRIVE incremental fallback** — OpenDRIVE has no native patch model; `incremental: true` logs a single WARN and emits a complete `.xodr`. | ⬜ | Incremental request on `opendrive` produces a full tile + 1 WARN log line; no crash. | `change_detection/README.md` Phase 9 |
-| **Inverse mappers for `existing_map_loader`** — the per-format `_ELEMENT_TYPE_TO_*` tables become bidirectional. Add `_*_TO_ELEMENT_TYPE` helpers Lanelet2/NDS reuse for parsing. | ⬜ | Synthetic Lanelet2 written by `Lanelet2Exporter` round-trips back to the original `MapElement` list via `existing_map_loader` (geometry preserved modulo CRS precision). | `change_detection/README.md` Phase 9 |
-| **`incremental` config validation** — runner asserts `incremental: true` requires `change_detection.existing_map_path` to be non-null. | ⬜ | Mismatched config raises a clear error at startup, not mid-export. | `pipeline/README.md` Phase 9 |
+| **Lanelet2 incremental mode** — `export.lanelet2.incremental: true` emits OSM `<modify>` / `<delete>` / `<create>` actions keyed on `attributes.existing_id`. Status `UNCHANGED` is omitted from the patch. | ⬜ | JOSM applies the patch to the original `.osm` and produces the predicted state byte-identical modulo whitespace. Round-trip test: `original + patch == predicted_full_tile`. | `change_detection/README.md` Phase 7 |
+| **NDS incremental mode** — `export.nds.incremental: true` emits per-shard override JSON (replace / delete / append per layer). | ⬜ | Synthetic existing-bundle + override applied via the placeholder loader produces the predicted shard set. | `change_detection/README.md` Phase 7 |
+| **OpenDRIVE incremental fallback** — OpenDRIVE has no native patch model; `incremental: true` logs a single WARN and emits a complete `.xodr`. | ⬜ | Incremental request on `opendrive` produces a full tile + 1 WARN log line; no crash. | `change_detection/README.md` Phase 7 |
+| **Inverse mappers for `existing_map_loader`** — the per-format `_ELEMENT_TYPE_TO_*` tables become bidirectional. Add `_*_TO_ELEMENT_TYPE` helpers Lanelet2/NDS reuse for parsing. | ⬜ | Synthetic Lanelet2 written by `Lanelet2Exporter` round-trips back to the original `MapElement` list via `existing_map_loader` (geometry preserved modulo CRS precision). | `change_detection/README.md` Phase 7 |
+| **`incremental` config validation** — runner asserts `incremental: true` requires `change_detection.existing_map_path` to be non-null. | ⬜ | Mismatched config raises a clear error at startup, not mid-export. | `pipeline/README.md` Phase 7 |

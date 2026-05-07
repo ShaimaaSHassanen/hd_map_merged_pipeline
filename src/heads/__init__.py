@@ -1,18 +1,13 @@
 """Top-level head package — element-type detectors that cross-attend to one or more branches.
 
 Heads live here (sibling to ``src/branches/``), not under any specific branch, because they
-are conceptually modality-agnostic — a single ``MarkingLineHead`` can declare
-``attend_to=["ground", "camera"]`` and consume features from both branches without either
-branch knowing about the head. See [src/branches/README.md](../branches/README.md) for the
-``QueryHead`` ABC and the multi-modal-shaped dispatch.
+are conceptually modality-agnostic. A multi-modal head declares ``attend_to=["ground",
+"camera"]`` and consumes features from both branches without either branch knowing about
+the head. The ``QueryHead`` abstract base class lives in [src/branches/base.py](../branches/base.py).
 
-Each concrete head module is imported below to trigger its ``@register_head`` decorator —
-matches the pattern in ``src/branches/__init__.py``. The registry-discovery loop in
-``GroundBranch.__init__`` looks up heads by their new key (``head:<element_type>:<class>``)
-and instantiates from this package.
-
-PR-3a (skeleton + helpers) and PR-3b (concrete head migration) have landed. PR-3c retires the
-legacy ``branches/ground/heads/`` directory and its old registry keys.
+Each concrete head module is imported below to trigger its ``@register_head`` decorator.
+The runner / trainer discover heads by registry key (``head:<element_type>[:<variant>]``)
+and instantiate via ``registry.get_head(key)``.
 """
 
 from heads import curbs as _curbs  # noqa: F401  (registry side-effects)

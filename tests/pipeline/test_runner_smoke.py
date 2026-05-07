@@ -94,7 +94,7 @@ def test_runner_handles_stub_branches_with_skip(tmp_path: Path):
     from branches.aerial.branch import AerialBranch
 
     dataset = _StubDataset(n=2)
-    branch = AerialBranch(enabled_heads=["traffic_sign"])
+    branch = AerialBranch()
     exporters = [Lanelet2Exporter(source_crs="EPSG:32632")]
     config = RunnerConfig(
         dataset_name="stub",

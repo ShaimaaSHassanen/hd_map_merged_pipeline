@@ -1,0 +1,77 @@
+"""``BranchTrainer._predict_one_sample`` — owning-branch post-stamp.
+
+Heads emit ``MapElement(source=SourceInfo(branch="", ...))`` because they're
+modality-agnostic. The dispatch site (the trainer's ``_predict_one_sample`` for
+``validate()``, the pipeline runner for inference) is the layer that knows which branch
+owns the head and stamps ``branch=branch.name`` via ``stamp_source_branch_if_unset``.
+
+Pre-PR-5 this lived in ``Branch.forward()``'s shim; PR-5 deleted that shim and moved the
+post-stamp up the dispatch stack. Pin both branches: the empty-branch case gets stamped,
+an explicit non-empty value is preserved (per ``stamp_source_branch_if_unset``'s
+fill-empty semantics).
+"""
+from __future__ import annotations
+
+import numpy as np
+import torch
+
+from _fixtures import empty_pc, make_stub_branch, make_stub_query_head, pose
+from core.element import MapElement, SourceInfo
+from core.element_types import ElementType
+from core.geometry import Polyline3D
+from data.sample import Sample
+from training.trainer_base import BranchTrainer, TrainerConfig
+
+
+def _sample() -> Sample:
+    return Sample(
+        sample_pose=pose(),
+        point_cloud=empty_pc(),
+        voxel_grid=None,
+        bev_image=np.zeros((4, 4, 3), dtype=np.uint8),
+        gt_elements=[],
+    )
+
+
+def _element(*, branch_value: str) -> MapElement:
+    return MapElement(
+        element_type=ElementType.CURB,
+        geometry=Polyline3D(points=np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)),
+        source=SourceInfo(branch=branch_value, head="h", sample_id="x"),
+    )
+
+
+def test_predict_one_sample_stamps_empty_branch_with_owning_branch_name(tmp_path):
+    """A head emitting ``branch=""`` gets the owning branch's ``name`` post-stamped."""
+    branch = make_stub_branch(name="ground_2_5d")
+    head = make_stub_query_head(name="h")
+    head.forward_inference = lambda features_per_branch, sample: [_element(branch_value="")]
+
+    trainer = BranchTrainer(
+        branch=branch,
+        train_dataset=[],
+        val_dataset=None,
+        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        top_level_components={"heads": {"h": head}},
+    )
+    elements = trainer._predict_one_sample(_sample())
+    assert len(elements) == 1
+    assert elements[0].source.branch == "ground_2_5d"
+
+
+def test_predict_one_sample_preserves_explicit_non_empty_branch(tmp_path):
+    """Heads that explicitly set ``branch="..."`` (e.g. cross-modal) keep their value."""
+    branch = make_stub_branch(name="ground_2_5d")
+    head = make_stub_query_head(name="h")
+    head.forward_inference = lambda features_per_branch, sample: [_element(branch_value="aerial_3d")]
+
+    trainer = BranchTrainer(
+        branch=branch,
+        train_dataset=[],
+        val_dataset=None,
+        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        top_level_components={"heads": {"h": head}},
+    )
+    elements = trainer._predict_one_sample(_sample())
+    assert len(elements) == 1
+    assert elements[0].source.branch == "aerial_3d"

@@ -45,7 +45,7 @@ Per-run knobs (`--max-iters`, `--dry-run`) override the YAML.
 
 ## Configuration
 
-PR-4 replaced the per-script monolithic YAML with a composed layout under `configs/`:
+Composed layout under `configs/`:
 
 | File | Owns |
 |---|---|
@@ -53,8 +53,8 @@ PR-4 replaced the per-script monolithic YAML with a composed layout under `confi
 | [configs/branches/ground.yaml](../../configs/branches/ground.yaml) / [aerial.yaml](../../configs/branches/aerial.yaml) | Branch arch (backbone variant, etc.) + `enabled_heads:` (list of `head:<element_type>:<class>` registry keys) |
 | [configs/heads/<head>.yaml](../../configs/heads/) | Per-head `loss_weight` + constructor `kwargs` |
 | [configs/datasets/<name>.yaml](../../configs/datasets/) | Intrinsic dataset properties; `split` set at runtime |
-| [configs/fusion/cross_attention.yaml](../../configs/fusion/cross_attention.yaml) | Stub — fills in with PR-6 |
-| [configs/decoders/{polyline,polygon,point_attrs,lane_graph}.yaml](../../configs/decoders/) | Stubs — fill in with PR-7 / Phase 2 |
+| [configs/fusion/cross_attention.yaml](../../configs/fusion/cross_attention.yaml) | Cross-attention defaults — currently overridden per-head via `configs/heads/<head>.yaml > kwargs` |
+| [configs/decoders/{polyline,polygon,point_attrs,lane_graph}.yaml](../../configs/decoders/) | Stubs — fill in with the Phase 2 vector-decoder geometry work |
 
 `scripts/train_ground.py` / `train_aerial.py` compose `training.yaml` + the chosen `branches/<branch>.yaml` + `datasets/3dhd.yaml` + each per-head config. `core.config.load_config(path)` resolves transitive `includes:` blocks via `OmegaConf.merge` (see [core/README.md](../core/README.md)). `TrainerConfig.from_dict(training_cfg, max_iters_override=, dry_run_override=, loss_weights=)` is the canonical builder; it folds in the assembled per-head loss weights and CLI overrides.
 
@@ -97,7 +97,7 @@ Two cadences run side-by-side:
 
 ## Checkpoint conventions
 
-PR-4 introduced the trainable-component contract. Branches own their backbone via `Branch.named_components()` (yields `(category, name, module)` triples — defaults to `("backbones", branch.name, self.backbone)` when `self.backbone` exists). Heads / fusion / decoders are top-level and registered by the train script through the trainer's `top_level_components: dict[str, dict[str, nn.Module]]` argument. The free function `iter_trainable_components(branch, top_level_components)` (in [trainer_base.py](trainer_base.py)) is the shared walk for non-trainer callers.
+Branches own their backbone via `Branch.named_components()` (yields `(category, name, module)` triples — defaults to `("backbones", branch.name, self.backbone)` when `self.backbone` exists). Heads / fusion / decoders are top-level and registered by the train script through the trainer's `top_level_components: dict[str, dict[str, nn.Module]]` argument. The free function `iter_trainable_components(branch, top_level_components)` (in [trainer_base.py](trainer_base.py)) is the shared walk for non-trainer callers.
 
 [checkpoints.py](checkpoints.py) provides:
 
@@ -120,18 +120,16 @@ checkpoints/
 ├── heads/
 │   ├── curbs.pt
 │   ├── curbs.best.pt
-│   ├── marking_line_detector.pt
-│   ├── marking_line_classifier.pt
+│   ├── marking_line.pt
+│   ├── marking_polygon.pt
 │   └── ...
-├── fusion/                     # populated by PR-6 onward
-└── decoders/                   # populated by PR-7 / Phase 2
+├── fusion/                     # cross-attention parameters when set up as a top-level component
+└── decoders/                   # PolylineDecoder / PolygonDecoder weights (one file per decoder)
 ```
 
 The `.json` metadata sibling carries `{step, epoch, metric_name, metric_value, saved_at, ...}`. Cold-start (missing `.pt`) is per-category — backbones fall back to HF-pretrained init from the branch's `__init__`; heads / fusion / decoders fall back to fresh init. The trainer logs `[trainer] <category>/<name>.pt missing — cold-starting from module init` so a missing checkpoint is never silent.
 
 `BranchTrainer` exposes the iteration / save helpers (`_iter_components`, `_load_all_components`, `_save_all_components`, `_save_best_components`); they all delegate to the free `iter_trainable_components` walker.
-
-The legacy `save_checkpoint` / `load_checkpoint` API (and the per-branch `<ckpt_dir>/<branch>/<head>.pt` shape, which silently lost the SegFormer backbone fine-tune) are gone. Don't reference them.
 
 ## Losses
 
@@ -140,20 +138,18 @@ The legacy `save_checkpoint` / `load_checkpoint` API (and the per-branch `<ckpt_
 - `focal_loss` — binary focal (Lin et al. 2017), default `α=0.25, γ=2`
 - `smooth_l1` — Huber loss for regression
 - `dice_loss` — for segmentation heads
-- `dice_bce_loss` — Dice + BCE for binary segmentation; used by every per-pixel detector
-- `masked_per_class_bce` — detector-gated per-class BCE for the `*_classifier` heads
-- `masked_heading_cosine_loss` — `1 - cos(angle)` masked & averaged over a binary mask;
-  used by the `road_topology` head's heading channels
+- `dice_bce_loss` — Dice + BCE for binary segmentation
+- `masked_per_class_bce` — mask-gated per-class BCE
+- `masked_heading_cosine_loss` — `1 - cos(angle)` masked & averaged over a binary mask
 
-Per-head losses combine these. Ground-branch detectors (`curbs`, `marking_line_detector`,
-`marking_polygon_detector`) use `Dice + BCE`. The per-class classifiers
-(`marking_line_classifier`, `marking_polygon_classifier`) use **detector-masked BCE** — per-class
-BCE only contributes loss where the detector target is positive, so background pixels don't
-flood the gradient. The classifier-loss helpers live alongside the heads in
-[src/heads/marking_line.py](../heads/marking_line.py) / [src/heads/marking_polygon.py](../heads/marking_polygon.py). The `road_topology` head sums
-`dice_bce_loss(affinity)` + `masked_heading_cosine_loss(heading)` (no learnable edge head — edges
-are derived deterministically at inference; see [`branches/ground/README.md`](../branches/ground/README.md)
-for the rationale). The `road_topology` head's source lives at [src/heads/road_topology.py](../heads/road_topology.py). Aerial heads are planned to use `focal + smooth_L1` per 3DHDNet §IV-C.
+[losses_set.py](losses_set.py) provides `set_prediction_loss(pred_presence_logits, pred_geometry, gt_geometry, matches, *, pred_class_logits=None, gt_class_per_sample=None, ...) -> dict[str, Tensor]` — the DETR-style loss every query-based head computes against [`fusion.hungarian_match_batch`](../fusion/hungarian.py)'s assignment. Returns `{"presence", "geometry", ["class"], "total"}` so callers can log per-component scalars. Each head's `_QueryHeadScaffold.compute_loss` runs:
+
+1. `_attend(features_per_branch)` → fused query tokens → `QueryDecoder` → `(presence_logits, geometry, [class_logits])`.
+2. Per-sample `_build_targets(sample)` (`extract_polyline_targets` / `extract_polygon_targets` from [branches/ground/targets.py](../branches/ground/targets.py)) → `ElementTargets`.
+3. `hungarian_match_batch(pred_geometry, gt_geometry_per_sample, ...)` → one-to-one assignment.
+4. `set_prediction_loss(...)` → scalar.
+
+`RoadTopologyHead` adds a deterministic post-decode endpoint-pairing pass for `RELATION` edges; only the polyline head is supervised. Aerial heads are planned to use `focal + smooth_L1` per 3DHDNet §IV-C.
 
 ## Metrics
 
@@ -207,17 +203,17 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Trainer awareness of cross-modal heads** — `compute_loss_batch` runs each branch's `forward_features` once, then dispatches the union to all enabled heads (each head pulls from its `attend_to` subset). The `forward_features` ABC contract landed in PR-2 of Phase 1; PR-4 rewrites trainer dispatch to call it once per branch and route features to heads. | ⬜ | One backbone-forward per branch per batch (verified by counting backbone calls); per-head losses summed with `loss_weights` | `branches/README.md` Phase 1; `fusion/README.md` Phase 1 |
+| **Trainer awareness of cross-modal heads** — `compute_batch_losses` runs each branch's `forward_features_batch` once, builds `features_per_branch: dict[str, Tensor]` keyed by `modality_key(branch)`, then dispatches each head's `compute_loss(features_per_branch, samples)` from `top_level_components["heads"]`. | ✅ | One backbone-forward per branch per batch; per-head losses summed with `loss_weights`. Covered by `tests/training/test_query_dispatch.py` and `tests/heads/test_compute_loss.py`. | `branches/README.md` Phase 1; `fusion/README.md` Phase 1 |
 | **MAE pre-training (ground)** — masked-patch reconstruction on unlabeled BEV crops. Discard decoder; keep encoder weights. Lands once the `forward_features` contract is stable. | ⬜ | MAE training produces an encoder checkpoint; loaded in supervised phase improves downstream F1 vs from-scratch baseline | `branches/ground/README.md` |
 | **Weakly-supervised pre-training (ground)** — train on noisy single-trajectory labels with label-noise-tolerant losses. Drops between MAE and supervised phases. | ⬜ | Phase produces a checkpoint that outperforms the from-scratch baseline by ≥ 1 F1 point on at least one class | `branches/ground/README.md` |
 
-### Phase 4 — Aerial-branch knowledge-distillation schedule
+### Phase 3 — Aerial-branch knowledge-distillation schedule
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Aerial branch knowledge-distillation phase** — teacher pass on aerial backbone produces `S_h` / `S_l` confidence sets; refined GT supervises a student model. THMA Eqs. 2-4. | ⬜ | Distillation phase produces a checkpoint whose val F1 ≥ teacher's on at least one element type | `branches/aerial/README.md` Phase 4 |
+| **Aerial branch knowledge-distillation phase** — teacher pass on aerial backbone produces `S_h` / `S_l` confidence sets; refined GT supervises a student model. THMA Eqs. 2-4. | ⬜ | Distillation phase produces a checkpoint whose val F1 ≥ teacher's on at least one element type | `branches/aerial/README.md` Phase 3 |
 
-### Phase 5 — Modality dropout
+### Phase 3 — Modality dropout (folded into the aerial + camera branch landing)
 
 **Recommended approach** (decided in roadmap discussion):
 - **Inference**: auto from `Sample.modalities_present`. No config knob; running a branch on absent input is nonsensical.
@@ -228,15 +224,15 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **`Sample.modalities_present: set[str]`** — populated by each dataset adapter. 3DHD: `{"ground", "aerial"}`. Production: `{"ground", "aerial", "camera"}`. | ⬜ | `data.sample` updated; existing tests pass; new test verifies the field is populated correctly per dataset | `data/README.md` Phase 4 |
-| **Trainer skips absent branches** — `compute_loss_batch` (or its query-based successor) only invokes `branch.forward_features(...)` for branches in `modalities_present`. | ⬜ | Mixed-batch test: 1 sample without camera + 1 sample with camera → forward succeeds; per-batch gradient flows only through present-modality branches | `branches/<all>/README.md` Phase 4 |
+| **`Sample.modalities_present: set[str]`** — populated by each dataset adapter. 3DHD: `{"ground", "aerial"}`. Production: `{"ground", "aerial", "camera"}`. | ⬜ | `data.sample` updated; existing tests pass; new test verifies the field is populated correctly per dataset | `data/README.md` Phase 3 |
+| **Trainer skips absent branches** — `compute_batch_losses` only invokes `branch.forward_features_batch(...)` for branches in `modalities_present`. | ⬜ | Mixed-batch test: 1 sample without camera + 1 sample with camera → forward succeeds; per-batch gradient flows only through present-modality branches | `branches/<all>/README.md` Phase 3 |
 | **Config dropout for ablation** — `training.dropout_p: {camera: 0.3}` randomly drops camera in 30% of training batches even when present. Inference path ignores this knob. | ⬜ | `dropout_p=1.0` reproduces auto-from-data behavior; `dropout_p=0.0` always uses the modality | None |
-| **Cross-attention masking in fusion** — when a branch is dropped, its features are zero-length; the attention mask handles this gracefully (queries attend to remaining branches). | ⬜ | Forward with absent camera → camera-attending queries still produce sensible (degraded) outputs | `fusion/README.md` Phase 5 |
+| **Cross-attention masking in fusion** — when a branch is dropped, its features are zero-length; the attention mask handles this gracefully (queries attend to remaining branches). | ⬜ | Forward with absent camera → camera-attending queries still produce sensible (degraded) outputs | `fusion/README.md` Phase 3 |
 
 ## What's wired today
 
 - `BranchTrainer` loop (DataLoader, optimizer, grad-clip).
-- Trainable-component contract (PR-4): `Branch.named_components()` (yields backbone) + trainer's `top_level_components: dict[str, dict[str, nn.Module]]` (heads / fusion / decoders). Categorized save/load via `save_component` / `load_component` / `save_best` under `<ckpt_dir>/<category>/<name>.{pt,best.pt,json}`. Cold-start fallback per category (backbone → HF init, heads / fusion / decoders → fresh init). Replaces the legacy `<ckpt_dir>/<branch>/<head>.pt` shape that silently lost the SegFormer backbone fine-tune (regression test in `tests/training/`).
+- Trainable-component contract: `Branch.named_components()` (yields backbone) + trainer's `top_level_components: dict[str, dict[str, nn.Module]]` (heads / fusion / decoders). Categorized save/load via `save_component` / `load_component` / `save_best` under `<ckpt_dir>/<category>/<name>.{pt,best.pt,json}`. Cold-start fallback per category (backbone → HF init, heads / fusion / decoders → fresh init).
 - Iter-based termination: `max_iters` is the primary stop; `epochs` defaults to a high sentinel (`10_000`).
 - Tiered validation: `val_every_n_steps_subset` runs cheap subset val tagged under `val_subset/*`; `val_every_n_epochs` runs full val tagged under `val/*` and drives `.best.pt` via `track_best_metric` + `best_metric_mode`.
 - Periodic snapshot save: `save_every_n_steps` writes the latest `.pt` for every component without running val.
@@ -244,11 +240,13 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 - Train-time augmentation wired through [`AugmentedDataset`](../data/augmented_dataset.py) (built from `configs/training.yaml > augmentation.bev`); val/test stay raw.
 - Phase dispatch (`run_phase` on each subclass).
 - Training-DB schema for active learning is owned by `review/training_db.py`.
-- Ground branch supervised path: `GroundBranch.compute_loss_batch` runs one backbone forward per batch and computes per-head losses against rasterized BEV targets. Gradient flow verified on real 3DHD samples (3-iter smoke train, loss decreased: 1.94 → 1.62).
-- `BranchTrainer.fit()` calls `compute_loss_batch` (true-batched), consumes `loss_weights` from the assembled per-head dict, and logs per-head loss every `log_every_n_steps`.
+- Feature-centric ground supervised path: `BranchTrainer.compute_batch_losses` calls `branch.forward_features_batch(samples)` once per batch, builds `features_per_branch={modality_key(branch): features}`, and dispatches each top-level head's `QueryHead.compute_loss(features_per_branch, samples)` (the `_QueryHeadScaffold` template owns the cross-attend / decode / Hungarian / set-prediction-loss body; `RoadTopologyHead` reuses it and adds endpoint pairing at inference).
+- `BranchTrainer.fit()` consumes `loss_weights` from the assembled per-head dict, logs per-head loss every `log_every_n_steps`, and clips gradients across **all** trainable components (branch + every top-level head/fusion/decoder) via the shared `_iter_unique_parameters()` helper.
+- `_set_train_mode(train: bool)` syncs `train()` / `eval()` across the branch and every top-level component.
+- `BranchTrainer.validate()` builds per-sample predictions through `_predict_one_sample(sample)` — same feature-centric dispatch shape as training, so val and train share the same forward path.
 - Device + precision: `__init__` resolves `config.device` via `_resolve_device()` (`"auto"` → cuda when available else cpu) and calls `branch.to(self.device)` (plus every `top_level_components` module) so the model lives where the data will arrive. Prints `[trainer] device=<...>` at startup. When `mixed_precision=True` and the device is cuda, `fit()` wraps the forward pass in `torch.amp.autocast("cuda", dtype=fp16)` and uses `GradScaler` for the backward — prints `[trainer] mixed_precision=fp16 (autocast on)` once.
 - TensorBoard: when `tensorboard_dir` is set, `__init__` builds a `SummaryWriter` under a timestamped subdirectory (prints `[tensorboard] writing to <path>`). `_log_train_step()` writes per-step `train/loss/total`, `train/loss/<head>`, and `train/lr`; stdout cadence stays gated by `log_every_n_steps`. Validation metrics forward to TensorBoard once per validation pass under either `val/*` or `val_subset/*`.
 - `BranchTrainer.validate()` accepts `subset_size: int | None` and uses `metrics.compute_per_sample_metrics()` (the helper that combines per-class + topology-edge matching with the `topology_<relation_type>` namespacing) so `evaluate.py` and the trainer's val loop share the exact same logic. Returns per-head val loss + per-`kind` precision/recall/F1 + per-`relation_type` topology edge metrics.
 - MAE / weakly-supervised pre-training inner loops still raise `NotImplementedError` (Phase 1 tasks — slot in once the `forward_features` contract is stable).
-- Aerial branch `compute_loss` is `NotImplementedError` (Phase 4 task).
-- Per-class fine-tuner (`HeadFineTuner`) skeleton exists in `head_finetuner.py`; full implementation is Phase 7.
+- Aerial branch `compute_loss` is `NotImplementedError` (Phase 3 task).
+- Per-class fine-tuner (`HeadFineTuner`) skeleton exists in `head_finetuner.py`; full implementation is Phase 5.

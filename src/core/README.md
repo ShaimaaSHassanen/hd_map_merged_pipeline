@@ -71,7 +71,7 @@ Per-class confidence thresholds in `configs/pipeline.yaml` are keyed by `kind` f
 
 ## Adding a new element type or class
 
-1. **New `kind` (most common)**: just add a default threshold under `configs/pipeline.yaml > confidence.thresholds`. Heads emit `MapElement(element_type=<umbrella>, attributes={"kind": "<new_class>"})`. For per-class fine-tuning, see the per-class classifier in [heads/_classifier.py](../heads/_classifier.py).
+1. **New `kind` (most common)**: just add a default threshold under `configs/pipeline.yaml > confidence.thresholds`. Heads emit `MapElement(element_type=<umbrella>, attributes={"kind": "<new_class>"})`. For per-class fine-tuning, see `PerClassClassifier` in [heads/_classifier.py](../heads/_classifier.py) and `QueryHead.freeze_all_except_class` in [branches/base.py](../branches/base.py).
 2. **New `ElementType` (rare)**: add the variant to [element_types.py](element_types.py), update `GROUND_TYPES` / `AERIAL_TYPES`, add a default threshold, update relevant exporter mapping tables.
 3. **New on-disk class name from a different dataset**: add the mapping to that dataset's taxonomy module under [loaders/taxonomies/](../loaders/taxonomies/) — see [loaders/README.md](../loaders/README.md#per-dataset-taxonomy).
 4. Have the `schema-keeper` agent map dependents before merging.

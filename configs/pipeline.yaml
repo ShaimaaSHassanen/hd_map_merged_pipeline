@@ -15,13 +15,12 @@ branches:
   - name: aerial_3d
 
 # Top-level head registry keys. Each head's own `attend_to` declares which branches' features
-# it consumes. Aerial-only heads (traffic_sign, pole, construction) land in Phase 4.
+# it consumes. Aerial-only heads (traffic_sign, pole, construction) land in Phase 3.
 heads:
   - head:curb
-  - head:marking_line:detector
-  - head:marking_line:classifier
-  - head:marking_polygon:detector
-  - head:marking_polygon:classifier
+  - head:marking_line
+  - head:marking_polygon
+  - head:road_topology
 
 exporters: [lanelet2, nds]
 
@@ -33,11 +32,11 @@ exporters: [lanelet2, nds]
 confidence:
   default: 0.7
   thresholds:
-    # Per-class (marking_line_classifier outputs)
+    # Per-class line markings (head:marking_line outputs)
     solid: 0.65
     dashed: 0.65
     stop_line: 0.7
-    # Per-class (marking_polygon_classifier outputs)
+    # Per-class polygon markings (head:marking_polygon outputs)
     pedestrian_crossing: 0.7
     chevron: 0.7
     arrow_left: 0.85

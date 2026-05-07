@@ -28,7 +28,6 @@ def _build_ground_branch():
     from branches.ground.branch import GroundBranch
 
     return GroundBranch(
-        enabled_heads=[],
         backbone_variant="MiT-B0",
         bev_crop_size_px=64,
         backbone_pretrained=False,

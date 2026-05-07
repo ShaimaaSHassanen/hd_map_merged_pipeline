@@ -105,32 +105,22 @@ def y_junction_sample(*, full_bev: bool = False) -> Sample:
 def make_stub_branch(
     *,
     name: str = "stub",
+    modality: str = "ground",
     requires: list[str] | None = None,
-    head_name: str | None = "stub_head",
-    head_module: "torch.nn.Module | None" = None,
-    forward_override=None,
-    compute_loss_batch_value: float | None = None,
 ):
     """Build a minimal stub ``Branch`` for trainer / dispatch tests.
 
-    Replaces the 5+ near-identical ``_StubBranch`` definitions across
-    ``tests/training/test_trainer_*.py`` and ``tests/branches/test_branch_requires.py``.
+    Branches are pure feature extractors after PR-5 — ``forward_features`` returns a
+    placeholder tensor; ``forward_features_batch`` stacks per-sample. Heads (and the rest
+    of the loss path) are exercised via ``make_stub_query_head`` and the trainer's
+    ``top_level_components`` dict.
 
     Knobs (all optional):
     - ``name`` — registry-style branch name (default ``"stub"``).
+    - ``modality`` — short alias used to key ``features_per_branch`` (default ``"ground"``
+      so existing heads' ``attend_to=["ground"]`` matches without configuration).
     - ``requires`` — sets ``Branch.requires`` per-instance for
       ``test_branch_requires.py``-style tests.
-    - ``head_name`` — register a single head into ``branch.heads`` under this key. Pass
-      ``None`` to skip (zero-head branch).
-    - ``head_module`` — the actual head module. Defaults to ``nn.Linear(1, 1)`` if a
-      ``head_name`` is given. Use ``nn.Parameter(torch.zeros(1))`` style if a particular
-      test wants minimal params.
-    - ``forward_override`` — callable ``(self, sample) -> list[MapElement]``. Replaces the
-      default ``forward`` (which returns ``[]``) — used by tests that need a "perfect
-      detector" stub returning ``sample.gt_elements``.
-    - ``compute_loss_batch_value`` — when set, ``compute_loss_batch`` returns
-      ``{head_name: torch.zeros(()) + value}`` (constant scalar). Used by validate-tests
-      that need a non-degenerate loss path.
     """
     import torch
     from torch import nn
@@ -141,32 +131,23 @@ def make_stub_branch(
         pass
 
     _StubBranch.name = name
+    _StubBranch.modality = modality
     if requires is not None:
         _StubBranch.requires = list(requires)
 
     def _init(self) -> None:
-        Branch.__init__(self)
+        nn.Module.__init__(self)
         self._param = nn.Parameter(torch.zeros(1))
-        if head_name is not None:
-            self.heads[head_name] = head_module if head_module is not None else nn.Linear(1, 1)
 
     def _forward_features(self, sample):
-        return torch.zeros(1)
+        return torch.zeros(1, 1, 1, 1) + self._param
 
-    def _compute_loss(self, sample):
-        return {}
-
-    def _compute_loss_batch(self, samples):
-        v = compute_loss_batch_value or 0.0
-        return {head_name or "loss": torch.zeros((), requires_grad=True) + v}
+    def _forward_features_batch(self, samples):
+        return torch.zeros(len(samples), 1, 1, 1) + self._param
 
     _StubBranch.__init__ = _init
     _StubBranch.forward_features = _forward_features
-    _StubBranch.compute_loss = _compute_loss
-    if forward_override is not None:
-        _StubBranch.forward = forward_override
-    if compute_loss_batch_value is not None or head_name is not None:
-        _StubBranch.compute_loss_batch = _compute_loss_batch
+    _StubBranch.forward_features_batch = _forward_features_batch
 
     # ``ABCMeta`` computes ``__abstractmethods__`` at class-definition time. Methods we
     # bolt on post-hoc don't update that set, so the class stays uninstantiable. Clear it
@@ -176,4 +157,78 @@ def make_stub_branch(
     return _StubBranch()
 
 
-__all__ = ["empty_pc", "make_stub_branch", "pose", "y_junction_sample"]
+def make_stub_query_head(
+    *,
+    name: str = "stub_head",
+    loss_value: float = 0.0,
+    predict_gt: bool = False,
+    attend_to: list[str] | None = None,
+    output_element_types: tuple[ElementType, ...] = (ElementType.CURB,),
+):
+    """Build a minimal :class:`QueryHead` stub for trainer / runner tests.
+
+    PR-5's feature-centric trainer dispatch reads heads off ``top_level_components["heads"]``
+    and calls ``head.compute_loss(features_per_branch, samples)``. This factory produces a
+    head that:
+
+    - returns a constant ``loss_value`` from ``compute_loss`` (with ``requires_grad=True``
+      via a tiny owned parameter, so backward works through it).
+    - returns either an empty list or a perfect-prediction copy of ``sample.gt_elements``
+      from ``forward_inference`` (toggle via ``predict_gt``).
+
+    Used by trainer tests that need a non-zero loss key (``val_loss/stub_head``) or a
+    perfect-prediction inference path for metric-aggregation testing.
+    """
+    import torch
+    from torch import nn
+
+    from branches.base import QueryHead
+
+    class _StubQueryHead(QueryHead):
+        pass
+
+    _StubQueryHead.name = name
+    _StubQueryHead.output_element_types = output_element_types
+    _StubQueryHead.attend_to = list(attend_to) if attend_to is not None else ["ground"]
+
+    def _init(self) -> None:
+        nn.Module.__init__(self)
+        self._param = nn.Parameter(torch.zeros(1))
+
+    def _forward_inference(self, features_per_branch, sample):
+        if predict_gt:
+            return list(sample.gt_elements or [])
+        return []
+
+    def _compute_loss(self, features_per_branch, samples):
+        return torch.zeros((), requires_grad=True) + self._param.sum() * 0.0 + loss_value
+
+    _StubQueryHead.__init__ = _init
+    _StubQueryHead.forward_inference = _forward_inference
+    _StubQueryHead.compute_loss = _compute_loss
+    _StubQueryHead.__abstractmethods__ = frozenset()
+
+    return _StubQueryHead()
+
+
+def make_query_decoder(*, d_model: int = 8, num_points: int = 8, hidden: int | None = None):
+    """Tiny ``QueryGeometryDecoder`` instance for query-based head tests.
+
+    Heads now receive their geometry decoder via constructor kwarg (separated from the
+    head so fine-tuning a head's per-class classifier can't drag the decoder's weights).
+    Test code that instantiates a head directly must also supply a decoder; this helper
+    keeps the per-test boilerplate minimal.
+    """
+    from decoders._query_geometry import QueryGeometryDecoder
+
+    return QueryGeometryDecoder(d_model=d_model, num_points=num_points, hidden=hidden)
+
+
+__all__ = [
+    "empty_pc",
+    "make_query_decoder",
+    "make_stub_branch",
+    "make_stub_query_head",
+    "pose",
+    "y_junction_sample",
+]

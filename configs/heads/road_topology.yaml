@@ -1,12 +1,18 @@
 # Road-topology head — registry key `head:road_topology`. See
-# `src/heads/road_topology.py::RoadTopologyHead`. Acknowledged-weak baseline — BEV alone
-# can't reliably recover lane topology. Phase 3's OSM + trajectory channels are the planned
-# lift. Down-weighted in the multi-task loss so it doesn't drown the per-class line/polygon
-# heads.
+# `src/heads/road_topology.py`. Lane-query head: each query produces a centerline polyline
+# via the shared polyline decoder. Topology relations (successor / merge / split) are
+# derived post-decode from endpoint proximity + heading alignment.
+#
+# Acknowledged-weak baseline — BEV alone can't reliably recover lane topology. Phase 4's
+# OSM + trajectory channels are the planned lift. Down-weighted in the multi-task loss so
+# it doesn't drown the per-class line / polygon heads.
 
+decoder: decoder:polyline   # `d_model` and `num_points` are read from the decoder
 loss_weight: 0.3
 kwargs:
-  affinity_threshold: 0.5
-  min_pixels: 200
-  endpoint_proximity_m: 5.0
-  heading_alignment_cos_min: 0.5
+  num_queries: 50
+  num_attn_heads: 4
+  attn_dropout: 0.0
+  presence_threshold: 0.5
+  endpoint_proximity_m: 5.0      # max distance between adjacent lane endpoints to relate them
+  heading_alignment_cos_min: 0.5 # min cosine between endpoint headings (lanes flow into each other)

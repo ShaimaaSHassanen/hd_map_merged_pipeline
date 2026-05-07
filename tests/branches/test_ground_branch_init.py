@@ -1,11 +1,8 @@
-"""``GroundBranch.__init__`` post-PR-3c — ``enabled_heads`` is optional.
+"""``GroundBranch.__init__`` — branch is a pure feature extractor (PR-5).
 
-The runner-driven path constructs the branch with no heads (top-level heads live on the
-runner). Pin that ``GroundBranch()`` and ``GroundBranch(enabled_heads=None)`` both succeed
-and leave ``self.heads`` empty.
-
-Trainer-driven construction (``enabled_heads=[...]``) is exercised by
-``test_ground_branch_smoke.py`` — no need to repeat the head-attached path here.
+Heads live at top level (``configs/pipeline.yaml`` ``heads:`` block, trainer's
+``top_level_components`` dict); the branch's ``__init__`` no longer accepts an
+``enabled_heads`` kwarg. Pin that the constructor's surface is just backbone selection.
 """
 from __future__ import annotations
 
@@ -22,24 +19,18 @@ def _make_branch(**kwargs):
     return GroundBranch(backbone_variant="MiT-B0", backbone_pretrained=False, **kwargs)
 
 
-def test_ground_branch_init_with_enabled_heads_none_succeeds_and_leaves_heads_empty():
-    """``GroundBranch(enabled_heads=None)`` is the runner's calling convention.
-
-    Heads live on the runner (top-level ``heads:`` in ``configs/pipeline.yaml``); the branch
-    is constructed without any. The ``self.heads`` ``ModuleDict`` exists but is empty —
-    trainer code that walks it (e.g. ``compute_loss_batch``) is a no-op for empty branches.
-    """
-    branch = _make_branch(enabled_heads=None)
-    assert len(branch.heads) == 0
-
-
-def test_ground_branch_init_with_no_enabled_heads_kwarg_succeeds():
-    """Default ``GroundBranch()`` (kwarg omitted entirely) is equivalent to ``enabled_heads=None``."""
+def test_ground_branch_default_construction_succeeds():
+    """``GroundBranch()`` (no kwargs beyond backbone) constructs cleanly."""
     branch = _make_branch()
-    assert len(branch.heads) == 0
+    assert branch.name == "ground_2_5d"
+    assert branch.modality == "ground"
 
 
-def test_ground_branch_init_with_empty_enabled_heads_list_succeeds():
-    """``enabled_heads=[]`` is also a valid no-heads form (falsy guard inside ``__init__``)."""
-    branch = _make_branch(enabled_heads=[])
-    assert len(branch.heads) == 0
+def test_ground_branch_does_not_accept_enabled_heads_kwarg():
+    """``enabled_heads`` was removed in PR-5 — passing it raises ``TypeError``.
+
+    Locks in the post-PR-5 surface: heads are top-level only. A regression that re-adds
+    head ownership to the branch should fail this test.
+    """
+    with pytest.raises(TypeError):
+        _make_branch(enabled_heads=["head:curb"])

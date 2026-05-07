@@ -2,14 +2,15 @@
 
 Composes the per-component config tree (`configs/training.yaml` +
 `configs/branches/<branch>.yaml` + `configs/datasets/3dhd.yaml` + per-head
-`configs/heads/<head>.yaml`) into a fully wired ``BranchTrainer`` subclass instance.
+`configs/heads/<head>.yaml` + per-decoder `configs/decoders/<kind>.yaml`) into a fully
+wired ``BranchTrainer`` subclass instance.
 
 Lives in ``src/training/`` (not ``scripts/``) so it can be imported by every train script
-and tested directly. PR-4 split out of `pretrain_ground.py` when the unified `train.py`
-landed and made the composition logic shared.
+and tested directly.
 """
 from __future__ import annotations
 
+import decoders  # noqa: F401  (registry side-effects)
 import inspect
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -54,21 +55,119 @@ def _resolve_trainer_class(branch_name: str) -> type[BranchTrainer]:
 
 
 def head_config_path(registry_key: str) -> Path:
-    """Map ``head:marking_line:detector`` → ``configs/heads/marking_line_detector.yaml``."""
+    """Map a head registry key to its per-head YAML.
+
+    ``head:curb`` → ``configs/heads/curb.yaml``
+    ``head:marking_line`` → ``configs/heads/marking_line.yaml``
+    ``head:road_topology`` → ``configs/heads/road_topology.yaml``
+    """
     if not registry_key.startswith("head:"):
         raise ValueError(f"expected registry key starting with 'head:'; got {registry_key!r}")
     stem = registry_key.removeprefix("head:").replace(":", "_")
     return _CONFIGS_DIR / "heads" / f"{stem}.yaml"
 
 
-def _instantiate_head(registry_key: str, head_cfg: dict, in_channels: int):
-    """Build a head from its registry key + per-head YAML (``loss_weight`` + ``kwargs``)."""
+def _decoder_short_name(registry_key: str) -> str:
+    """Return the bare-name part of a decoder registry key.
+
+    ``decoder:polyline`` → ``polyline``. Used to key the trainer's
+    ``top_level_components["decoders"]`` dict and to derive the decoder's checkpoint
+    filename (``decoders/<short_name>.pt``).
+    """
+    if not registry_key.startswith("decoder:"):
+        raise ValueError(
+            f"expected registry key starting with 'decoder:'; got {registry_key!r}"
+        )
+    return registry_key.removeprefix("decoder:").replace(":", "_")
+
+
+def decoder_config_path(registry_key: str) -> Path:
+    """Map a decoder registry key to its per-decoder YAML.
+
+    ``decoder:polyline`` → ``configs/decoders/polyline.yaml``
+    ``decoder:polygon`` → ``configs/decoders/polygon.yaml``
+    """
+    return _CONFIGS_DIR / "decoders" / f"{_decoder_short_name(registry_key)}.yaml"
+
+
+def _instantiate_decoder(registry_key: str, decoder_cfg: dict):
+    """Build a decoder from its registry key + per-decoder YAML."""
+    DecoderCls = registry.get_decoder(registry_key)
+    kwargs = dict(decoder_cfg.get("kwargs", {}))
+    return DecoderCls(**kwargs)
+
+
+def _instantiate_head(
+    registry_key: str,
+    head_cfg: dict,
+    in_channels: int,
+    decoder,
+):
+    """Build a head from its registry key + per-head YAML.
+
+    The decoder is supplied externally (instantiated once per training run, shared across
+    heads of the same output shape). The head holds a non-submodule reference to it; it
+    isn't included in the head's own state_dict.
+    """
     HeadCls = registry.get_head(registry_key)
     kwargs = dict(head_cfg.get("kwargs", {}))
     sig = inspect.signature(HeadCls.__init__)
     if "in_channels" in sig.parameters and "in_channels" not in kwargs:
         kwargs["in_channels"] = in_channels
+    if "decoder" in sig.parameters:
+        kwargs["decoder"] = decoder
     return HeadCls(**kwargs)
+
+
+def _build_decoders_for_heads(head_decoder_keys: dict[str, str]) -> dict[str, "nn.Module"]:
+    """Instantiate each unique decoder referenced by any head, keyed by short name.
+
+    ``head_decoder_keys`` maps head registry key → decoder registry key. Returns a dict
+    mapping the decoder's short name (``"polyline"``, ``"polygon"``) to the instantiated
+    decoder module. Heads share the same decoder instance when their config references
+    the same registry key.
+    """
+    unique_keys = set(head_decoder_keys.values())
+    decoders_by_name: dict[str, "nn.Module"] = {}
+    for decoder_key in unique_keys:
+        decoder_cfg = load_config(decoder_config_path(decoder_key))
+        decoder = _instantiate_decoder(decoder_key, decoder_cfg)
+        decoders_by_name[_decoder_short_name(decoder_key)] = decoder
+    return decoders_by_name
+
+
+def build_heads_with_shared_decoders(
+    enabled_head_keys: list[str],
+    *,
+    in_channels: int,
+) -> tuple[dict[str, "nn.Module"], dict[str, "nn.Module"], dict[str, dict]]:
+    """Instantiate every enabled head plus its shared decoder.
+
+    Used by both the trainer (``build_trainer``) and the inference runner
+    (``pipeline.runner.build_runner_from_config``) — the head + decoder construction
+    sequence is identical across them. Returns:
+
+    - ``heads_by_registry_key``: ``dict[registry_key, head_module]`` keyed by registry key
+      (e.g. ``"head:curb"``). Trainer/runner transform to whatever shape they need.
+    - ``decoder_modules``: ``dict[short_name, decoder_module]`` keyed by the bare name
+      (``"polyline"``, ``"polygon"``). Same instance shared across heads of the same
+      output shape.
+    - ``head_cfgs``: ``dict[registry_key, raw_yaml_dict]`` so callers can pull
+      ``loss_weight`` and other per-head metadata without re-loading the YAML.
+    """
+    head_cfgs = {key: load_config(head_config_path(key)) for key in enabled_head_keys}
+    head_decoder_keys = {key: cfg["decoder"] for key, cfg in head_cfgs.items()}
+    decoder_modules = _build_decoders_for_heads(head_decoder_keys)
+
+    heads_by_registry_key: dict[str, "nn.Module"] = {}
+    for registry_key, head_cfg in head_cfgs.items():
+        heads_by_registry_key[registry_key] = _instantiate_head(
+            registry_key,
+            head_cfg,
+            in_channels=in_channels,
+            decoder=decoder_modules[_decoder_short_name(head_cfg["decoder"])],
+        )
+    return heads_by_registry_key, decoder_modules, head_cfgs
 
 
 def build_trainer(
@@ -104,20 +203,22 @@ def build_trainer(
     BranchCls = registry.get_branch(branch_cfg["name"])
     branch = BranchCls(**branch_kwargs)
 
-    # Build top-level heads from the per-head configs.
+    # Build top-level heads + their shared decoders from configs.
     enabled_heads: list[str] = list(branch_cfg.get("enabled_heads") or [])
-    head_modules: dict[str, "nn.Module"] = {}
-    head_loss_weights: dict[str, float] = {}
     in_channels = getattr(branch, "backbone", None)
     in_channels = in_channels.out_channels if in_channels is not None else 0
-    for registry_key in enabled_heads:
-        head_cfg = load_config(head_config_path(registry_key))
-        head = _instantiate_head(registry_key, head_cfg, in_channels=in_channels)
-        head_modules[head.name] = head
-        head_loss_weights[head.name] = float(head_cfg.get("loss_weight", 1.0))
+
+    heads_by_registry_key, decoder_modules, head_cfgs = build_heads_with_shared_decoders(
+        enabled_heads, in_channels=in_channels
+    )
+    head_modules = {head.name: head for head in heads_by_registry_key.values()}
+    head_loss_weights = {
+        heads_by_registry_key[registry_key].name: float(head_cfgs[registry_key].get("loss_weight", 1.0))
+        for registry_key in heads_by_registry_key
+    }
 
     # `build_train_val_datasets` derives the right `enable_*` flags from `branch.requires`
-    # (PR-1) and constructs both splits from one dataset config.
+    # and constructs both splits from one dataset config.
     train_dataset, val_dataset = build_train_val_datasets(dataset_cfg, branch)
 
     # Apply train-time augmentation (val stays raw).
@@ -138,8 +239,13 @@ def build_trainer(
         train_dataset=train_dataset,
         val_dataset=val_dataset,
         config=trainer_cfg,
-        top_level_components={"heads": head_modules},
+        top_level_components={"heads": head_modules, "decoders": decoder_modules},
     )
 
 
-__all__ = ["build_trainer", "head_config_path"]
+__all__ = [
+    "build_heads_with_shared_decoders",
+    "build_trainer",
+    "decoder_config_path",
+    "head_config_path",
+]

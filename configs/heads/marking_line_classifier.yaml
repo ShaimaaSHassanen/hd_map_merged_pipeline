@@ -1,9 +1,0 @@
-# Line-marking classifier — registry key `head:marking_line:classifier`. See
-# `src/heads/marking_line.py::MarkingLineClassifierHead`. Per-class binary classifiers with
-# **independent weights** (no softmax coupling — adding a class registers a new sub-module
-# and fine-tuning that class only adjusts its own weights).
-
-loss_weight: 0.5
-kwargs:
-  min_pixels: 40
-  classes: [solid, dashed, stop_line]

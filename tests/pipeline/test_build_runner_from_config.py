@@ -88,19 +88,14 @@ def test_build_runner_from_config_returns_pipeline_runner(tmp_path: Path):
 def test_build_runner_from_config_instantiates_top_level_heads_from_registry_keys(tmp_path: Path):
     """Heads listed at top level become instances on the runner — not on the branch.
 
-    PR-3c moved heads out of ``branches[].enabled_heads`` and into a top-level ``heads:``
-    section, keyed by ``head:<element_type>:<class>``. The runner stores the instances on
-    ``runner.heads``; branches' own ``heads`` ``ModuleDict``s stay empty.
-
-    Uses the aerial branch — instantiating ground would download SegFormer weights. The
-    heads themselves are ``QueryHead``s with ``attend_to=['ground']``, which is fine: at
-    construction time no dispatch happens, and the test asserts on ``runner.heads`` shape only.
+    The runner stores instances on ``runner.heads``; branches stay pure feature extractors
+    and don't own any head state.
     """
-    cfg = _base_cfg(tmp_path, heads_block=["head:curb", "head:marking_line:detector"])
+    cfg = _base_cfg(tmp_path, heads_block=["head:curb", "head:marking_line"])
     runner = build_runner_from_config(cfg)
 
     head_names = {type(h).__name__ for h in runner.heads}
-    assert head_names == {"CurbsHead", "MarkingLineDetectorHead"}
+    assert head_names == {"CurbsHead", "MarkingLineHead"}
 
 
 def test_build_runner_from_config_propagates_thresholds_and_fusion_distance(tmp_path: Path):
@@ -127,23 +122,28 @@ def test_build_runner_from_config_with_no_heads_section_yields_empty_heads_list(
     assert runner.heads == []
 
 
-def test_build_runner_from_config_aerial_branch_constructs_with_no_heads(tmp_path: Path):
-    """``AerialBranch`` constructed with no kwargs (heads live at top level now).
+def test_build_runner_from_config_aerial_branch_constructs_with_no_kwargs(tmp_path: Path):
+    """``AerialBranch`` constructed with no kwargs — branches are pure feature extractors (PR-5).
 
-    PR-3c made every branch's ``enabled_heads`` optional; the factory just calls
-    ``BranchCls()`` and the branch's own default plumbs through. ``AerialBranch.heads``
-    is empty until Phase 4 migrates its heads to the new ``head:<element_type>:<class>`` form.
+    The factory just calls ``BranchCls()``. PR-5 removed ``enabled_heads`` from the branch
+    constructor surface and the ``Branch.heads`` ``ModuleDict``; heads live exclusively at
+    the top level under ``cfg["heads"]``.
     """
     runner = build_runner_from_config(_base_cfg(tmp_path))
 
     aerial = next(b for b in runner.branches if b.name == "aerial_3d")
-    assert len(aerial.heads) == 0
+    assert aerial.name == "aerial_3d"
+    assert not hasattr(aerial, "heads") or len(getattr(aerial, "heads", {})) == 0
 
 
 def test_build_runner_from_config_unknown_head_key_raises(tmp_path: Path):
-    """A typo'd head key in YAML surfaces as a clear ``KeyError`` from the registry, not a
-    silently-empty ``runner.heads``.
+    """A typo'd head key in YAML surfaces a clear error, not a silently-empty ``runner.heads``.
+
+    The runner resolves each key by loading ``configs/heads/<stem>.yaml`` then
+    instantiating the head class via ``registry.get_head``. A typo therefore surfaces as
+    ``FileNotFoundError`` (no config) or ``KeyError`` (no registration) — either is a
+    loud error.
     """
     cfg = _base_cfg(tmp_path, heads_block=["head:nonexistent"])
-    with pytest.raises(KeyError):
+    with pytest.raises((FileNotFoundError, KeyError)):
         build_runner_from_config(cfg)

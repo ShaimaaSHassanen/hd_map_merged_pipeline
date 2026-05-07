@@ -9,34 +9,12 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-import torch
-from torch import nn
 
-from _fixtures import empty_pc, pose
-from branches.base import Branch
+from _fixtures import empty_pc, make_stub_branch, make_stub_query_head, pose
 from data.sample import Sample
 from training.trainer_base import BranchTrainer, TrainerConfig
 
 pytest.importorskip("torch.utils.tensorboard")
-
-
-class _StubBranch(Branch):
-    name = "stub"
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._param = nn.Parameter(torch.zeros(1))
-
-    def forward_features(self, sample: Sample) -> torch.Tensor:
-        return torch.zeros(1)
-
-    def compute_loss(self, sample: Sample):
-        return {"stub_head": torch.zeros((), requires_grad=True)}
-
-    def compute_loss_batch(self, samples):
-        return {
-            "stub_head": torch.zeros((), requires_grad=True) + self._param.sum() * 0.0
-        }
 
 
 def _bare_sample() -> Sample:
@@ -57,9 +35,8 @@ def test_writer_is_none_without_tensorboard_dir_and_writes_event_file_with_one(
     Two paths in one test: the negative branch is a one-line invariant; the positive branch
     runs ``fit()`` for one step and asserts a tfevents file lands in a timestamped subdir.
     """
-    branch_no_tb = _StubBranch()
     no_tb_trainer = BranchTrainer(
-        branch=branch_no_tb,
+        branch=make_stub_branch(),
         train_dataset=[],
         val_dataset=None,
         config=TrainerConfig(
@@ -68,7 +45,6 @@ def test_writer_is_none_without_tensorboard_dir_and_writes_event_file_with_one(
     )
     assert no_tb_trainer._writer is None
 
-    branch = _StubBranch()
     samples = [_bare_sample()]
     cfg = TrainerConfig(
         epochs=1,
@@ -81,7 +57,11 @@ def test_writer_is_none_without_tensorboard_dir_and_writes_event_file_with_one(
         mixed_precision=False,
     )
     trainer = BranchTrainer(
-        branch=branch, train_dataset=samples, val_dataset=None, config=cfg
+        branch=make_stub_branch(),
+        train_dataset=samples,
+        val_dataset=None,
+        config=cfg,
+        top_level_components={"heads": {"stub_head": make_stub_query_head(name="stub_head", loss_value=1.0)}},
     )
     assert trainer._writer is not None
     trainer.fit()

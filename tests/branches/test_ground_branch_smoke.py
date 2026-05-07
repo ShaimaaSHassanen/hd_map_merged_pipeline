@@ -1,7 +1,9 @@
-"""End-to-end smoke for GroundBranch — backbone forward + per-head losses on synthetic data.
+"""End-to-end smoke for GroundBranch + top-level heads — backbone forward + per-head losses.
 
 Uses MiT-B0 (small) without ImageNet weights to keep the test offline + fast. Real training
-should use MiT-B2 with `pretrained=True`.
+should use MiT-B2 with `pretrained=True`. PR-5 made heads top-level: this test pairs the
+branch with two heads via the trainer's ``compute_batch_losses`` dispatch path instead of
+the deleted ``GroundBranch.compute_loss_batch``.
 """
 import numpy as np
 import pytest
@@ -37,47 +39,39 @@ def _synthetic_sample(image_size: int = 256) -> Sample:
     )
 
 
-def test_ground_branch_forward_batch_shape():
-    """The backbone + heads forward on a batched BEV produces the expected logit shapes."""
+def test_ground_branch_forward_features_batch_shape():
+    """``forward_features_batch`` produces a ``(B, C, S, S)`` SegFormer feature map."""
     from branches.ground.branch import GroundBranch
     # Trigger head registry side-effects.
     import branches.ground  # noqa: F401
 
     branch = GroundBranch(
-        enabled_heads=[
-            "head:marking_line:detector",
-            "head:marking_line:classifier",
-        ],
         backbone_variant="MiT-B0",
         backbone_pretrained=False,
-        head_kwargs={"head:marking_line:classifier": {"classes": ["solid", "dashed"]}},
+        bev_crop_size_px=256,
     )
     branch.eval()
 
-    bev = torch.randn(2, 3, 256, 256)  # 2 samples, smaller than 1024 to keep the test fast
-    out = branch.forward_batch(bev)
-
-    # ``forward_batch`` is keyed by ``head.name`` (the head's friendly name), not the registry
-    # key — that's what ``GroundBranch.__init__`` uses when populating ``self.heads``.
-    assert out["marking_line_detector"].shape == (2, 1, 256, 256)
-    assert "marking_line_classifier" in out
-    assert set(out["marking_line_classifier"].keys()) == {"solid", "dashed"}
-    for cls_logits in out["marking_line_classifier"].values():
-        assert cls_logits.shape == (2, 1, 256, 256)
+    samples = [_synthetic_sample(image_size=256) for _ in range(2)]
+    with torch.no_grad():
+        features = branch.forward_features_batch(samples)
+    assert features.shape[0] == 2
+    assert features.shape[1] == branch.backbone.out_channels
+    assert features.shape[-2:] == (256, 256)
 
 
-def test_ground_branch_compute_loss_decreases_after_a_step():
-    """One Adam step on a synthetic sample reduces the total loss."""
+def test_per_head_compute_loss_decreases_after_a_step():
+    """One Adam step on a synthetic sample reduces the total per-head loss.
+
+    Uses the new feature-centric dispatch directly: build features once, call each head's
+    ``compute_loss(features_per_branch, samples)`` — same path the trainer takes.
+    """
     from branches.ground.branch import GroundBranch
     import branches.ground  # noqa: F401  (registry side-effects)
+    from heads.marking_line import MarkingLineHead
 
-    # Tiny image to keep the test fast — must match the BEV the sample carries.
     image_size = 256
     sample = _synthetic_sample(image_size=image_size)
-
-    # Override BEV constants for this synthetic test by patching the rasterizer's defaults via
-    # passing the size through. Easier: just ensure the synthetic BEV matches BEV_SIZE_PX.
-    # We override the sample's bev_image to the right shape.
     from loaders.bev_image import BEV_SIZE_PX
     bev_full = np.random.default_rng(0).integers(0, 255, size=(BEV_SIZE_PX, BEV_SIZE_PX, 3), dtype=np.uint8)
     sample = Sample(
@@ -88,26 +82,33 @@ def test_ground_branch_compute_loss_decreases_after_a_step():
         gt_elements=sample.gt_elements,
     )
 
-    branch = GroundBranch(
-        enabled_heads=["head:marking_line:detector", "head:marking_line:classifier"],
-        backbone_variant="MiT-B0",
-        backbone_pretrained=False,
-        head_kwargs={"head:marking_line:classifier": {"classes": ["solid"]}},
+    from decoders._query_geometry import QueryGeometryDecoder
+
+    branch = GroundBranch(backbone_variant="MiT-B0", backbone_pretrained=False)
+    decoder = QueryGeometryDecoder(d_model=branch.backbone.out_channels, num_points=8)
+    head = MarkingLineHead(
+        decoder=decoder,
+        in_channels=branch.backbone.out_channels,
+        classes=["solid"],
+        num_queries=8,
     )
     branch.train()
-    optimizer = torch.optim.Adam(branch.parameters(), lr=1e-3)
+    head.train()
+    decoder.train()
+    params = list(branch.parameters()) + list(head.parameters()) + list(decoder.parameters())
+    optimizer = torch.optim.Adam(params, lr=1e-3)
 
-    # First loss
-    losses0 = branch.compute_loss_batch([sample])
-    total0 = sum(losses0.values())
+    def _losses() -> torch.Tensor:
+        features = branch.forward_features_batch([sample])
+        features_per_branch = {branch.modality: features}
+        return head.compute_loss(features_per_branch, [sample])
+
+    total0 = _losses()
     assert torch.isfinite(total0)
-
     optimizer.zero_grad()
     total0.backward()
     optimizer.step()
 
-    # Same sample, second pass — total loss should decrease (deterministic forward).
-    losses1 = branch.compute_loss_batch([sample])
-    total1 = sum(losses1.values())
+    total1 = _losses()
     assert torch.isfinite(total1)
     assert total1.item() < total0.item(), f"loss did not decrease: {total0.item()} → {total1.item()}"

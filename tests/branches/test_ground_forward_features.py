@@ -40,12 +40,24 @@ def _build_branch():
 
     torch.manual_seed(0)
     branch = GroundBranch(
-        enabled_heads=["head:curb", "head:marking_line:detector"],
         backbone_variant="MiT-B0",
         backbone_pretrained=False,
     )
     branch.eval()
     return branch
+
+
+def _build_heads(in_channels: int):
+    from decoders._query_geometry import QueryGeometryDecoder
+    from heads.curbs import CurbsHead
+    from heads.marking_line import MarkingLineHead
+
+    decoder = QueryGeometryDecoder(d_model=in_channels, num_points=8)
+    curbs = CurbsHead(decoder=decoder, in_channels=in_channels)
+    line_det = MarkingLineHead(decoder=decoder, in_channels=in_channels)
+    curbs.eval()
+    line_det.eval()
+    return [curbs, line_det]
 
 
 def test_forward_features_returns_4d_tensor_with_expected_shape():
@@ -75,29 +87,30 @@ def test_forward_features_batch_stacks_along_batch_dim():
     assert features.shape == (3, branch.backbone.out_channels, branch.bev_crop_size_px, branch.bev_crop_size_px)
 
 
-def test_forward_matches_forward_features_plus_heads():
-    """Golden test: ``branch.forward(sample)`` == manual ``forward_features`` + per-head loop.
+def test_per_sample_dispatch_via_forward_features_plus_head_inference():
+    """Golden test: per-sample inference goes ``forward_features`` → head dispatch.
 
-    Locks in the refactor: anything that splits these two paths apart (e.g. accidentally
-    re-cropping, double-running the backbone, or shuffling head order) shows up as a divergence
-    in the ``MapElement`` list.
+    PR-5 deleted ``Branch.forward()``; the runner / trainer dispatch this directly. Pin the
+    contract here so any regression that breaks the per-sample path (e.g. a head expecting a
+    raw tensor instead of the ``features_per_branch`` dict) shows up.
     """
     branch = _build_branch()
+    heads = _build_heads(branch.backbone.out_channels)
     sample = _synthetic_sample()
 
     with torch.no_grad():
-        via_forward = branch.forward(sample)
         features = branch.forward_features(sample)
-        # PR-3b: heads consume a ``features_per_branch`` dict keyed by ``branch.modality``.
         features_per_branch = {branch.modality: features}
-        via_split = []
-        for head in branch.heads.values():
-            via_split.extend(head.forward_inference(features_per_branch, sample))
+        elements = []
+        for head in heads:
+            elements.extend(head.forward_inference(features_per_branch, sample))
 
-    assert len(via_forward) == len(via_split)
-    for a, b in zip(via_forward, via_split):
-        assert a.element_type is b.element_type
-        np.testing.assert_array_equal(a.geometry.points, b.geometry.points)
+    # Random-init weights mean the list may legitimately be empty — assert only the contract.
+    for el in elements:
+        assert el.element_type in {
+            __import__("core.element_types", fromlist=["ElementType"]).ElementType.CURB,
+            __import__("core.element_types", fromlist=["ElementType"]).ElementType.MARKING_LINE,
+        }
 
 
 def test_forward_features_batch_first_sample_matches_single():

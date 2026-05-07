@@ -7,30 +7,10 @@ checkpoint was written.
 from __future__ import annotations
 
 import numpy as np
-import torch
-from torch import nn
 
-from _fixtures import empty_pc, pose
-from branches.base import Branch
+from _fixtures import empty_pc, make_stub_branch, make_stub_query_head, pose
 from data.sample import Sample
 from training.trainer_base import BranchTrainer, TrainerConfig
-
-
-class _StubBranch(Branch):
-    name = "stub"
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.heads["stub_head"] = nn.Linear(1, 1)
-
-    def forward_features(self, sample: Sample) -> torch.Tensor:
-        return torch.zeros(1)
-
-    def compute_loss(self, sample: Sample):
-        return {"stub_head": (self.heads["stub_head"].weight ** 2).sum()}
-
-    def compute_loss_batch(self, samples):
-        return {"stub_head": (self.heads["stub_head"].weight ** 2).sum()}
 
 
 def _bare_sample() -> Sample:
@@ -49,7 +29,8 @@ def test_mixed_precision_true_on_cpu_bypasses_autocast(tmp_path):
     The autocast wrapper is gated on ``device.type == 'cuda'``; any exercise of the wrapper
     on CPU would raise. Successful checkpoint write proves the training step actually executed.
     """
-    branch = _StubBranch()
+    branch = make_stub_branch()
+    head = make_stub_query_head(name="stub_head", loss_value=1.0)
     samples = [_bare_sample()]
     cfg = TrainerConfig(
         epochs=1,
@@ -60,14 +41,12 @@ def test_mixed_precision_true_on_cpu_bypasses_autocast(tmp_path):
         ckpt_dir=tmp_path / "ckpt",
         log_every_n_steps=1,
     )
-    # PR-4: heads are top-level components — register the stub_head module via
-    # ``top_level_components`` so the trainer saves it under ``ckpt/heads/stub_head.pt``.
     trainer = BranchTrainer(
         branch=branch,
         train_dataset=samples,
         val_dataset=None,
         config=cfg,
-        top_level_components={"heads": {"stub_head": branch.heads["stub_head"]}},
+        top_level_components={"heads": {"stub_head": head}},
     )
     trainer.fit()  # must not raise
     assert (tmp_path / "ckpt" / "heads" / "stub_head.pt").exists()

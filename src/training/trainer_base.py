@@ -10,11 +10,15 @@ PR-4 also added tiered validation (subset-val every N steps, full-val every N ep
 iter-based termination (``max_iters`` is the primary stop; ``epochs`` defaults to a high
 sentinel so it rarely fires first).
 
-Subclasses (``GroundTrainer``, ``AerialTrainer``) override ``run_phase`` hooks. The
-supervised path uses ``branch.compute_loss_batch(samples)`` when the branch exposes it
-(true-batched forward — one backbone pass per batch); otherwise falls back to a per-sample
-loop. ``--dry-run`` short-circuits before the model forward so the surrounding plumbing
-(DataLoader, optimizer, ckpt paths) can be smoke-tested.
+PR-5 made the supervised loss path feature-centric: ``compute_batch_losses`` runs each
+branch's ``forward_features_batch`` once, builds a ``features_per_branch: dict[str, Tensor]``
+keyed by branch modality, and dispatches each top-level head's
+``compute_loss(features_per_branch, samples)``. Phase 1 has one branch and every head's
+``attend_to == ["ground"]``; the dict shape is the multi-modal contract Phase 3 will fill in.
+
+Subclasses (``GroundTrainer``, ``AerialTrainer``) override ``run_phase`` hooks. ``--dry-run``
+short-circuits before the model forward so the surrounding plumbing (DataLoader, optimizer,
+ckpt paths) can be smoke-tested.
 """
 from __future__ import annotations
 
@@ -30,10 +34,12 @@ from torch import nn, optim
 from torch.utils.data import DataLoader, Subset
 from tqdm.auto import tqdm
 
-from branches.base import Branch
+from branches.base import Branch, modality_key
+from core.element import MapElement, stamp_source_branch_if_unset
 from core.element_types import ElementType
 from data.collate import collate_samples
 from data.datasets.base import BaseDataset
+from data.sample import Sample
 from training.checkpoints import load_component, save_best, save_component
 from training.metrics import aggregate_metric_dicts, compute_per_sample_metrics
 
@@ -97,7 +103,7 @@ def iter_trainable_components(
     pairs, this iterator yields one component per subcomponent under the slash-pathed name
     ``<head_name>/<sub_name>`` instead of the bundled head module. The per-class classifier
     heads use this so each ``stop_line`` / ``solid`` / ``dashed`` weight set lands in its own
-    ``heads/marking_line_classifier/<class>.pt`` file — Phase 7's active-learning loop can
+    ``heads/marking_line_classifier/<class>.pt`` file — Phase 5's active-learning loop can
     ship a single-class delta without touching the others.
     """
     yield from branch.named_components()
@@ -244,15 +250,6 @@ class BranchTrainer:
         self.config = config
         self.top_level_components = top_level_components or {}
         self.device = self._resolve_device()
-        # Transitional mirror: PR-3c removed `self.branch.heads` population from `GroundBranch.__init__`
-        # because heads are now top-level. But `GroundBranch.compute_loss_batch` still reads
-        # `self.heads["marking_line_classifier"]` etc. internally — PR-5 lifts loss into per-head
-        # dispatch and retires this. Until then, mirror heads back onto the branch so the
-        # transitional loss path keeps working. Trainer remains the authority for save/load
-        # via `top_level_components`; `branch.heads` is just an alias.
-        for head_name, head_module in self.top_level_components.get("heads", {}).items():
-            self.branch.heads[head_name] = head_module
-
         self.branch.to(self.device)
         # Move every top-level component to the same device. Heads / fusion / decoders
         # registered via ``top_level_components`` may be parameter-bearing.
@@ -302,41 +299,95 @@ class BranchTrainer:
         )
         return train_loader, val_loader
 
-    def build_optimizer(self) -> None:
-        # Dedup by parameter id — the transitional ``branch.heads`` mirror means top-level
-        # head modules also appear in ``branch.parameters()``. PyTorch warns (and will
-        # eventually error) on duplicate parameter groups; collecting via a seen-set keeps
-        # one entry per parameter regardless of which container yielded it.
+    def _iter_unique_parameters(self) -> Iterator[nn.Parameter]:
+        """Yield each parameter exactly once across the branch + top-level components.
+
+        ``build_optimizer`` and ``fit()``'s ``grad_clip`` block both want this set; keeping
+        the dedup in one place prevents drift if a future PR registers a new top-level
+        category (e.g. ``decoders/``).
+        """
         seen: set[int] = set()
-        params: list = []
-        for module in (self.branch, *(m for cat in self.top_level_components.values() for m in cat.values())):
+        for module in (
+            self.branch,
+            *(m for cat in self.top_level_components.values() for m in cat.values()),
+        ):
             for p in module.parameters():
                 if id(p) in seen:
                     continue
                 seen.add(id(p))
-                params.append(p)
+                yield p
+
+    def build_optimizer(self) -> None:
         self.optimizer = optim.Adam(
-            params,
+            list(self._iter_unique_parameters()),
             lr=self.config.learning_rate,
             weight_decay=self.config.weight_decay,
         )
 
-    def compute_batch_losses(self, samples: list) -> dict[str, torch.Tensor]:
-        """Get per-head losses for a batch.
+    def _set_train_mode(self, train: bool) -> None:
+        """Toggle ``train()`` / ``eval()`` on the branch and every top-level component.
 
-        Prefers ``branch.compute_loss_batch(samples)`` (one backbone forward per batch) when
-        available; otherwise falls back to per-sample iteration with mean reduction.
+        Heads / fusion / decoders live outside ``self.branch`` after PR-3c — calling
+        ``branch.train()`` alone leaves their dropout / batchnorm in the wrong mode. This
+        helper keeps them in sync.
         """
-        compute_batch = getattr(self.branch, "compute_loss_batch", None)
-        if callable(compute_batch):
-            return compute_batch(samples)
-        per_sample: dict[str, torch.Tensor] = {}
-        for s in samples:
-            head_losses = self.branch.compute_loss(s)
-            for k, v in head_losses.items():
-                per_sample[k] = per_sample.get(k, 0.0) + v
-        n = max(len(samples), 1)
-        return {k: v / n for k, v in per_sample.items()}
+        if train:
+            self.branch.train()
+        else:
+            self.branch.eval()
+        for cat in self.top_level_components.values():
+            for module in cat.values():
+                if train:
+                    module.train()
+                else:
+                    module.eval()
+
+    def _features_per_branch_batch(self, samples: list) -> dict[str, torch.Tensor]:
+        """Run every branch's ``forward_features_batch`` once and key the result by modality.
+
+        Phase 1 has a single branch, but the dict shape is the multi-modal contract heads
+        consume — Phase 3 plugs aerial / camera in by registering more branches; the head
+        dispatch loop below is unchanged.
+        """
+        return {modality_key(self.branch): self.branch.forward_features_batch(samples)}
+
+    def _predict_one_sample(self, sample: Sample) -> list[MapElement]:
+        """Single-sample feature-centric inference for ``validate()``.
+
+        Mirrors the pipeline runner's per-sample path: extract branch features once, dispatch
+        to every registered head's ``forward_inference``, and post-stamp ``SourceInfo.branch``
+        with the owning branch's name on elements emitted with ``branch=""``.
+        """
+        features_per_branch = {modality_key(self.branch): self.branch.forward_features(sample)}
+        elements: list[MapElement] = []
+        for head in self.top_level_components.get("heads", {}).values():
+            elements.extend(
+                stamp_source_branch_if_unset(
+                    list(head.forward_inference(features_per_branch, sample)),
+                    self.branch.name,
+                )
+            )
+        return elements
+
+    def compute_batch_losses(self, samples: list) -> dict[str, torch.Tensor]:
+        """Per-head losses for a batch — feature-centric dispatch.
+
+        One backbone forward per batch (``branch.forward_features_batch``); each head's
+        ``compute_loss(features_per_branch, samples)`` consumes the shared feature map and
+        returns its scalar loss. Heads not in ``top_level_components["heads"]`` contribute
+        nothing — the dict is keyed by ``head.name`` so ``TrainerConfig.loss_weights`` and
+        TensorBoard scalars match their YAML entries.
+        """
+        if not samples:
+            return {}
+        heads = self.top_level_components.get("heads", {})
+        if not heads:
+            return {}
+        features_per_branch = self._features_per_branch_batch(samples)
+        return {
+            head_name: head.compute_loss(features_per_branch, samples)
+            for head_name, head in heads.items()
+        }
 
     def weighted_total(self, head_losses: dict[str, torch.Tensor]) -> torch.Tensor:
         """Sum ``head_losses`` weighted by ``config.loss_weights`` (default weight 1.0)."""
@@ -425,7 +476,7 @@ class BranchTrainer:
         global_step = 0
         try:
             for epoch in range(self.config.epochs):
-                self.branch.train()
+                self._set_train_mode(True)
                 progress = tqdm(
                     train_loader,
                     desc=f"epoch {epoch}",
@@ -445,7 +496,13 @@ class BranchTrainer:
                     scaler.scale(loss).backward()
                     if self.config.grad_clip is not None:
                         scaler.unscale_(self.optimizer)
-                        torch.nn.utils.clip_grad_norm_(self.branch.parameters(), self.config.grad_clip)
+                        # Clip across every trainable component — branch + top-level heads /
+                        # fusion / decoders. Pre-PR-5 this clipped only branch params, which
+                        # was correct when heads lived under ``branch.heads`` but missed all
+                        # top-level params after PR-3c.
+                        torch.nn.utils.clip_grad_norm_(
+                            list(self._iter_unique_parameters()), self.config.grad_clip
+                        )
                     scaler.step(self.optimizer)
                     scaler.update()
 
@@ -466,7 +523,7 @@ class BranchTrainer:
                             subset_size=self.config.val_subset_size,
                             scalar_prefix="val_subset",
                         )
-                        self.branch.train()
+                        self._set_train_mode(True)
 
                     # Periodic latest-snapshot save (no .best update, no val cost).
                     if (
@@ -584,7 +641,7 @@ class BranchTrainer:
         - ``val_pr/topology_<relation_type>`` etc. — per-edge metric
         - ``val_f1/macro`` and ``val_f1/topology_macro`` — summary scalars
         """
-        self.branch.eval()
+        self._set_train_mode(False)
         loss_sums: dict[str, float] = {}
         n_loss_batches = 0
         per_sample_metrics: list[dict[str, float]] = []
@@ -605,7 +662,7 @@ class BranchTrainer:
                     loss_sums[k] = loss_sums.get(k, 0.0) + float(v.item())
                 n_loss_batches += 1
                 for sample in samples:
-                    preds = self.branch.forward(sample)
+                    preds = self._predict_one_sample(sample)
                     per_sample_metrics.append(
                         compute_per_sample_metrics(preds, sample.gt_elements or [])
                     )

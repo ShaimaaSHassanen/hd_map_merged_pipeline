@@ -104,24 +104,7 @@ def test_sample_has_field_unknown_raises():
         _populated_bev_sample().has_field("nonsense")
 
 
-class _MockBranch(Branch):
-    """Test branch that declares custom requires; never exercises the heavy backbone."""
-
-    name = "mock"
-
-    def __init__(self, requires: list[str]) -> None:
-        super().__init__()
-        # Override the class attribute on this instance so each test can pick its requires.
-        self.requires = list(requires)
-
-    def forward_features(self, sample):  # pragma: no cover — never called
-        return torch.zeros(1)
-
-    def compute_loss(self, sample):  # pragma: no cover — never called
-        return {}
-
-
-def _trainer_with(branch: _MockBranch, dataset: _ListDataset) -> BranchTrainer:
+def _trainer_with(branch: Branch, dataset: _ListDataset) -> BranchTrainer:
     return BranchTrainer(
         branch=branch,
         train_dataset=dataset,  # type: ignore[arg-type]
@@ -132,14 +115,14 @@ def _trainer_with(branch: _MockBranch, dataset: _ListDataset) -> BranchTrainer:
 
 def test_validate_passes_when_required_fields_present():
     """Happy path: branch needs ``bev_image``, dataset emits a populated BEV."""
-    branch = _MockBranch(requires=["bev_image"])
+    branch = make_stub_branch(name="mock", requires=["bev_image"])
     trainer = _trainer_with(branch, _ListDataset([_populated_bev_sample()]))
     trainer._validate_sample_against_requires()  # must not raise
 
 
 def test_validate_raises_when_required_field_empty():
     """Error path: branch needs ``bev_image`` but dataset emits a zero BEV → hard-fail."""
-    branch = _MockBranch(requires=["bev_image"])
+    branch = make_stub_branch(name="mock", requires=["bev_image"])
     trainer = _trainer_with(branch, _ListDataset([_empty_bev_sample()]))
     with pytest.raises(ValueError, match="requires \\['bev_image'\\]"):
         trainer._validate_sample_against_requires()
@@ -147,7 +130,7 @@ def test_validate_raises_when_required_field_empty():
 
 def test_validate_noop_when_branch_declares_no_requires():
     """Branches without a ``requires`` declaration skip the check entirely."""
-    branch = _MockBranch(requires=[])
+    branch = make_stub_branch(name="mock", requires=[])
     trainer = _trainer_with(branch, _ListDataset([_empty_bev_sample()]))
     trainer._validate_sample_against_requires()  # must not raise
 
@@ -203,7 +186,7 @@ def test_sample_has_field_sample_pose_populated():
 
 def test_validate_lists_all_missing_fields_in_error():
     """Multi-field ``requires`` enumerates every missing field in the error message."""
-    branch = _MockBranch(requires=["bev_image", "voxel_grid"])
+    branch = make_stub_branch(name="mock", requires=["bev_image", "voxel_grid"])
     trainer = _trainer_with(branch, _ListDataset([_empty_bev_sample()]))
     with pytest.raises(ValueError) as excinfo:
         trainer._validate_sample_against_requires()
@@ -250,7 +233,7 @@ def test_apply_requires_to_dataset_configs_overrides_yaml_flags():
         "dataset": {"name": "three_dhd", "enable_bev": False},
         "val_dataset": {"name": "three_dhd", "enable_bev": False},
     }
-    apply_requires_to_dataset_configs(raw, _MockBranch(requires=["bev_image"]))
+    apply_requires_to_dataset_configs(raw, make_stub_branch(name="mock", requires=["bev_image"]))
     assert raw["dataset"]["enable_bev"] is True
     assert raw["val_dataset"]["enable_bev"] is True
 
@@ -258,7 +241,7 @@ def test_apply_requires_to_dataset_configs_overrides_yaml_flags():
 def test_apply_requires_to_dataset_configs_skips_missing_val_dataset():
     """A YAML without ``val_dataset`` (eval-only branches) must not crash the helper."""
     raw = {"dataset": {"name": "three_dhd"}}
-    apply_requires_to_dataset_configs(raw, _MockBranch(requires=["voxel_grid"]))
+    apply_requires_to_dataset_configs(raw, make_stub_branch(name="mock", requires=["voxel_grid"]))
     assert raw["dataset"]["enable_voxelization"] is True
     assert raw["dataset"]["enable_point_cloud"] is True
     assert "val_dataset" not in raw

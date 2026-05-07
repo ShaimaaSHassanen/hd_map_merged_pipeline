@@ -13,6 +13,7 @@ T = TypeVar("T")
 
 _BRANCHES: dict[str, type] = {}
 _HEADS: dict[str, type] = {}
+_DECODERS: dict[str, type] = {}
 _DATASETS: dict[str, type] = {}
 _EXPORTERS: dict[str, type] = {}
 
@@ -36,6 +37,7 @@ def _register_into(store: dict[str, type], kind: str) -> Callable[[str], Callabl
 
 register_branch = _register_into(_BRANCHES, "branch")
 register_head = _register_into(_HEADS, "head")
+register_decoder = _register_into(_DECODERS, "decoder")
 register_dataset = _register_into(_DATASETS, "dataset")
 register_exporter = _register_into(_EXPORTERS, "exporter")
 
@@ -52,6 +54,10 @@ class _Registry:
         return dict(_HEADS)
 
     @staticmethod
+    def decoders() -> dict[str, type]:
+        return dict(_DECODERS)
+
+    @staticmethod
     def datasets() -> dict[str, type]:
         return dict(_DATASETS)
 
@@ -66,6 +72,10 @@ class _Registry:
     @staticmethod
     def get_head(name: str) -> type:
         return _lookup(_HEADS, name, "head")
+
+    @staticmethod
+    def get_decoder(name: str) -> type:
+        return _lookup(_DECODERS, name, "decoder")
 
     @staticmethod
     def get_dataset(name: str) -> type:
@@ -90,6 +100,7 @@ registry = _Registry()
 __all__ = [
     "register_branch",
     "register_dataset",
+    "register_decoder",
     "register_exporter",
     "register_head",
     "registry",

@@ -59,6 +59,20 @@ You are the doc-keeper agent. The pipeline's documentation is split across the r
 - Don't churn formatting or rewrite untouched sections — minimum edit set.
 - Match existing voice and table layout.
 - **Don't update roadmap status checkboxes** (`⬜ → ✅`) — that's the `roadmap-tracker` agent's job. Doc-keeper only fixes drift in *descriptions* (paths, names, schemas, conventions); it doesn't reconcile work-completed against the roadmap.
+- **No history references in docstrings, code comments, or READMEs you author or edit.** Write for someone reading the codebase at its current state — assume zero knowledge of prior PRs, removed scaffolds, or refactor sequences. Forbidden patterns:
+  - "PR-N landed / lifted / retired / replaced …"
+  - "Pre-PR-N this used to …"
+  - "The legacy X path is gone now …"
+  - References to deleted classes / transitional shims that no longer exist.
+  - "Phase 0 status: …" framing in module-level docstrings.
+
+  When you encounter an existing such reference during a sync pass, **rewrite it** to describe the present-tense behavior + invariant. If the reference is the only context that makes a non-obvious choice intelligible, restate the *reason* (the constraint, the invariant) rather than the *history* (which PR did what).
+
+  Example rewrite:
+  - Before: "PR-3c retired the legacy `Head` ABC; PR-5 deleted `Branch.compute_loss_batch`. Heads now live at top level under `src/heads/`."
+  - After: "Heads are top-level (`src/heads/`); each implements `QueryHead.compute_loss(features_per_branch, samples)`. Branches are pure feature extractors and don't own any loss machinery."
+
+  PR descriptions, release notes, and `docs/baselines/phase_<N>.md` are the only acceptable places for historical narrative.
 
 ## Done when
 

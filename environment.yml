@@ -25,7 +25,10 @@ dependencies:
       - torchvision==0.21.0
       # Numerics + geo. PyPI numpy uses OpenBLAS (no MKL/OpenMP coupling with torch).
       # shapely / pyproj / pillow ship with bundled native libs in their manylinux wheels.
+      # scipy provides linear_sum_assignment (Hungarian matching) for set-prediction losses
+      # in query-based heads, and connected-components for any remaining mask post-processing.
       - numpy
+      - scipy
       - shapely
       - pyproj
       - pillow

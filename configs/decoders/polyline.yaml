@@ -1,3 +1,9 @@
-# Stub for PR-7 / Phase 2 (learnable polyline decoder). Today the decoders are pass-through
-# — `src/fusion/decoders/polyline.py` returns existing mask-derived geometry. Phase 2 wires
-# learnable weights and this file fills in.
+# Polyline geometry decoder — registry key `decoder:polyline`. See `src/decoders/polyline.py`.
+# Shared by every polyline-shaped head (curbs, marking lines, lane centerlines). Maps fused
+# query tokens to (presence, control_points). One instance is created per training run /
+# inference run; head configs reference it by registry key under `decoder:`.
+
+kwargs:
+  d_model: 256             # query / cross-attention hidden dim. Heads read this from the decoder.
+  num_points: 8            # polyline resolution (8 control points = 7 segments)
+  hidden: 256              # decoder MLP trunk width; defaults to d_model when omitted

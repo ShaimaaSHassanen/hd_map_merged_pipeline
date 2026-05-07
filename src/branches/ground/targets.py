@@ -1,397 +1,218 @@
-"""BEV-pixel target rasterization for the ground branch.
+"""Per-element ground-truth extraction for query-based ground heads.
 
-Bridge between UTM ground-truth ``MapElement`` geometries and the BEV-pixel binary masks the
-detector + per-class classifier heads consume during training.
+Query-based heads supervise via Hungarian matching between predicted query slots and a
+variable-length list of GT elements. The supervision target is therefore a list of
+per-element tuples — control-point geometry in the sample's vehicle reference frame plus
+optional per-class binary labels — not a dense pixel-mask.
 
-For each sample, we build:
-- ``curbs_mask`` — binary BEV mask over CURB polylines.
-- ``marking_line_mask`` — binary BEV mask over **all** MARKING_LINE polylines (any kind).
-- ``marking_line_classes`` — dict ``{class_name: binary_mask}`` per class registered on the
-  marking_line classifier (e.g. ``solid``, ``dashed``, ``stop_line``).
-- ``marking_polygon_mask`` — binary BEV mask over **all** MARKING_POLYGON polygons.
-- ``marking_polygon_classes`` — dict ``{class_name: binary_mask}`` per class registered on the
-  marking_polygon classifier (e.g. ``pedestrian_crossing``, ``chevron``, ``arrow_left``, …).
+For each sample, this module produces:
 
-Coordinate path: GT geometry (UTM) → VRF (translate by pose + rotate by -yaw) → BEV pixel
-indices (origin at center, x-forward → image-up, y-left → image-left, 0.05 m/px). Matches
-``data/transforms/bev_project.project_to_bev`` exactly so heads and targets share the same frame.
+- ``geometry``: ``Tensor (num_elements, num_points, 3)`` — control points in vehicle
+  frame meters (origin at vehicle pose, +x forward, +y left, z passed through). Polylines
+  use arc-length resampling; polygons use perimeter resampling. Both produce ``num_points``
+  evenly-spaced points so every prediction-target pair has matching shape.
+- ``classes``: ``list[dict[str, float]]`` — one dict per element keyed by class name;
+  values are 0.0 / 1.0 binary labels (a single GT element typically has exactly one class
+  set to 1.0, the rest 0.0; the schema allows multi-label).
+
+Coordinate path: GT geometry (UTM, from :class:`MapElement`) → vehicle reference frame
+(translate by sample pose, rotate by ``-yaw``) → resample to ``num_points``.
+
+Elements outside the BEV crop extent ``±half_extent_m`` are dropped (the encoder can't see
+them, so supervising on them is noise). Used by every concrete query-based ground head's
+``compute_loss``.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from typing import Type
 
 import numpy as np
 import torch
 
-from core.element import MapElement
 from core.element_types import ElementType
 from core.geometry import Polygon3D, Polyline3D
+from core.vrf import utm_to_vrf
 from data.sample import Sample
-from loaders.bev_image import BEV_HALF_EXTENT_M, BEV_RESOLUTION_M, BEV_SIZE_PX
+from loaders.bev_image import BEV_RESOLUTION_M, BEV_SIZE_PX
 
 
-def utm_to_bev_pixels(
-    points_utm_xy: np.ndarray,
-    pose_x: float,
-    pose_y: float,
-    yaw_deg: float,
-    image_size: int = BEV_SIZE_PX,
-    half_extent_m: float = BEV_HALF_EXTENT_M,
-    resolution_m: float = BEV_RESOLUTION_M,
-) -> np.ndarray:
-    """Project UTM ``(N, 2)`` xy points to BEV pixel ``(row, col)`` integer indices.
+@dataclass
+class ElementTargets:
+    """Per-sample ground-truth bundle for one element type.
 
-    Mirrors ``data/transforms/bev_project.project_to_bev``: rotate by ``-yaw`` so vehicle
-    heading aligns with +x in VRF, then map ``(x_vrf, y_vrf)`` → ``(row, col)`` such that
-    pixel (0, 0) is at VRF ``(+half_extent, +half_extent)``.
+    ``geometry`` is ``(num_elements, num_points, 3)``. ``classes`` is a list of length
+    ``num_elements``; entry ``i`` is a dict mapping each class name to 0.0 or 1.0 for
+    element ``i``. Empty when the head doesn't classify.
     """
-    pts = np.asarray(points_utm_xy, dtype=np.float64)
-    if pts.ndim != 2 or pts.shape[1] != 2:
-        raise ValueError(f"expected (N, 2) xy points; got {pts.shape}")
 
-    dx = pts[:, 0] - pose_x
-    dy = pts[:, 1] - pose_y
-    yaw_rad = np.deg2rad(yaw_deg)
-    cos_y, sin_y = np.cos(-yaw_rad), np.sin(-yaw_rad)
-    x_vrf = cos_y * dx - sin_y * dy
-    y_vrf = sin_y * dx + cos_y * dy
+    geometry: torch.Tensor  # (M, K, 3) float32
+    classes: list[dict[str, float]]
 
-    row = ((half_extent_m - x_vrf) / resolution_m).astype(np.int32)
-    col = ((half_extent_m - y_vrf) / resolution_m).astype(np.int32)
-    return np.stack([row, col], axis=1)
+    def __len__(self) -> int:
+        return int(self.geometry.shape[0])
 
 
-def rasterize_polyline(
-    polyline: Polyline3D,
-    pose_x: float,
-    pose_y: float,
-    yaw_deg: float,
-    line_width_px: int = 2,
-    image_size: int = BEV_SIZE_PX,
-) -> np.ndarray:
-    """Rasterize a Polyline3D to a ``(image_size, image_size)`` ``uint8`` mask (0 / 1)."""
-    pixels = utm_to_bev_pixels(polyline.points[:, :2], pose_x, pose_y, yaw_deg, image_size=image_size)
-    mask = np.zeros((image_size, image_size), dtype=np.uint8)
-    _draw_polyline_segments(mask, pixels, line_width_px)
-    return mask
+def resample_polyline(points: np.ndarray, num_points: int) -> np.ndarray:
+    """Resample an ``(N, 3)`` polyline to ``(num_points, 3)`` via arc-length parameterization.
 
-
-def rasterize_polygon(
-    polygon: Polygon3D,
-    pose_x: float,
-    pose_y: float,
-    yaw_deg: float,
-    image_size: int = BEV_SIZE_PX,
-) -> np.ndarray:
-    """Rasterize a Polygon3D (filled) to a ``(image_size, image_size)`` ``uint8`` mask (0 / 1)."""
-    pixels = utm_to_bev_pixels(polygon.points[:, :2], pose_x, pose_y, yaw_deg, image_size=image_size)
-    mask = np.zeros((image_size, image_size), dtype=np.uint8)
-    _fill_polygon(mask, pixels)
-    return mask
-
-
-def build_targets(
-    sample: Sample,
-    marking_line_classes: list[str],
-    marking_polygon_classes: list[str],
-    image_size: int = BEV_SIZE_PX,
-    line_width_px: int = 2,
-) -> dict[str, torch.Tensor]:
-    """Build per-head BEV target tensors for a single ``Sample``.
-
-    Returns a dict (all tensors are ``(image_size, image_size)`` ``float32`` 0/1 unless noted):
-    - ``curbs``: binary mask of curb polylines
-    - ``marking_line``: binary mask of any line marking
-    - ``marking_line_classes``: ``{class_name: binary mask}`` (per-class, only positives)
-    - ``marking_polygon``: binary mask of any polygon marking
-    - ``marking_polygon_classes``: ``{class_name: binary mask}``
-
-    ``image_size`` propagates to a derived ``half_extent_m = image_size * BEV_RESOLUTION_M / 2``
-    so that smaller targets correctly correspond to a smaller BEV crop (cropping ±25.6 m to
-    ±12.8 m when ``image_size`` drops from 1024 to 512). Resolution stays at 0.05 m/px.
+    Endpoints are preserved; intermediate points are placed at uniform arc-length intervals.
+    Degenerate inputs (N < 2 or zero total length) repeat the first point.
     """
-    gt_elements = sample.require_gt(where="build_targets")
-
-    pose = sample.sample_pose
-    px, py, yaw = pose.x_utm, pose.y_utm, pose.yaw_deg
-    half_extent_m = image_size * BEV_RESOLUTION_M / 2.0
-
-    curbs_mask = np.zeros((image_size, image_size), dtype=np.uint8)
-    line_mask = np.zeros((image_size, image_size), dtype=np.uint8)
-    poly_mask = np.zeros((image_size, image_size), dtype=np.uint8)
-    line_class_masks = {c: np.zeros((image_size, image_size), dtype=np.uint8) for c in marking_line_classes}
-    poly_class_masks = {c: np.zeros((image_size, image_size), dtype=np.uint8) for c in marking_polygon_classes}
-
-    for el in gt_elements:
-        kind = el.kind
-        if el.element_type is ElementType.CURB:
-            if isinstance(el.geometry, Polyline3D):
-                _add_polyline(curbs_mask, el.geometry, px, py, yaw, line_width_px, half_extent_m)
-        elif el.element_type is ElementType.MARKING_LINE:
-            if isinstance(el.geometry, Polyline3D):
-                _add_polyline(line_mask, el.geometry, px, py, yaw, line_width_px, half_extent_m)
-                if kind in line_class_masks:
-                    _add_polyline(line_class_masks[kind], el.geometry, px, py, yaw, line_width_px, half_extent_m)
-        elif el.element_type is ElementType.MARKING_POLYGON:
-            if isinstance(el.geometry, Polygon3D):
-                _add_polygon(poly_mask, el.geometry, px, py, yaw, half_extent_m)
-                if kind in poly_class_masks:
-                    _add_polygon(poly_class_masks[kind], el.geometry, px, py, yaw, half_extent_m)
-
-    return {
-        "curbs": _to_float_tensor(curbs_mask),
-        "marking_line": _to_float_tensor(line_mask),
-        "marking_line_classes": {c: _to_float_tensor(m) for c, m in line_class_masks.items()},
-        "marking_polygon": _to_float_tensor(poly_mask),
-        "marking_polygon_classes": {c: _to_float_tensor(m) for c, m in poly_class_masks.items()},
-    }
-
-
-def build_targets_batch(
-    samples: Iterable[Sample],
-    marking_line_classes: list[str],
-    marking_polygon_classes: list[str],
-    image_size: int = BEV_SIZE_PX,
-    line_width_px: int = 2,
-) -> dict[str, torch.Tensor]:
-    """Stack per-sample targets into batched tensors. Outputs are ``(B, H, W)`` floats and
-    nested dicts of ``(B, H, W)`` per class.
-    """
-    per_sample = [build_targets(s, marking_line_classes, marking_polygon_classes, image_size, line_width_px) for s in samples]
-    if not per_sample:
-        return {}
-    out: dict[str, torch.Tensor | dict[str, torch.Tensor]] = {}
-    for key in ("curbs", "marking_line", "marking_polygon"):
-        out[key] = torch.stack([p[key] for p in per_sample], dim=0)
-    for group_key, classes in (
-        ("marking_line_classes", marking_line_classes),
-        ("marking_polygon_classes", marking_polygon_classes),
-    ):
-        out[group_key] = {c: torch.stack([p[group_key][c] for p in per_sample], dim=0) for c in classes}
+    pts = np.asarray(points, dtype=np.float64)
+    if pts.shape[0] < 2:
+        return np.repeat(pts[:1] if len(pts) else np.zeros((1, 3)), num_points, axis=0)
+    seg = np.diff(pts, axis=0)
+    seg_len = np.sqrt((seg ** 2).sum(axis=1))
+    cum = np.concatenate([[0.0], np.cumsum(seg_len)])
+    total = cum[-1]
+    if total < 1e-9:
+        return np.repeat(pts[:1], num_points, axis=0)
+    targets = np.linspace(0.0, total, num_points)
+    out = np.empty((num_points, 3), dtype=np.float64)
+    for d in range(3):
+        out[:, d] = np.interp(targets, cum, pts[:, d])
     return out
 
 
-def build_road_topology_targets(
-    sample: Sample,
-    image_size: int = BEV_SIZE_PX,
-    lane_brush_px: int = 6,
-) -> dict[str, torch.Tensor]:
-    """Per-pixel road affinity + heading targets for the ``road_topology`` head.
+def resample_polygon(points: np.ndarray, num_points: int) -> np.ndarray:
+    """Resample polygon vertices to ``(num_points, 3)`` via uniform perimeter parameterization.
 
-    Rasterizes ``LANE`` centerlines (``Lanes_Ordinary.json`` / ``Lanes_Temporary.json``) into:
-
-    - ``road_affinity``: ``(image_size, image_size)`` ``float32`` 0/1 mask — where lanes exist.
-    - ``heading_sin`` / ``heading_cos``: ``(image_size, image_size)`` ``float32`` per-pixel
-      heading components in BEV-frame (sin / cos of the local lane tangent angle in pixel
-      coordinates). Outside the road affinity mask both fields are 0.
-    - ``heading_mask``: ``(image_size, image_size)`` ``float32`` mask gating the heading loss.
-
-    The brush (``lane_brush_px``) is wider than the marking-line brush since lanes encode
-    drivable region rather than narrow stripes; 6 px ≈ 30 cm at 0.05 m/px which matches a
-    half-lane width. Tune per dataset.
+    Closes the loop implicitly (treats edge from last point back to first as part of the
+    perimeter). Useful when GT polygons have variable vertex counts.
     """
-    gt_elements = sample.require_gt(where="build_road_topology_targets")
-    pose = sample.sample_pose
-    px, py, yaw = pose.x_utm, pose.y_utm, pose.yaw_deg
-    half_extent_m = image_size * BEV_RESOLUTION_M / 2.0
-
-    affinity = np.zeros((image_size, image_size), dtype=np.uint8)
-    sin_field = np.zeros((image_size, image_size), dtype=np.float32)
-    cos_field = np.zeros((image_size, image_size), dtype=np.float32)
-
-    for el in gt_elements:
-        if el.element_type is not ElementType.LANE:
-            continue
-        if not isinstance(el.geometry, Polyline3D):
-            continue
-        pixels = utm_to_bev_pixels(
-            el.geometry.points[:, :2], px, py, yaw,
-            image_size=image_size, half_extent_m=half_extent_m,
-        )
-        _stamp_lane_with_heading(affinity, sin_field, cos_field, pixels, lane_brush_px)
-
-    return {
-        "road_affinity": _to_float_tensor(affinity),
-        "heading_sin": torch.from_numpy(sin_field),
-        "heading_cos": torch.from_numpy(cos_field),
-        "heading_mask": _to_float_tensor(affinity),
-    }
+    pts = np.asarray(points, dtype=np.float64)
+    if pts.shape[0] < 3:
+        return np.repeat(pts[:1] if len(pts) else np.zeros((1, 3)), num_points, axis=0)
+    closed = np.vstack([pts, pts[:1]])
+    seg = np.diff(closed, axis=0)
+    seg_len = np.sqrt((seg ** 2).sum(axis=1))
+    cum = np.concatenate([[0.0], np.cumsum(seg_len)])
+    total = cum[-1]
+    if total < 1e-9:
+        return np.repeat(pts[:1], num_points, axis=0)
+    targets = np.linspace(0.0, total, num_points, endpoint=False)
+    out = np.empty((num_points, 3), dtype=np.float64)
+    for d in range(3):
+        out[:, d] = np.interp(targets, cum, closed[:, d])
+    return out
 
 
-def build_road_topology_targets_batch(
-    samples: Iterable[Sample],
+def _is_inside_crop(geom_vrf: np.ndarray, half_extent_m: float) -> bool:
+    """At least one control point falls inside the BEV crop extent."""
+    if geom_vrf.shape[0] == 0:
+        return False
+    in_x = (geom_vrf[:, 0] > -half_extent_m) & (geom_vrf[:, 0] < half_extent_m)
+    in_y = (geom_vrf[:, 1] > -half_extent_m) & (geom_vrf[:, 1] < half_extent_m)
+    return bool((in_x & in_y).any())
+
+
+def _extract_targets(
+    sample: Sample,
+    *,
+    element_type: ElementType,
+    geometry_cls: Type,
+    resampler: Callable[[np.ndarray, int], np.ndarray],
+    num_points: int,
+    classes: list[str] | None = None,
     image_size: int = BEV_SIZE_PX,
-    lane_brush_px: int = 6,
-) -> dict[str, torch.Tensor]:
-    """Batched ``build_road_topology_targets``. Returns ``(B, H, W)`` tensors per key."""
-    per_sample = [build_road_topology_targets(s, image_size, lane_brush_px) for s in samples]
-    if not per_sample:
-        return {}
-    return {k: torch.stack([p[k] for p in per_sample], dim=0) for k in per_sample[0].keys()}
+) -> ElementTargets:
+    """Per-sample target builder shared by polyline- and polygon-shaped elements.
 
+    Filters ``sample.gt_elements`` to entries of ``element_type`` whose geometry is
+    ``geometry_cls``, drops elements fully outside the BEV crop, projects to vehicle
+    frame, and resamples via ``resampler`` to ``num_points``.
+    """
+    gt_elements = sample.require_gt(where=f"extract_targets({element_type.value})")
+    pose = sample.sample_pose
+    half_extent_m = image_size * BEV_RESOLUTION_M / 2.0
+    classes = list(classes or [])
 
-def _stamp_lane_with_heading(
-    affinity: np.ndarray,
-    sin_field: np.ndarray,
-    cos_field: np.ndarray,
-    pixels: np.ndarray,
-    brush_px: int,
-) -> None:
-    """Draw a polyline as a fat brush, stamping the local heading into sin / cos fields."""
-    if pixels.shape[0] < 2:
-        return
-    h, w = affinity.shape
-    for i in range(pixels.shape[0] - 1):
-        r0, c0 = int(pixels[i, 0]), int(pixels[i, 1])
-        r1, c1 = int(pixels[i + 1, 0]), int(pixels[i + 1, 1])
-        # Heading in pixel coordinates: row decreases as we move forward in VRF +x, so flip
-        # the row delta sign so heading_cos > 0 for "vehicle forward".
-        dr = -(r1 - r0)
-        dc = c1 - c0
-        norm = (dr * dr + dc * dc) ** 0.5
-        if norm < 1e-6:
+    geoms: list[np.ndarray] = []
+    class_dicts: list[dict[str, float]] = []
+    for el in gt_elements:
+        if el.element_type is not element_type or not isinstance(el.geometry, geometry_cls):
             continue
-        s = dr / norm
-        c = dc / norm
-        for r, col in _bresenham(r0, c0, r1, c1):
-            r_lo = max(0, r - brush_px)
-            r_hi = min(h, r + brush_px + 1)
-            c_lo = max(0, col - brush_px)
-            c_hi = min(w, col + brush_px + 1)
-            if r_lo < r_hi and c_lo < c_hi:
-                affinity[r_lo:r_hi, c_lo:c_hi] = 1
-                sin_field[r_lo:r_hi, c_lo:c_hi] = s
-                cos_field[r_lo:r_hi, c_lo:c_hi] = c
+        geom_vrf = utm_to_vrf(el.geometry.points, pose.x_utm, pose.y_utm, pose.yaw_deg)
+        if not _is_inside_crop(geom_vrf, half_extent_m):
+            continue
+        geoms.append(resampler(geom_vrf, num_points))
+        if classes:
+            kind = el.kind
+            class_dicts.append({c: 1.0 if c == kind else 0.0 for c in classes})
+        else:
+            class_dicts.append({})
 
-
-# ---------------------------------------------------------------------------
-# Drawing primitives — pure numpy, no external rasterizer needed for MVP.
-# ---------------------------------------------------------------------------
-
-
-def _add_polyline(
-    mask: np.ndarray,
-    polyline: Polyline3D,
-    px: float,
-    py: float,
-    yaw: float,
-    width_px: int,
-    half_extent_m: float = BEV_HALF_EXTENT_M,
-) -> None:
-    pixels = utm_to_bev_pixels(
-        polyline.points[:, :2], px, py, yaw,
-        image_size=mask.shape[0], half_extent_m=half_extent_m,
+    if not geoms:
+        return ElementTargets(
+            geometry=torch.zeros((0, num_points, 3), dtype=torch.float32),
+            classes=[],
+        )
+    return ElementTargets(
+        geometry=torch.from_numpy(np.stack(geoms, axis=0).astype(np.float32)),
+        classes=class_dicts,
     )
-    _draw_polyline_segments(mask, pixels, width_px)
 
 
-def _add_polygon(
-    mask: np.ndarray,
-    polygon: Polygon3D,
-    px: float,
-    py: float,
-    yaw: float,
-    half_extent_m: float = BEV_HALF_EXTENT_M,
-) -> None:
-    pixels = utm_to_bev_pixels(
-        polygon.points[:, :2], px, py, yaw,
-        image_size=mask.shape[0], half_extent_m=half_extent_m,
+def extract_polyline_targets(
+    sample: Sample,
+    *,
+    element_type: ElementType,
+    num_points: int,
+    classes: list[str] | None = None,
+    image_size: int = BEV_SIZE_PX,
+) -> ElementTargets:
+    """Build the per-sample polyline target bundle (curb / line / lane)."""
+    return _extract_targets(
+        sample,
+        element_type=element_type,
+        geometry_cls=Polyline3D,
+        resampler=resample_polyline,
+        num_points=num_points,
+        classes=classes,
+        image_size=image_size,
     )
-    _fill_polygon(mask, pixels)
 
 
-def _draw_polyline_segments(mask: np.ndarray, pixels: np.ndarray, width_px: int) -> None:
-    """Bresenham line draw with a square brush of size ``(2*width_px + 1)``."""
-    if pixels.shape[0] < 2:
-        return
-    h, w = mask.shape
-    for i in range(pixels.shape[0] - 1):
-        r0, c0 = int(pixels[i, 0]), int(pixels[i, 1])
-        r1, c1 = int(pixels[i + 1, 0]), int(pixels[i + 1, 1])
-        for r, c in _bresenham(r0, c0, r1, c1):
-            _stamp(mask, r, c, width_px, h, w)
+def extract_polygon_targets(
+    sample: Sample,
+    *,
+    num_points: int,
+    classes: list[str] | None = None,
+    image_size: int = BEV_SIZE_PX,
+) -> ElementTargets:
+    """Build the per-sample polygon target bundle (marking polygon)."""
+    return _extract_targets(
+        sample,
+        element_type=ElementType.MARKING_POLYGON,
+        geometry_cls=Polygon3D,
+        resampler=resample_polygon,
+        num_points=num_points,
+        classes=classes,
+        image_size=image_size,
+    )
 
 
-def _bresenham(r0: int, c0: int, r1: int, c1: int):
-    dr = abs(r1 - r0)
-    dc = abs(c1 - c0)
-    sr = 1 if r0 < r1 else -1
-    sc = 1 if c0 < c1 else -1
-    err = dr - dc
-    r, c = r0, c0
-    while True:
-        yield r, c
-        if r == r1 and c == c1:
-            break
-        e2 = 2 * err
-        if e2 > -dc:
-            err -= dc
-            r += sr
-        if e2 < dr:
-            err += dr
-            c += sc
+def extract_targets_batch(
+    samples: Iterable[Sample],
+    *,
+    extractor: Callable[..., ElementTargets],
+    **extractor_kwargs,
+) -> list[ElementTargets]:
+    """Apply a per-sample extractor across a batch.
 
-
-def _stamp(mask: np.ndarray, r: int, c: int, width_px: int, h: int, w: int) -> None:
-    r_lo = max(0, r - width_px)
-    r_hi = min(h, r + width_px + 1)
-    c_lo = max(0, c - width_px)
-    c_hi = min(w, c + width_px + 1)
-    if r_lo < r_hi and c_lo < c_hi:
-        mask[r_lo:r_hi, c_lo:c_hi] = 1
-
-
-def _fill_polygon(mask: np.ndarray, pixels: np.ndarray) -> None:
-    """Scanline polygon fill in pure numpy. ``pixels`` is ``(N, 2)`` ``(row, col)`` indices."""
-    if pixels.shape[0] < 3:
-        return
-    h, w = mask.shape
-    rows = pixels[:, 0]
-    r_min = max(0, int(rows.min()))
-    r_max = min(h - 1, int(rows.max()))
-    if r_min > r_max:
-        return
-    for row in range(r_min, r_max + 1):
-        cols = _polygon_intersections_at_row(pixels, row)
-        if not cols:
-            continue
-        cols.sort()
-        # Pair-wise fill: enter, exit, enter, exit ...
-        for i in range(0, len(cols) - 1, 2):
-            c_lo = max(0, int(cols[i]))
-            c_hi = min(w - 1, int(cols[i + 1]))
-            if c_lo <= c_hi:
-                mask[row, c_lo : c_hi + 1] = 1
-
-
-def _polygon_intersections_at_row(pixels: np.ndarray, row: int) -> list[float]:
-    """Return column intersections of polygon edges with a horizontal scanline at ``row``."""
-    intersections: list[float] = []
-    n = pixels.shape[0]
-    for i in range(n):
-        r0, c0 = pixels[i]
-        r1, c1 = pixels[(i + 1) % n]
-        if r0 == r1:
-            continue  # parallel edge — skip
-        # Half-open interval to avoid double-counting vertices: (min_r, max_r]
-        r_min, r_max = min(r0, r1), max(r0, r1)
-        if not (r_min < row <= r_max):
-            continue
-        t = (row - r0) / (r1 - r0)
-        intersections.append(c0 + t * (c1 - c0))
-    return intersections
-
-
-def _to_float_tensor(mask: np.ndarray) -> torch.Tensor:
-    return torch.from_numpy(mask.astype(np.float32))
+    Returns a list of :class:`ElementTargets`, one per sample. Heads use this to feed
+    Hungarian matching (which iterates per-sample anyway).
+    """
+    return [extractor(s, **extractor_kwargs) for s in samples]
 
 
 __all__ = [
-    "build_road_topology_targets",
-    "build_road_topology_targets_batch",
-    "build_targets",
-    "build_targets_batch",
-    "rasterize_polygon",
-    "rasterize_polyline",
-    "utm_to_bev_pixels",
+    "ElementTargets",
+    "extract_polygon_targets",
+    "extract_polyline_targets",
+    "extract_targets_batch",
+    "resample_polygon",
+    "resample_polyline",
 ]

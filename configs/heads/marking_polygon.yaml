@@ -1,0 +1,23 @@
+# Polygon-marking detection + per-class classification head — registry key
+# `head:marking_polygon`. See `src/heads/marking_polygon.py`. Each query predicts
+# (presence, polygon_vertices, per-class binary logits) — covering the 10 ground-marking
+# polygon classes from 3DHD. Geometry decoder is shared across all polygon-shaped heads.
+
+decoder: decoder:polygon   # `d_model` and `num_points` are read from the decoder
+loss_weight: 1.0
+kwargs:
+  num_queries: 80          # ground-marking polygons are sparse; 80 covers worst-case scenes
+  num_attn_heads: 4
+  attn_dropout: 0.0
+  presence_threshold: 0.5
+  classes:
+    - pedestrian_crossing
+    - chevron
+    - arrow_left
+    - arrow_straight
+    - arrow_right
+    - arrow_straight_left
+    - arrow_straight_right
+    - arrow_deflection_left
+    - arrow_deflection_right
+    - arrow_left_right

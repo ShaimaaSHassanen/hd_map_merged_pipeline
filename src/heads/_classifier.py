@@ -1,78 +1,51 @@
-"""Per-class binary classifier shared by ``marking_line_classifier`` and
-``marking_polygon_classifier``.
+"""Per-class binary classifier — head-local component for detect-then-classify heads.
 
-Each registered class is its own ``nn.Conv2d(in_channels, 1, kernel_size=1) → sigmoid``. Weights
-are independent — there is **no softmax coupling** across classes. This is the load-bearing
-invariant of the detect-then-classify architecture: adding a new class registers a new
-sub-module, fine-tuning that class only adjusts its own weights, and existing classes' weights
-are unchanged.
+Each class gets its own ``nn.Linear`` projection from the head's query-token dimension to
+a single logit. Independence at the parameter level: no softmax coupling across classes,
+adding a class registers a new linear sub-module, freezing all-except-one freezes every
+other class's weights without touching the head's queries / cross-attention or the shared
+geometry decoder.
 
-A single ``PerClassClassifier`` instance serves a whole "classifier head" — it manages a
-``nn.ModuleDict`` of one binary head per class.
-
-This is the canonical home post-PR-3a. ``branches/ground/heads/_classifier.py`` re-exports
-from here for back-compat until PR-3c retires the legacy directory.
+The classifier is owned by the head (not the decoder) so the active-learning fine-tuning
+flow can update a single class's weights without dragging the decoder along. See
+:meth:`heads.QueryHead.freeze_all_except_class`.
 """
 from __future__ import annotations
+
+from typing import Iterator
 
 import torch
 from torch import nn
 
 
 class PerClassClassifier(nn.Module):
-    """An independent-weights binary classifier per class.
+    """Independent per-class binary classifiers operating on query tokens.
 
-    Output of ``forward`` is a dict ``{class_name: tensor(B, 1, H, W)}`` of pre-sigmoid logits.
-    Apply ``torch.sigmoid`` at consumption time so callers can choose between BCEWithLogitsLoss
-    (training) and explicit sigmoids (inference).
+    Forward signature: ``(batch, num_queries, d_model) → dict[class_name, (batch, num_queries)]``.
+    Each value is a pre-sigmoid logit; multiple classes can fire on the same query.
     """
 
-    def __init__(self, in_channels: int, class_names: list[str]) -> None:
+    def __init__(self, d_model: int, class_names: list[str]) -> None:
         super().__init__()
-        if not class_names:
-            raise ValueError("PerClassClassifier requires at least one class name")
-        self.in_channels = in_channels
-        self._heads = nn.ModuleDict({name: nn.Conv2d(in_channels, 1, kernel_size=1) for name in class_names})
+        self.d_model = int(d_model)
+        self.class_names = list(class_names)
+        self._heads = nn.ModuleDict(
+            {c: nn.Linear(self.d_model, 1) for c in self.class_names}
+        )
 
-    @property
-    def class_names(self) -> list[str]:
-        return list(self._heads.keys())
+    def forward(self, queries: torch.Tensor) -> dict[str, torch.Tensor]:
+        return {c: head(queries).squeeze(-1) for c, head in self._heads.items()}
 
-    def named_class_modules(self):
-        """Yield ``(class_name, conv_module)`` pairs — independently-trainable per-class weights.
+    def named_class_modules(self) -> Iterator[tuple[str, nn.Module]]:
+        for c, head in self._heads.items():
+            yield (c, head)
 
-        Used by the trainer's per-class checkpoint layout: each class is its own
-        ``nn.Conv2d`` and lands in ``<ckpt_dir>/heads/<head_name>/<class_name>.pt`` so
-        Phase 7's active-learning loop can ship a single-class update.
-        """
-        return iter(self._heads.items())
-
-    def add_class(self, name: str) -> None:
-        """Register a new per-class head with freshly-initialized weights.
-
-        Existing classes' weights are untouched. After calling this, fine-tune by freezing
-        everything except ``self._heads[name].parameters()``.
-        """
-        if name in self._heads:
-            raise ValueError(f"class {name!r} already registered")
-        self._heads[name] = nn.Conv2d(self.in_channels, 1, kernel_size=1)
-
-    def freeze_class(self, name: str) -> None:
-        for p in self._heads[name].parameters():
-            p.requires_grad = False
-
-    def unfreeze_class(self, name: str) -> None:
-        for p in self._heads[name].parameters():
-            p.requires_grad = True
-
-    def freeze_all_except(self, name: str) -> None:
-        """Freeze every class head except ``name`` — used during per-class fine-tune."""
-        for cls_name, head in self._heads.items():
+    def freeze_all_except(self, class_name: str) -> None:
+        if class_name not in self._heads:
+            raise KeyError(f"unknown class {class_name!r}; valid: {self.class_names}")
+        for c, head in self._heads.items():
             for p in head.parameters():
-                p.requires_grad = cls_name == name
-
-    def forward(self, features: torch.Tensor) -> dict[str, torch.Tensor]:
-        return {name: head(features) for name, head in self._heads.items()}
+                p.requires_grad = c == class_name
 
 
 __all__ = ["PerClassClassifier"]

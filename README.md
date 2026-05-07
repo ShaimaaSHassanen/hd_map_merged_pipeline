@@ -2,7 +2,7 @@
 
 End-to-end multi-modal HD map generation pipeline. Three modality branches (2.5D BEV ground, 3D LiDAR aerial, 2D RGB camera) feed a query-based fusion layer where per-head learnable queries cross-attend to the modalities each head needs, then decode directly to vector outputs (polylines, polygons, point + attributes, lane-graph edges). Outputs are routed through per-class confidence scoring; high-confidence elements export to Lanelet2 / NDS / OpenDRIVE; low-confidence elements queue for human review and feed an active-learning fine-tune loop.
 
-The architecture below is the **target end state** reached across the phased roadmap (query fusion + cross-modal heads land in Phase 3; aerial + camera branches in Phase 4; change detection in Phase 9). The codebase today is a partial-state foundation — the [Roadmap](#roadmap) section below tracks how we get from here to there in dependency-ordered phases.
+The architecture below is the **target end state** reached across the phased roadmap (query fusion + cross-modal heads landed in Phase 1; aerial + camera branches in Phase 3; change detection in Phase 7). The codebase today is a partial-state foundation — the [Roadmap](#roadmap) section below tracks how we get from here to there in dependency-ordered phases.
 
 ## Final-state architecture
 
@@ -164,7 +164,7 @@ python scripts/prepare_dataset.py --config configs/datasets/3dhd.yaml --limit 5
 
 Two scripts:
 
-- **`scripts/train.py`** — unified supervised training. Branches no longer own heads (PR-3c), so the supervised path is shared across modalities. `--branch <ground|aerial>` selects which one runs.
+- **`scripts/train.py`** — unified supervised training. Heads are top-level (`src/heads/`) and modality-agnostic, so the supervised path is shared across branches. `--branch <ground|aerial>` selects which one runs.
 - **`scripts/pretrain_<branch>.py`** — branch-specific pre-training curricula that don't fit the unified shape (MAE on unlabeled BEV crops for ground; KD distillation for aerial — these have per-branch optimizer schedules and different loss surfaces).
 
 Each script composes its effective config from `configs/training.yaml` (shared trainer defaults + augmentation) + `configs/branches/<branch>.yaml` (architecture + `enabled_heads` registry-key list) + `configs/datasets/3dhd.yaml` (dataset properties; `split` set to `train`/`val` at runtime) + per-head `configs/heads/<head_name>.yaml` (loss_weight + kwargs). The shared composition lives in `src/training/setup.py::build_trainer` — both `train.py` and `pretrain_*.py` call it.
@@ -180,7 +180,7 @@ python scripts/pretrain_aerial.py --phase distill --max-iters 30000
 # termination dominates.
 python scripts/train.py --branch ground --max-iters 50000
 
-# Supervised training, aerial branch — Phase 4 wires up forward_features; today this is a
+# Supervised training, aerial branch — Phase 3 wires up forward_features; today this is a
 # smoke-only path.
 python scripts/train.py --branch aerial --dry-run
 
@@ -298,16 +298,17 @@ The root README is intentionally brief. Each subsystem has its own README with t
 | Loaders | [src/loaders/README.md](src/loaders/README.md) | On-disk binary/JSON readers + CRS conversion; how to add a new file format |
 | Data | [src/data/README.md](src/data/README.md) | `Sample` schema; 3DHD vs production dataset; **plug in your own data** |
 | Branches | [src/branches/README.md](src/branches/README.md) | Branch / Head ABCs (`Branch`, `Head`, `QueryHead`); **how to add a new head** |
-| Heads (top-level) | [src/heads/README.md](src/heads/README.md) | Cross-modal head package (sibling to `branches/`) — home of `QueryHead` subclasses + shared BEV / classifier helpers. Skeleton landed in PR-3a; concrete heads land in PR-3b. |
-| 2.5D ground branch | [src/branches/ground/README.md](src/branches/ground/README.md) | SegFormer + MAE + weakly-supervised + per-head decoders; **Phases 0, 2, 3 land here** (ground polish + extended channels). Phase 1 partially affects this branch via the `forward_features` refactor. |
-| 3D aerial branch | [src/branches/aerial/README.md](src/branches/aerial/README.md) | Voxel encoder + 3D U-Net + KD; **lands under Phase 4** |
-| 2D camera branch | [src/branches/camera/README.md](src/branches/camera/README.md) | Perspective RGB + 2D image backbone; **lands under Phase 4** |
+| Heads (top-level) | [src/heads/README.md](src/heads/README.md) | Cross-modal head package (sibling to `branches/`) — `QueryHead` subclasses + shared BEV scaffolds + per-class classifier. |
+| Decoders (top-level) | [src/decoders/README.md](src/decoders/README.md) | Per-shape geometry decoders shared across heads (`PolylineDecoder`, `PolygonDecoder`); checkpointed independently under `<ckpt_dir>/decoders/<name>.pt`. |
+| 2.5D ground branch | [src/branches/ground/README.md](src/branches/ground/README.md) | SegFormer + MAE + weakly-supervised; **Phases 0, 2 land here** (ground polish + vector outputs). Phase 1's `forward_features` refactor lands on this branch; Phase 4's BEV-channel / backbone experiments revisit it. |
+| 3D aerial branch | [src/branches/aerial/README.md](src/branches/aerial/README.md) | Voxel encoder + 3D U-Net + KD; **lands under Phase 3** |
+| 2D camera branch | [src/branches/camera/README.md](src/branches/camera/README.md) | Perspective RGB + 2D image backbone; **lands under Phase 3** |
 | Training | [src/training/README.md](src/training/README.md) | Trainers, schedules, checkpoint conventions |
 | Fusion | [src/fusion/README.md](src/fusion/README.md) | Cross-branch element merging + dedup |
 | Confidence | [src/confidence/README.md](src/confidence/README.md) | Scoring + routing thresholds |
 | Review | [src/review/README.md](src/review/README.md) | Human-review loop + training-DB feedback |
 | Export | [src/export/README.md](src/export/README.md) | Lanelet2 / NDS mappings; **how to add a new exporter** |
-| Change detection | [src/change_detection/README.md](src/change_detection/README.md) | Diff predictions vs existing HD map; full-tile or incremental-patch output (**Phase 9**) |
+| Change detection | [src/change_detection/README.md](src/change_detection/README.md) | Diff predictions vs existing HD map; full-tile or incremental-patch output (**Phase 7**) |
 | Pipeline | [src/pipeline/README.md](src/pipeline/README.md) | Runner stages + extension points |
 | Scripts | [scripts/README.md](scripts/README.md) | Every CLI script with example invocations |
 
@@ -361,8 +362,8 @@ Skim this once and the section deep-dives read more easily. Concepts are grouped
 ### HD map export
 
 - **HD map export** — writing the final `MapElement`s out as an industry-standard HD-map file. Each format has its own exporter that maps the canonical `MapElement` schema to that format's native types (e.g. `MARKING_LINE` → Lanelet2 `LineString`).
-- **Lanelet2 / NDS / OpenDRIVE** — the three supported export formats. Lanelet2 + NDS are the primary targets; OpenDRIVE lands in Phase 8.
-- **Change detection** — final-state-only behavior: when an existing HD map is supplied alongside the new predictions, export emits per-element diffs (`NEW` / `MODIFIED` / `UNCHANGED` / `REMOVED`) rather than a fresh tile from scratch. (Phase 9.)
+- **Lanelet2 / NDS / OpenDRIVE** — the three supported export formats. Lanelet2 + NDS are the primary targets; OpenDRIVE lands in Phase 6.
+- **Change detection** — final-state-only behavior: when an existing HD map is supplied alongside the new predictions, export emits per-element diffs (`NEW` / `MODIFIED` / `UNCHANGED` / `REMOVED`) rather than a fresh tile from scratch. (Phase 7.)
 
 ### Active-learning loop
 
@@ -395,7 +396,7 @@ A `Sample` (BEV + voxel + camera frames, plus pose) lands in each branch in para
 | **OSM** | OpenStreetMap — used as an extended BEV channel for road context (Phase 3). |
 | **Lanelet2** | Open-source HD-map format (one of the three export targets). |
 | **NDS** | Navigation Data Standard — automotive HD-map format (export target). |
-| **OpenDRIVE** | ASAM open road-network description format (export target, lands in Phase 8). |
+| **OpenDRIVE** | ASAM open road-network description format (export target, lands in Phase 6). |
 
 ## Roadmap
 
@@ -403,18 +404,14 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 | # | Phase | Goal | Status | Related sub-folder READMEs |
 |---|---|---|---|---|
-| **0** | Ground-branch MVP on 3DHD | Trained-to-convergence ground branch with per-class metrics, plus a deliberately-weak `road_topology` floor that Phase 3 will improve on. | 🟡 | [branches/ground](src/branches/ground/README.md) · [training](src/training/README.md) |
-| **1** | Query-based fusion + per-head cross-modal heads (foundational scaffold) | Lay the architectural foundation: per-head learnable queries with `attend_to: list[str]`, top-level [`src/heads/`](src/heads/README.md) package (sibling to `src/branches/`), learnable vector decoders. **Includes branch-declared data requirements** (`Branch.requires: list[str]` — e.g. `["bev_image"]` for ground, `["voxel_grid"]` for aerial — so the trainer auto-configures the dataset's `enable_*` flags and refuses to silently emit empty data for a field a branch declared it needs). Single-modality at this point — every head's `attend_to` is `["ground"]`. **Moved up so Phase 4 (Aerial + Camera) can be started in parallel with Phases 2 + 3.** | ⬜ | [fusion](src/fusion/README.md) · [branches](src/branches/README.md) · [heads](src/heads/README.md) · [branches/ground](src/branches/ground/README.md) · [pipeline](src/pipeline/README.md) · [training](src/training/README.md) · [export](src/export/README.md) |
-| **2** | Vector outputs + canonical map-schema superset | **First** survey the target HD-map standards via authoritative web sources (Lanelet2 + Autoware extensions, NDS, OpenDRIVE) — for any standard whose specification isn't fully accessible via the public web, prompt the user for the missing PDFs / GitHub READMEs / vendor docs. Build the union of element taxonomies + per-element attributes, then refine `MapElement` / `ElementType` so the internal representation is a *superset* that can losslessly distill into any output format. **Then** replace placeholder mask→rectangle outputs with proper polyline / polygon / point+(size,yaw) vectors across the board. Independent of multi-branch work. | ⬜ | [core](src/core/README.md) · [branches/ground](src/branches/ground/README.md) · [export](src/export/README.md) |
-| **3** | 3DHD with extended BEV channels | Enrich the BEV input with OSM road + trajectory channels (3 → 7); verify the channels actually help, especially for `road_topology`. Independent of multi-branch work. | ⬜ | [loaders](src/loaders/README.md) · [branches/ground](src/branches/ground/README.md) |
-| **4** | Aerial + Camera branches | Plug the two missing modality branches into the foundation as pure feature extractors; declare each branch's `requires` (mechanism landed in Phase 1); flip `attend_to` lists on relevant heads. Blocked only on Phase 1. | ⬜ | [branches/aerial](src/branches/aerial/README.md) · [branches/camera](src/branches/camera/README.md) · [branches](src/branches/README.md) · [data](src/data/README.md) · [training](src/training/README.md) |
-| **5** | Modality dropout | Branches degrade gracefully when a modality is absent; mixed 3DHD (no camera) + production (with camera) batches train without crashing. | ⬜ | [training](src/training/README.md) · [data](src/data/README.md) · [fusion](src/fusion/README.md) · [branches/camera](src/branches/camera/README.md) |
-| **6** | Production data ingestion + transfer eval | Run the 3DHD-trained model on production data, no GT labels — qualitative evaluation only. | ⬜ | [pipeline](src/pipeline/README.md) · [data](src/data/README.md) · [loaders](src/loaders/README.md) · [review](src/review/README.md) · [branches/camera](src/branches/camera/README.md) |
-| **7** | Production fine-tuning loop | Close the active-learning loop — low-confidence detections → review queue → reviewed labels → per-head fine-tune that doesn't disturb other classes. | ⬜ | [review](src/review/README.md) · [pipeline](src/pipeline/README.md) |
-| **8** | OpenDRIVE export | Add OpenDRIVE alongside Lanelet2 + NDS. Lowest priority — held until Lanelet2 + NDS are validated end-to-end on production data. | ⬜ | [export](src/export/README.md) |
-| **9** | HD map change detection + incremental updates | Either construct a new HD map tile or update an existing one by emitting only the deltas (NEW / MODIFIED / UNCHANGED / REMOVED). When no existing map is supplied, every prediction is `NEW` and output is a full tile (Phase 8 behaviour). | ⬜ | [change_detection](src/change_detection/README.md) · [export](src/export/README.md) · [pipeline](src/pipeline/README.md) |
-
-> **Phase numbering history:** the original ordering had Phase 1 = Vector outputs, Phase 2 = Extended BEV channels, Phase 3 = Query fusion, Phase 4 = Aerial + Camera. We swapped Phases 1 and 3 so that the multi-branch architectural foundation (the new Phase 1) lands as early as possible, unblocking parallel work on aerial + camera (Phase 4) alongside the ground-branch polish (Phases 2 + 3). Sub-folder `## Roadmap Tasks` sections use the new numbering.
+| **0** | Ground-branch MVP on 3DHD | Trained-to-convergence ground branch with per-class metrics, plus a deliberately-weak `road_topology` floor that the Phase 3 architecture experiments will improve on. | 🟡 | [branches/ground](src/branches/ground/README.md) · [training](src/training/README.md) |
+| **1** | Query-based fusion + per-head cross-modal heads (foundational scaffold) | Architectural foundation: per-head learnable queries with `attend_to: list[str]`, top-level [`src/heads/`](src/heads/README.md) and [`src/decoders/`](src/decoders/) packages (siblings to `src/branches/`), shared geometry decoders. Includes branch-declared data requirements (`Branch.requires: list[str]` — e.g. `["bev_image"]` for ground, `["voxel_grid"]` for aerial — so the trainer auto-configures the dataset's `enable_*` flags and refuses to silently emit empty data for a field a branch declared it needs). Single-modality at this point — every head's `attend_to` is `["ground"]`. Lands first so Phase 3 can be started in parallel with Phase 2. | ✅ | [fusion](src/fusion/README.md) · [branches](src/branches/README.md) · [heads](src/heads/README.md) · [branches/ground](src/branches/ground/README.md) · [pipeline](src/pipeline/README.md) · [training](src/training/README.md) · [export](src/export/README.md) |
+| **2** | Vector outputs + canonical map-schema superset | **First** survey the target HD-map standards via authoritative web sources (Lanelet2 + Autoware extensions, NDS, OpenDRIVE) — for any standard whose specification isn't fully accessible via the public web, prompt the user for the missing PDFs / GitHub READMEs / vendor docs. Build the union of element taxonomies + per-element attributes, then refine `MapElement` / `ElementType` so the internal representation is a *superset* that can losslessly distill into any output format. **Then** replace placeholder vector outputs with proper polyline / polygon / point+(size,yaw) shapes across the board. Independent of multi-branch work. | ⬜ | [core](src/core/README.md) · [branches/ground](src/branches/ground/README.md) · [export](src/export/README.md) |
+| **3** | Aerial + Camera branches | Plug the two missing modality branches into the foundation as pure feature extractors; declare each branch's `requires` (mechanism landed in Phase 1); flip `attend_to` lists on relevant heads. Blocked only on Phase 1. Includes runtime modality-dropout tolerance (cross-attention + head dispatch skip missing modalities; mixed 3DHD-without-camera + production-with-camera batches train without crashing) — small enough to ship inside this phase rather than as its own. | ⬜ | [branches/aerial](src/branches/aerial/README.md) · [branches/camera](src/branches/camera/README.md) · [branches](src/branches/README.md) · [data](src/data/README.md) · [training](src/training/README.md) · [fusion](src/fusion/README.md) |
+| **4** | Production transfer eval + architecture / backbone experiments | Run the model on production data and iterate to find the best results: try alternative encoders (e.g. MapTR / ConvNeXt vs the current MiT-B2), enrich BEV input channels (OSM road + trajectory features), and tune hyperparameters. The metric signal from production data is what tells us whether each experiment helps. | ⬜ | [pipeline](src/pipeline/README.md) · [data](src/data/README.md) · [loaders](src/loaders/README.md) · [review](src/review/README.md) · [branches/ground](src/branches/ground/README.md) · [branches/camera](src/branches/camera/README.md) |
+| **5** | Production fine-tuning loop | Close the active-learning loop — low-confidence detections → review queue → reviewed labels → per-head fine-tune that doesn't disturb other classes. | ⬜ | [review](src/review/README.md) · [pipeline](src/pipeline/README.md) |
+| **6** | OpenDRIVE export | Add OpenDRIVE alongside Lanelet2 + NDS. Lowest priority — held until Lanelet2 + NDS are validated end-to-end on production data. | ⬜ | [export](src/export/README.md) |
+| **7** | HD map change detection + incremental updates | Either construct a new HD map tile or update an existing one by emitting only the deltas (NEW / MODIFIED / UNCHANGED / REMOVED). When no existing map is supplied, every prediction is `NEW` and output is a full tile. | ⬜ | [change_detection](src/change_detection/README.md) · [export](src/export/README.md) · [pipeline](src/pipeline/README.md) |
 
 ## Reference papers
 

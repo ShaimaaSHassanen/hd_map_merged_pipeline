@@ -1,7 +1,0 @@
-# Line-marking detector — registry key `head:marking_line:detector`. See
-# `src/heads/marking_line.py::MarkingLineDetectorHead`. Binary "any line-marking pixel?"
-# detector that gates the classifier's loss (masked-BCE).
-
-loss_weight: 1.0
-kwargs:
-  min_pixels: 80

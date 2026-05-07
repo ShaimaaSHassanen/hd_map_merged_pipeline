@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-from branches.base import resolve_owning_branch
+from branches.base import modality_key, resolve_owning_branch
 from confidence.router import ConfidenceRouter
 from core.confidence import ThresholdConfig
 from core.element import MapElement, stamp_source_branch_if_unset
@@ -32,7 +32,7 @@ from core.registry import registry
 from data.datasets.base import BaseDataset
 from data.sample import Sample
 from fusion.deduplication import deduplicate_across_branches
-from fusion.descriptor_fusion import build_unified_descriptor
+from fusion.query_descriptor import build_descriptor_from_queries
 from pipeline.stages import SampleResult, StageTiming
 from review.queue import ReviewQueue
 
@@ -94,7 +94,7 @@ class PipelineRunner:
             self._dispatch_legacy_per_branch(sample, result)
 
         timing = StageTiming(name="fusion")
-        descriptor = build_unified_descriptor(*result.branch_outputs.values())
+        descriptor = build_descriptor_from_queries(*result.branch_outputs.values())
         descriptor = deduplicate_across_branches(descriptor, distance_threshold_m=self.config.fusion_distance_m)
         timing.stop()
         result.timings.append(timing)
@@ -122,8 +122,7 @@ class PipelineRunner:
                 if self.config.skip_branch_inference:
                     pass
                 else:
-                    modality = getattr(branch, "modality", "") or branch.name
-                    features_per_branch[modality] = branch.forward_features(sample)
+                    features_per_branch[modality_key(branch)] = branch.forward_features(sample)
             except NotImplementedError:
                 log.warning("branch %s.forward_features() not implemented — skipping", branch.name)
             timing.stop()
@@ -226,7 +225,7 @@ def build_runner_from_config(cfg: dict, *, ckpt_dir: Path | None = None) -> Pipe
     PR-4: when ``ckpt_dir`` is provided (or ``${HD_MAP_CHECKPOINT_DIR}`` is set in the env),
     every constructed component (branch backbones + top-level heads, including per-class
     classifier subcomponents) is loaded from ``<ckpt_dir>/<category>/<name>.pt``. Missing
-    files cold-start gracefully — Phase 7's mix-and-match deployment ("solid from yesterday,
+    files cold-start gracefully — Phase 5's mix-and-match deployment ("solid from yesterday,
     stop_line from today") is just dropping the right ``.pt`` files into the directory.
     """
     import os
@@ -241,19 +240,32 @@ def build_runner_from_config(cfg: dict, *, ckpt_dir: Path | None = None) -> Pipe
     branch_instances: list = []
     for branch_cfg in cfg.get("branches", []):
         BranchCls = registry.get_branch(branch_cfg["name"])
-        # PR-3c: ``branches[].enabled_heads`` is gone from the schema. Heads live at top
-        # level (``cfg["heads"]``). Aerial branch still accepts ``enabled_heads`` for its
-        # own legacy heads until Phase 4 migrates them — pass an empty list for Phase-1
-        # compatibility.
-        try:
-            branch_instances.append(BranchCls())
-        except TypeError:
-            branch_instances.append(BranchCls(enabled_heads=[]))
+        # PR-5: branches are pure feature extractors — no per-branch head config.
+        # Heads live at the top level under ``cfg["heads"]`` and are instantiated below.
+        branch_instances.append(BranchCls())
 
     head_instances: list = []
-    for head_key in cfg.get("heads", []):
-        HeadCls = registry.get_head(head_key)
-        head_instances.append(HeadCls())
+    enabled_head_keys = list(cfg.get("heads", []))
+    if enabled_head_keys:
+        import decoders  # noqa: F401  (registry side-effects)
+        from training.setup import build_heads_with_shared_decoders
+
+        # Pick the first branch with a ``backbone`` attribute as the reference for the
+        # head's ``in_channels``. Phase-1 heads have ``attend_to=["ground"]`` so they
+        # consume the ground branch's backbone output. Phase-3 multi-modal heads will
+        # need per-modality projections (the head's ``modality_proj`` already handles
+        # that — different ``in_channels`` per modality).
+        in_channels = 256
+        for branch in branch_instances:
+            backbone = getattr(branch, "backbone", None)
+            if backbone is not None and hasattr(backbone, "out_channels"):
+                in_channels = backbone.out_channels
+                break
+
+        heads_by_registry_key, _decoder_modules, _head_cfgs = build_heads_with_shared_decoders(
+            enabled_head_keys, in_channels=in_channels
+        )
+        head_instances = list(heads_by_registry_key.values())
 
     # Resolve checkpoint directory: explicit arg → env var → None (no-op cold-start).
     resolved_ckpt_dir = ckpt_dir

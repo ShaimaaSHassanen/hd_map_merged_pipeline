@@ -42,7 +42,7 @@ Defaults are starting points — tune per-class after each head is trained, idea
 
 ## Per-class fine-tuning support
 
-When the review queue accumulates corrections for a specific class (say `arrow_left`), the per-class fine-tuner ([training/head_finetuner.py](../training/head_finetuner.py)) can train **only that class's classifier weights** without touching the detector or other classes (see [branches/ground/heads/_classifier.py::PerClassClassifier.freeze_all_except](../branches/ground/heads/_classifier.py)). The new threshold then gets re-tuned for that class only, leaving the rest of the routing untouched.
+When the review queue accumulates corrections for a specific class (say `arrow_left`), the per-class fine-tuner ([training/head_finetuner.py](../training/head_finetuner.py)) can train **only that class's classifier weights** without touching shared queries / decoder weights or other classes — call `QueryHead.freeze_all_except_class(class_name)` (the default impl delegates to `PerClassClassifier.freeze_all_except` in [heads/_classifier.py](../heads/_classifier.py)). The new threshold then gets re-tuned for that class only, leaving the rest of the routing untouched.
 
 ## What's wired today
 

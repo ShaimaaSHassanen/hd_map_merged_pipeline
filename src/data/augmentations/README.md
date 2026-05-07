@@ -25,7 +25,7 @@ Contract:
 | Class | Modality | GT-aware | Notes |
 |---|---|---|---|
 | [`BEVRandomFlip`](random_flip.py) | BEV image | ✅ | Mirrors the BEV pixels and flips `gt_elements` polylines/polygons through the corresponding VRF axis (UTM → VRF rotation, flip, rotate back). `axis="horizontal"` (left/right relative to vehicle heading) is the typical training augmenter. **Note**: stop lines / chevrons / arrows have explicit orientation — flipping turns a left-turn arrow into a right-turn arrow. Disable for arrow-classifier training or keep `p` low until per-class swap rules land |
-| [`BEVColorJitter`](color_jitter.py) | BEV image | n/a | Per-channel brightness + contrast on the BEV `uint8` array. The 3DHD BEV is `(intensity, max_z, min_z)` — LiDAR-derived, not RGB — so saturation / hue jitter doesn't apply (left to the camera-modality augmenter when Phase 4 lands) |
+| [`BEVColorJitter`](color_jitter.py) | BEV image | n/a | Per-channel brightness + contrast on the BEV `uint8` array. The 3DHD BEV is `(intensity, max_z, min_z)` — LiDAR-derived, not RGB — so saturation / hue jitter doesn't apply (left to the camera-modality augmenter when Phase 3 lands) |
 
 ## Config-driven factory
 
@@ -38,7 +38,7 @@ augmentation:
   bev:
     - { type: random_flip, axis: horizontal, p: 0.5 }
     - { type: color_jitter, brightness: 0.1, contrast: 0.1, p: 0.5 }
-  # TODO(Phase 4): aerial: [...] and camera: [...] blocks land with those branches.
+  # TODO(Phase 3): aerial: [...] and camera: [...] blocks land with those branches.
 ```
 
 `scripts/train_ground.py` calls `build_augmenters_from_config(cfg["augmentation"]["bev"])`, wraps the train dataset in `AugmentedDataset(base, augmenters)`, and passes that to the trainer. Val datasets are never wrapped.
@@ -50,6 +50,6 @@ augmentation:
 3. Re-export from [`__init__.py`](__init__.py).
 4. Add a unit test under `tests/data/augmentations/test_<name>.py` covering both the no-fire path (`p=0.0`) and the GT-alignment invariant when applicable (a deliberately-asymmetric GT that should round-trip through flip-and-flip-back).
 
-## Phase 4 TODO
+## Phase 3 TODO
 
-Aerial-modality augmentations (random rotation about z, voxel dropout, point-feature noise) and camera-modality augmentations (image color jitter, photometric distortion, GT-aware horizontal flip with extrinsics mirroring) land in Phase 4. The factory already supports per-modality lists; only new `Augmenter` subclasses + new YAML blocks under `configs/training.yaml > augmentation` are needed. See [data/README.md](../README.md)'s Roadmap Tasks Phase 4.
+Aerial-modality augmentations (random rotation about z, voxel dropout, point-feature noise) and camera-modality augmentations (image color jitter, photometric distortion, GT-aware horizontal flip with extrinsics mirroring) land in Phase 3. The factory already supports per-modality lists; only new `Augmenter` subclasses + new YAML blocks under `configs/training.yaml > augmentation` are needed. See [data/README.md](../README.md)'s Roadmap Tasks Phase 3.

@@ -10,32 +10,10 @@ thing that can stop the loop is ``max_iters`` itself.
 from __future__ import annotations
 
 import numpy as np
-import torch
-from torch import nn
 
-from _fixtures import empty_pc, pose
-from branches.base import Branch
+from _fixtures import empty_pc, make_stub_branch, make_stub_query_head, pose
 from data.sample import Sample
 from training.trainer_base import BranchTrainer, TrainerConfig
-
-
-class _CountingBranch(Branch):
-    """Branch that returns a parameter-driven scalar loss so backward passes do real work."""
-
-    name = "stub"
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.heads["stub_head"] = nn.Linear(1, 1)
-
-    def forward_features(self, sample: Sample) -> torch.Tensor:
-        return torch.zeros(1)
-
-    def compute_loss(self, sample: Sample):
-        return {"stub_head": (self.heads["stub_head"].weight ** 2).sum()}
-
-    def compute_loss_batch(self, samples):
-        return {"stub_head": (self.heads["stub_head"].weight ** 2).sum()}
 
 
 def _bare_sample() -> Sample:
@@ -54,7 +32,8 @@ def test_max_iters_terminates_before_epoch_boundary(tmp_path):
     Pre-PR-4 the loop only stopped at the epoch boundary; PR-4 added a per-step check that
     closes the progress bar and saves the final components on exit.
     """
-    branch = _CountingBranch()
+    branch = make_stub_branch()
+    head = make_stub_query_head(name="stub_head", loss_value=1.0)
     samples = [_bare_sample() for _ in range(50)]  # plenty of iterations available
     cfg = TrainerConfig(
         epochs=10_000,
@@ -70,7 +49,7 @@ def test_max_iters_terminates_before_epoch_boundary(tmp_path):
         train_dataset=samples,
         val_dataset=None,
         config=cfg,
-        top_level_components={"heads": {"stub_head": branch.heads["stub_head"]}},
+        top_level_components={"heads": {"stub_head": head}},
     )
     trainer.fit()  # must return — not hang on epochs=10_000
 
@@ -85,7 +64,8 @@ def test_save_every_n_steps_invokes_save_at_each_boundary(tmp_path, monkeypatch)
     we observe the periodic-save contract by counting calls to ``_save_all_components``
     instead. Step 4 is also where iter-termination fires its final save → 2 invocations.
     """
-    branch = _CountingBranch()
+    branch = make_stub_branch()
+    head = make_stub_query_head(name="stub_head", loss_value=1.0)
     samples = [_bare_sample() for _ in range(20)]
     cfg = TrainerConfig(
         epochs=10_000,
@@ -103,7 +83,7 @@ def test_save_every_n_steps_invokes_save_at_each_boundary(tmp_path, monkeypatch)
         train_dataset=samples,
         val_dataset=None,
         config=cfg,
-        top_level_components={"heads": {"stub_head": branch.heads["stub_head"]}},
+        top_level_components={"heads": {"stub_head": head}},
     )
 
     save_steps: list[int] = []

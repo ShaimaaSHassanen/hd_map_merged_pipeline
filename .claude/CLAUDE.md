@@ -13,7 +13,7 @@ Modeled after Tencent's THMA system (`2212.11123v1.pdf` in repo root) using the 
 3. **No devkit dependency.** The reference 3dhd_devkit at `/home/mfauzanap/Documents/Projects/Mowasalat/3dhd_devkit/` is **read-only inspiration**. Never `import` from it; never add it to `sys.path`. The on-disk format is reimplemented natively in [src/loaders/](../src/loaders/).
 4. **Two dataset modes share one `Sample` schema.** `ThreeDHDDataset` (training, with GT) and `ProductionDataset` (inference, no GT) both emit a `Sample`. Branches/fusion/router/export must stay agnostic — never branch on dataset type downstream of `data/`.
 5. **Branches stay decoupled.** A ground (2.5D) head must not import anything from `branches/aerial/`, and vice-versa. Cross-branch coordination happens in `fusion/`.
-6. **Detect-then-classify for ground heads.** New ground markings go through the existing `marking_line_*` / `marking_polygon_*` heads as new per-class binary classifiers (independent weights, no softmax coupling — see [branches/ground/heads/_classifier.py](../src/branches/ground/heads/_classifier.py)). Adding a new class = registering a new sub-module in the existing classifier + fine-tuning only its weights. **Don't add a new top-level head per class.**
+6. **Detect-then-classify for ground heads.** New ground markings go through the existing `marking_line` / `marking_polygon` heads as new per-class binary classifiers (independent weights, no softmax coupling — see [src/heads/_classifier.py](../src/heads/_classifier.py)). Adding a new class = registering a new sub-module in the existing classifier + fine-tuning only its weights. **Don't add a new top-level head per class.**
 7. **Tests, docs, and code move together.** Every change to `src/` should ship in the same commit / PR as (a) updates to the relevant section README and (b) updated or new tests under `tests/`. Use the `doc-keeper` agent to sync READMEs and the `test-keeper` agent to sync tests — both run before merge. Section READMEs are the spec; tests are the verification of the spec.
 8. **Prefer root-cause fixes over band-aids.** When something breaks, take a step back BEFORE patching. Ask: *what changed in the env / config / code that put us here?* — and fix the cause, not the symptom. Symptom-patching one thing at a time accumulates debt; root-causing once is faster overall and leaves the project in a coherent state. If you find yourself making a third workaround for the same underlying issue, stop and rethink.
 
@@ -43,6 +43,16 @@ Modeled after Tencent's THMA system (`2212.11123v1.pdf` in repo root) using the 
   ```
   If a method's purpose isn't already clear from its name + docstring, fix the name or the docstring — don't add a banner. Reviewers can fold/grep methods; they don't need ASCII section dividers.
 - **Don't write narration around code edits** ("# Step 1: …", "# Step 2: …"). The structure of the function makes the steps obvious.
+- **No history references in comments, docstrings, or section READMEs.** Write for someone reading the codebase at its current state — they don't need to know about prior PRs, removed scaffolds, or refactor sequences. Forbidden patterns:
+  - "PR-N landed/lifted/retired/replaced …"
+  - "Pre-PR-N this used to …"
+  - "The legacy X path is gone now …"
+  - "Phase 0 status: this is the …"
+  - References to deleted classes ("replaces ``BinaryDetectorHead``") or transitional shims that no longer exist.
+
+  Document **what the code does and why** in the present tense. If a non-obvious invariant exists *because* of a past bug or design choice, describe the invariant directly — not the history that produced it. Git log + commit messages are the place for "what changed and when"; code is the place for "what is and why".
+
+  PR descriptions, release notes, and `docs/baselines/phase_<N>.md` are the only acceptable places for historical narrative.
 
 ## Common workflows
 
@@ -50,9 +60,11 @@ Modeled after Tencent's THMA system (`2212.11123v1.pdf` in repo root) using the 
 |---|---|
 | Activate env | `conda activate hdmp` |
 | Run all tests | `pytest` |
-| Smoke-test data layer | `python scripts/prepare_dataset.py --config configs/dataset/3dhd_cityscenes.yaml --limit 5` |
-| Train ground branch (2.5D) | `python scripts/train_ground.py --config configs/training/train_ground.yaml` |
-| Train aerial branch (3D) | `python scripts/train_aerial.py --config configs/training/train_aerial.yaml` |
+| Smoke-test data layer | `python scripts/prepare_dataset.py --config configs/datasets/3dhd.yaml --limit 5` |
+| Train ground branch (2.5D, supervised) | `python scripts/train.py --branch ground --max-iters 50000` |
+| Train aerial branch (3D, supervised) | `python scripts/train.py --branch aerial --max-iters 50000` |
+| Pre-train ground (MAE / weakly-supervised) | `python scripts/pretrain_ground.py --phase {mae,weakly_supervised}` |
+| Pre-train aerial (KD distillation) | `python scripts/pretrain_aerial.py --phase distill` |
 | Inference (3DHD) | `python scripts/run_inference.py --dataset three_dhd --split test --out outputs/run` |
 | Inference (production) | `python scripts/run_inference.py --dataset production --data-root /path --out outputs/run` |
 | Ingest review feedback | `python scripts/ingest_review.py --reviewed outputs/run/review/reviewed.jsonl` |

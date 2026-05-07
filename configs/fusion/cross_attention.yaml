@@ -1,6 +1,0 @@
-# Stub for PR-6 (Phase 1 fusion). The real config lands when `src/fusion/cross_attention.py`
-# ships. Until then, this file is a placeholder so config-keeper can detect when params
-# arrive without their config home.
-
-# Registers under category `fusion`, name `cross_attention` in the trainer's
-# `top_level_components`.

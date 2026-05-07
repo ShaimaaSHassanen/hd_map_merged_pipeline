@@ -43,7 +43,7 @@ trainer:
   dry_run: false
 
 # Train-time augmentation. Phase 1 ships BEV-only transforms (the only modality with a real
-# branch implementation). Aerial / camera transforms are TODO under Phase 4 — see the
+# branch implementation). Aerial / camera transforms are TODO under Phase 3 — see the
 # Roadmap Tasks section in `src/data/README.md` for the design notes.
 augmentation:
   bev:

@@ -18,7 +18,7 @@ def test_explicit_cpu_and_auto_device_resolution():
     Both modes must move the branch's parameters onto the chosen device — silent CPU fallback
     on a CUDA-capable box was the bug that motivated ``_resolve_device`` in the first place.
     """
-    cpu_branch = make_stub_branch(head_name=None)
+    cpu_branch = make_stub_branch()
     cpu_trainer = BranchTrainer(
         branch=cpu_branch,
         train_dataset=[],
@@ -28,7 +28,7 @@ def test_explicit_cpu_and_auto_device_resolution():
     assert cpu_trainer.device.type == "cpu"
     assert next(cpu_branch.parameters()).device.type == "cpu"
 
-    auto_branch = make_stub_branch(head_name=None)
+    auto_branch = make_stub_branch()
     auto_trainer = BranchTrainer(
         branch=auto_branch,
         train_dataset=[],

@@ -1,77 +1,73 @@
-"""Regression test for the new top-level :class:`RoadTopologyHead` ``SourceInfo`` path.
+"""``RoadTopologyHead`` query-based pin: presence-saturated queries emit ``LANE`` + ``RELATION``.
 
-The legacy tests in ``tests/branches/test_road_topology.py`` cover the legacy class under
-``branches/ground/heads/road_topology.py``. The PR-3b port at ``src/heads/road_topology.py``
-needs its own coverage of the ``SourceInfo``-construction branch — a previous edit left a
-stale ``_GROUND_BRANCH_REGISTRY_NAME`` reference there that would have raised ``NameError``,
-but the existing fixed-conv test at line 38 of the legacy file early-returns at the empty
-binary-mask gate (random-init logits don't saturate above the 0.5 affinity threshold), so
-the construction line was unreachable.
-
-This file pins:
-
-1. The head reaches and successfully constructs ``SourceInfo`` (no ``NameError``).
-2. The Option-A invariant: heads emit ``SourceInfo.branch=""`` and let the dispatcher
-   post-stamp the owning branch's name. Same contract enforced for the BEV bases at
-   ``test_bev_bases.test_detector_source_info_leaves_branch_unset_for_dispatcher_to_stamp``.
+The head's lane queries decode (presence, polyline_control_points). When presence-logits
+are biased high enough that every query fires, the per-sample inference output should
+contain ``LANE`` elements (one per query) plus any ``RELATION`` elements derived from
+endpoint pairing. Both element types must carry ``SourceInfo.branch=""`` per the
+modality-agnostic head contract.
 """
 from __future__ import annotations
 
 import numpy as np
 import torch
 
-from _fixtures import empty_pc, pose
+from _fixtures import empty_pc, make_query_decoder, pose
 from core.element import MapElement
+from core.element_types import ElementType
 from data.sample import Sample
 from heads.road_topology import RoadTopologyHead
 
 
-def _bare_sample(image_size: int = 16) -> Sample:
+def _polyline_decoder():
+    return make_query_decoder(d_model=8, num_points=8)
+
+
+def _bare_sample() -> Sample:
     return Sample(
-        sample_pose=pose(),
+        sample_pose=pose(x_utm=100.0, y_utm=200.0, yaw_deg=0.0),
         point_cloud=empty_pc(),
         voxel_grid=None,
-        bev_image=np.zeros((image_size, image_size, 3), dtype=np.uint8),
+        bev_image=np.zeros((16, 16, 3), dtype=np.uint8),
         gt_elements=None,
     )
 
 
-def _features(in_channels: int, size: int = 16) -> torch.Tensor:
+def _features(in_channels: int = 8, size: int = 4) -> torch.Tensor:
     torch.manual_seed(0)
     return torch.randn(1, in_channels, size, size)
 
 
-def test_road_topology_forward_inference_reaches_source_info_construction():
-    """Saturating the affinity-channel bias forces the binary mask to be non-empty so the
-    method does not early-return at line 84 — proving the ``SourceInfo`` construction at
-    line 87 is reachable and doesn't ``NameError``. A 16×16 grid yields a 256-pixel
-    component, which clears the default ``min_pixels=200`` size gate.
-    """
-    head = RoadTopologyHead(in_channels=8)
-    sample = _bare_sample(image_size=16)
+def _saturate_presence(head: RoadTopologyHead) -> None:
+    """Bias the presence head so every query fires above ``presence_threshold``."""
     with torch.no_grad():
-        # Channel 0 is the road-affinity logit — bias=100 → sigmoid≈1.0, far above the
-        # 0.5 threshold for every pixel.
-        head.head.bias[0] = 100.0
-    features = _features(8, size=16)
-    elements = head.forward_inference({"ground": features}, sample)
-    assert len(elements) >= 1
-    for el in elements:
-        assert isinstance(el, MapElement)
+        head.decoder.presence_head.bias.fill_(100.0)
+
+
+def test_road_topology_emits_lane_elements_when_queries_fire():
+    """Saturating presence makes every query emit a ``LANE`` element."""
+    head = RoadTopologyHead(decoder=_polyline_decoder(), in_channels=8, num_queries=4, num_attn_heads=2)
+    head.eval()
+    _saturate_presence(head)
+    sample = _bare_sample()
+    features = _features()
+    with torch.no_grad():
+        elements = head.forward_inference({"ground": features}, sample)
+    lane_count = sum(1 for el in elements if el.element_type is ElementType.LANE)
+    assert lane_count == head.num_queries
 
 
 def test_road_topology_source_info_leaves_branch_unset_for_dispatcher_to_stamp():
-    """Pins the Option-A invariant: head emits ``SourceInfo.branch=""``; ``head`` field is
-    set to the head's own ``name``; ``sample_id`` is the sample's key. Mirrors
-    ``test_bev_bases.test_detector_source_info_leaves_branch_unset_for_dispatcher_to_stamp``.
-    """
-    head = RoadTopologyHead(in_channels=8)
-    sample = _bare_sample(image_size=16)
+    """Heads emit ``SourceInfo.branch=""``; the dispatcher post-stamps the owning branch."""
+    head = RoadTopologyHead(decoder=_polyline_decoder(), in_channels=8, num_queries=4, num_attn_heads=2)
+    head.eval()
+    _saturate_presence(head)
+    sample = _bare_sample()
+    features = _features()
     with torch.no_grad():
-        head.head.bias[0] = 100.0
-    features = _features(8, size=16)
-    elements = head.forward_inference({"ground": features}, sample)
+        elements = head.forward_inference({"ground": features}, sample)
     assert len(elements) >= 1
-    assert elements[0].source.branch == ""
-    assert elements[0].source.head == head.name
-    assert elements[0].source.sample_id == sample.key
+    for el in elements:
+        assert isinstance(el, MapElement)
+        assert el.source.branch == ""
+        assert el.source.head == head.name
+        assert el.source.sample_id == sample.key

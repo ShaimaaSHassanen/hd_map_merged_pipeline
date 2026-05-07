@@ -1,10 +1,10 @@
-# `change_detection/` — diff predictions vs existing HD map (Phase 9)
+# `change_detection/` — diff predictions vs existing HD map (Phase 7)
 
-> **Status: spec stub — no source files yet.** This package lands in Phase 9 of the [root README Roadmap](../../README.md#roadmap). The README documents the design contract so the rest of the pipeline (`pipeline/`, `export/`) can be wired against it incrementally.
+> **Status: spec stub — no source files yet.** This package lands in Phase 7 of the [root README Roadmap](../../README.md#roadmap). The README documents the design contract so the rest of the pipeline (`pipeline/`, `export/`) can be wired against it incrementally.
 
 The pipeline can either **construct** a brand-new HD map tile from scratch, or **update** an existing tile by emitting only the deltas. This module owns the diff: given high-confidence predictions for a tile and an optional existing-map reference, classify every element as `NEW` / `MODIFIED` / `UNCHANGED` / `REMOVED` and tag it for the exporters.
 
-When no existing map is supplied, every prediction is `NEW` and the stage is a pass-through — the runner's behaviour collapses to Phase 8's full-tile output.
+When no existing map is supplied, every prediction is `NEW` and the stage is a pass-through — the runner's behaviour collapses to Phase 6's full-tile output.
 
 ## Pipeline placement
 
@@ -100,7 +100,7 @@ This section tracks task-level work that lands in `change_detection/`. See the [
 
 Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
-### Phase 9 — HD map change detection + incremental updates
+### Phase 7 — HD map change detection + incremental updates
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
@@ -108,9 +108,9 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 | **`diff.py`** — per-element-type Hungarian matching producing `(pred, existing, status)` triples. Per-type metric dispatch (polyline Hausdorff, polygon IoU, point + attrs distance). | ⬜ | Unit test: synthetic 4-element scenario (1 unchanged, 1 shifted, 1 removed, 1 added) → all 4 statuses correctly assigned. | `core/element_types.py` |
 | **`merger.py` + `runner.detect_changes`** — emit `list[MapElement]` with `attributes.change_status` and `attributes.existing_id`. Stateless single entry point. | ⬜ | Calling `detect_changes(predictions, None, cfg)` returns predictions verbatim with `change_status="NEW"`. Calling with an existing map produces a tagged list. | None |
 | **Removal-safety policy** — `allow_removals: false` routes `REMOVED` candidates to the review queue instead of emitting deletes. | ⬜ | Test: existing element with no prediction match → review-queue entry tagged `kind=removal_candidate`; export emits no delete. | `review/README.md` |
-| **`configs/change_detection.yaml`** — defaults documented above; loadable via OmegaConf. | ⬜ | `build_runner_from_config` accepts the new `change_detection` block; absence falls through to "every element is NEW". | `pipeline/README.md` Phase 9 |
-| **Pipeline runner stage** — between confidence-high-conf branch and exporters; tile-aware aggregation (per-sample predictions → per-tile element list before diffing). | ⬜ | New `runner.run_change_detection_stage(elements, cfg)` exists; integration test runs full inference → change-detection → Lanelet2 patch on synthetic data. | `pipeline/README.md` Phase 9 |
-| **Lanelet2 incremental output** — `<modify>` / `<delete>` / `<create>` actions on existing OSM IDs in JOSM patch format. | ⬜ | Patch applied to the original `.osm` in JOSM produces the predicted state byte-identical (modulo whitespace). | `export/README.md` Phase 9 |
-| **NDS incremental output** — shard-level replace/delete/append per layer. | ⬜ | Bundle override JSON applied via the placeholder loader produces the predicted shard set. | `export/README.md` Phase 9 |
-| **OpenDRIVE fallback** — incremental request emits WARN, falls back to full-tile output. | ⬜ | `incremental: true` + `opendrive` exporter logs a single WARN and emits a complete `.xodr`. | `export/README.md` Phase 8 (must land first) |
+| **`configs/change_detection.yaml`** — defaults documented above; loadable via OmegaConf. | ⬜ | `build_runner_from_config` accepts the new `change_detection` block; absence falls through to "every element is NEW". | `pipeline/README.md` Phase 7 |
+| **Pipeline runner stage** — between confidence-high-conf branch and exporters; tile-aware aggregation (per-sample predictions → per-tile element list before diffing). | ⬜ | New `runner.run_change_detection_stage(elements, cfg)` exists; integration test runs full inference → change-detection → Lanelet2 patch on synthetic data. | `pipeline/README.md` Phase 7 |
+| **Lanelet2 incremental output** — `<modify>` / `<delete>` / `<create>` actions on existing OSM IDs in JOSM patch format. | ⬜ | Patch applied to the original `.osm` in JOSM produces the predicted state byte-identical (modulo whitespace). | `export/README.md` Phase 7 |
+| **NDS incremental output** — shard-level replace/delete/append per layer. | ⬜ | Bundle override JSON applied via the placeholder loader produces the predicted shard set. | `export/README.md` Phase 7 |
+| **OpenDRIVE fallback** — incremental request emits WARN, falls back to full-tile output. | ⬜ | `incremental: true` + `opendrive` exporter logs a single WARN and emits a complete `.xodr`. | `export/README.md` Phase 6 (must land first) |
 | **End-to-end integration test** — synthetic existing map + synthetic predictions covering all 4 statuses → Lanelet2 patch reflects each category. | ⬜ | `tests/change_detection/test_end_to_end.py` green. | None |

@@ -1,6 +1,12 @@
-# Curbs head — registry key `head:curb`. See `src/heads/curbs.py`. Single binary detector
-# over BEV features; emits `MapElement(element_type=CURB)`.
+# Curb detection head — registry key `head:curb`. See `src/heads/curbs.py`.
+# Single-class polyline detector: 50 learnable query tokens cross-attend to ground features
+# and decode each surviving query into a UTM polyline `MapElement(element_type=CURB)`.
+# Decoder is shared across polyline-shaped heads — see `configs/decoders/polyline.yaml`.
 
+decoder: decoder:polyline   # `d_model` and `num_points` are read from the decoder
 loss_weight: 1.0
 kwargs:
-  min_pixels: 200      # connected-component threshold for `elements_from_mask` inference
+  num_queries: 50          # detection slots — upper bound on curbs detected per sample
+  num_attn_heads: 4        # cross-attention heads
+  attn_dropout: 0.0
+  presence_threshold: 0.5  # sigmoid(presence_logit) > τ → emit element

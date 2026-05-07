@@ -14,8 +14,6 @@ backbone_pretrained: true        # ImageNet-pretrained init via HuggingFace; fal
 # `configs/heads/<key_with_colons_as_underscores>.yaml`.
 enabled_heads:
   - head:curb
-  - head:marking_line:detector
-  - head:marking_line:classifier
-  - head:marking_polygon:detector
-  - head:marking_polygon:classifier
+  - head:marking_line
+  - head:marking_polygon
   - head:road_topology
