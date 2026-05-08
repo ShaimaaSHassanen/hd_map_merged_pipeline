@@ -37,3 +37,5 @@ data/raw/
 data/processed/
 *.bin
 !tests/**/*.bin
+
+docs/standards/_sources/**
