@@ -110,6 +110,22 @@ Triangulated polygons use OpenGL-style `TRIANGLES`, `TRIANGLE_STRIP`, or `TRIANG
 
 ![Polygon index types](_sources/nds/core/geometry_files/geometry-polygon-index-types%281%29.png)
 
+Drawing order of triangle strips — applications must read vertices from the index buffer to ensure correct face orientation:
+
+![Polygon drawing order](_sources/nds/core/geometry_files/geometry-polygon-drawing-order.png)
+
+Triangle-strip combination — separate strips can be joined by inserting degenerate triangles (duplicate vertices) so a single index buffer represents disjoint polygon sets:
+
+![Triangle strip combined](_sources/nds/core/geometry_files/geometry-triangle-strip-combined%281%29.png)
+
+3D polygon surface-normal orientation derives from the right-hand rule applied to the first three vertices of the index buffer:
+
+![3D triangle surface normal](_sources/nds/core/geometry_files/geometry-triangle-3D-surface-normal%281%29.png)
+
+3D polygon mesh — vertices, edges, faces; the planar-vs-mesh distinction is carried by `PolyMesh3DType`:
+
+![3D polygon mesh](_sources/nds/core/geometry_files/geometry_3d_polygon%281%29.png)
+
 Simple polygon set (multipolygon) — outer rings stored CCW, inner rings (holes) CW:
 
 ![Simple polygon set with holes](_sources/nds/core/geometry_files/geometry-simple-polygon-set%281%29.png)
@@ -127,6 +143,10 @@ An attribute map is a column store with two iterators (feature iterator on the l
 
 ![Attribute map column store](_sources/nds/core/attributemap_files/attribute_map_column_store%286%29.png)
 
+An attribute set map carries an `AttributeSet` plus a feature iterator — useful when many features share the same combination of attributes (the set is stored once, references repeat):
+
+![Attribute set map](_sources/nds/core/attributemap_files/attribute_set_map.png)
+
 `AttributeMapList` and `AttributeSetList` aggregate maps; `AttributeMetadata` declares which `ATTR_T` / `PROP_T` / `ConditionTypeCode` values appear in a list (acts as a header for skip / capability checking).
 
 `PropertyList<PROP_T, PROP_V>` stores attribute properties. `ConditionList` stores conditions; conditions in one list are combined by logical AND, and condition types must be sorted ascending by `conditionTypeCode`.
@@ -142,6 +162,18 @@ Conditions constrain attribute applicability. The `ConditionTypeCode` enum spans
 - **Vehicle-specific**: `FrequentlyUsedVehicleTypesCondition`, `SlowRoadUsersCondition`, `BigVehiclesCondition`, `PublicServiceVehiclesCondition`, `EmergencyMilitaryDetailCondition`, `EquipmentCondition`, `AuthorizationCondition` (e.g. fee paid, permit), `LoadCondition`, `NumAxles`, `NumAxlesTrailer`, `Occupancy` (HOV-lane qualifier), `EuroEmissionClassCondition`, `NumTrailersCondition`, `TrailerLengthMetricCondition`, etc.
 
 Each `Condition` carries an `isInclusive` semantic so a condition can be either "applies during X" or "applies *except* during X". Conditions are evaluated using bitmasks where the underlying type is bit-packed.
+
+Conditions are evaluated against the input domain (time, weather, vehicle profile) using a per-`ConditionTypeCode` formula:
+
+![Attribute-map conditions formula](_sources/nds/core/conditions_files/attribute_map_conditions_formula.png)
+
+`WeekInMonth` example — "second Monday in February" interpreted week-by-week:
+
+![WeekInMonth — February example](_sources/nds/core/conditions_files/week_in_month_example_feb.png)
+
+`WeekInMonth` evaluation when the same week-pattern hits September:
+
+![WeekInMonth — September example](_sources/nds/core/conditions_files/week_in_month_example_sep.png)
 
 ### Properties (`core.properties`)
 
@@ -176,18 +208,126 @@ Absolute bearings are measured at decision points by following the road geometry
 
 ### Other core types
 
-- `core.types`: `Iso3166Codes` (country codes), `Iso639Codes` (language codes), `LengthCentimeters`, `LengthMeters`, `WidthCentimeters`, `HeightCentimeters`, `SpeedKmh`, `SpeedMph`, `Seconds`, `Currency`, `MonetaryAmount`, `Flag`, `FunctionalRoadClass` (0–7, 0 = highest), `PriorityRoadClass` (0–15), `RoadType` (bitmask), `Var4ByteId`, `Var4ByteDirectedReference` (signed-bit direction), `GlobalSourceId` (cross-tile feature ID), and many more length / count subtypes.
-- `core.icons`: `IconImage` (PNG / PNG_9_PATCH / SVG / glTF 2.0 / WebP) with `IconId`, `IconHeading` (0–255 ≅ 0–360°), `ImageRect`, `ImageAnchorPos`, `MinResolution` / `MaxResolution` in ppi, text bounding rect + `ColorRgba` for icon text. `IconSet`s group icons (e.g. category, brand, attribute, POI). Icons can be **local** (in the same smart layer container as the feature) or **global** (separate container).
-- `core.color`: `ColorRgba`, `ColorPalette`.
-- `core.language`: language tags + speech / phonetic representations.
-- `core.speech`: structures for TTS prompts referenced from POI / road names.
-- `core.vehicle`: vehicle-type taxonomy (passenger car, motorcycle, bus, truck, taxi, emergency, etc.) and fuel/energy types (gasoline, diesel, LPG, CNG, electric, hydrogen, hybrid).
-- `core.grid`: `GridLayer<GRID_ID, GRID_TYPE, CELL_VALUE_TYPE>` for square-cell grids ordered SW→NE; cell size in NDS coordinate units; used by occupancy grids and similar.
-- `core.packaging`: compression / signing / chunking metadata for binary delivery.
+#### `core.types` — basic types and enumerations
+
+Length / time / unit subtypes used throughout the standard:
+
+- Length / distance: `LengthCentimeters` (varuint32), `LengthInch`, `LengthMeters`, `WidthCentimeters` / `WidthInch`, `HeightCentimeters` / `HeightInch`, `DistanceMeters`, `DistanceCentimeters`.
+- Weight: `Weight10Kilogram` (10-kg units), `Weight10Lbs`.
+- Time: `Milliseconds`, `Seconds`, `Minutes`, `Hours`, `QuarterHourTimeOffset`, `Year`, `YEAR_INFINITY` (constant), `IsoRevision`.
+- Slope / scale / version: `Slope` (signed permille), `ScaleDenominator`, `ScaleRangeId`, `VersionId`.
+- Speed: `Speed`, `SpeedKmh`, `SpeedMph`, with constants `SPEED_UNDEFINED`, `SPEED_UNLIMITED`, `SPEED_VARIABLE`.
+- Toll cost: `TollCost` (smallest currency unit).
+- Identifiers: `Var4ByteId`, `Var4ByteDirectedReference`, `GlobalSourceId` (cross-tile stable feature ID), `MortonCode` (z-order tile coordinate), `PackedTileId`, `RegionId`, `RelativeBlobOffset`.
+- Locales: `IsoCountryCode`, `Iso3166Codes` (country + optional sub-country), `LanguageCode` (ISO 639), `UNDEFINED_LANGUAGE_CODE` constant.
+- Direction: `Direction` enum, `IntersectionSector`.
+
+`Currency` enum lists every ISO 4217 currency code (`AED`, `AFN`, `ALL`, …, through `ZAR`, `ZMK`, …).
+
+`FunctionalRoadClass` is uint8 0–7 (0 = highest, used for primary highways; 7 = lowest, residential / driveway). `PriorityRoadClass` is uint8 0–15 (0 = highest). `RoadType` is a bitmask combining a `RoadForm` and a `RoadCharacter`:
+
+- `RoadForm` ∈ {`ANY`, `NORMAL`, `DUAL_CARRIAGEWAY`, `SLIP_ROAD`, `RAMP`, `INTERCHANGE`, `ROUNDABOUT`, `ROUNDABOUT_INTERIOR`, `SQUARE`, `PEDESTRIAN_WAY`, `SPECIAL_TRAFFIC_FIGURE`, `PARALLEL_ROAD`, `SERVICE_ROAD`, `MINI_ROUNDABOUT`}.
+- `RoadCharacter` ∈ {`URBAN`, `SERVICE_AREA`, `PARKING`, `COVERED`, `MOTORWAY`, `EXPRESSWAY`, `FERRY`, `TUNNEL`, `BRIDGE`, `MULTI_DIGITIZED`, `COMPLEX_INTERSECTION`, `IS_ELEVATED_ROAD`, `OVERPASS`, `UNDERPASS`, `RACE_TRACK`, `INSIDE_CITY_LIMITS`, `PEDESTRIAN_ZONE`, `CONTROLLED_ACCESS`, `PHYSICALLY_SEPARATED`, `TRACKS_ON_ROAD`, `BICYCLE_PATH`, `BUS_ROAD`, `HORSE_WAY`, `TAXI_ROAD`, `EMERGENCY_ROAD`, `TRUCK_ESCAPE_RAMP`, `EXPRESS_ROAD`, `STATION_PLAZA`, `HAS_SHOULDER_LANE`, `TOLL_ROAD`, `MAIN_ROAD`, `U_TURN_ROAD`}.
+
+`LaneFunctionalType` ∈ {`NORMAL_LANE`, `EXIT_LANE`, `ENTRY_LANE`, `ENTRY_AND_EXIT_LANE`, `PARKING_LANE`, `TRUCK_PARKING_LANE`, `WAITING_LANE`, `ANY`, `U_TURN_LANE`, `TURN_LANE`, `CENTER_TURN_LANE`}.
+
+Functional lane-type reference photos (`core/type_files/`):
+
+- Parking: ![](_sources/nds/core/type_files/Lanes_LaneTypes_Functional_Parking.jpg) Truck parking: ![](_sources/nds/core/type_files/Lanes_LaneTypes_Functional_TruckParking.jpg)
+- Turn lane: ![](_sources/nds/core/type_files/Lanes_LaneTypes_Functional_TurnLane.png) U-turn: ![](_sources/nds/core/type_files/Lanes_LaneTypes_Functional_UTurnLane.png) Center turn: ![](_sources/nds/core/type_files/Lanes_LaneTypes_Functional_CenterTurnLane.png) Waiting: ![](_sources/nds/core/type_files/Lanes_LaneTypes_Functional_WaitingLane.jpg)
+
+`LaneAccessType` (bitmask) ∈ {`EXPRESS_LANE`, `TOLL_LANE`, `SLOW_LANE`, `CARPOOL_LANE`, `REGULATED_ACCESS_LANE`, `BICYCLE_LANE`, `BUS_LANE`, `TRAM_LANE`, `PASSING_LANE`, `DRIVABLE_SHOULDER_LANE`, `SOFT_SHOULDER_LANE`, `EMERGENCY_SHOULDER_LANE`, `EMERGENCY_SHOULDER_PARKING_BAY`, `TAXI_LANE`, `REVERSIBLE_LANE`}.
+
+Access lane-type reference photos:
+
+- Bicycle: ![](_sources/nds/core/type_files/Lanes_LaneTypes_Bicycle%281%29.jpg) Bus: ![](_sources/nds/core/type_files/Lanes_LaneTypes_Bus%281%29.jpg) Tram: ![](_sources/nds/core/type_files/Lanes_LaneTypes_Tram%281%29.jpg) Express: ![](_sources/nds/core/type_files/Lanes_LaneTypes_Express%281%29.jpg) Regulated access: ![](_sources/nds/core/type_files/Lanes_LaneTypes_RegulatedAccess%281%29.jpg)
+
+`TrafficEnforcementCameraType` ∈ {`FIXED_SPEED`, `MOBILE_SPEED`, `REDLIGHT`, `TOLLROAD`, `PECCANCY`, `SPECIAL_LANE`, `FIXED_SPEED_AND_RED_LIGHT`, `BUS_LANE`, `FAKE` (decoy camera), `PARKING_VIOLATION`, `TRAFFIC_ENFORCEMENT_ZONE_ENTRY`, `TRAFFIC_ENFORCEMENT_ZONE_EXIT`, `MARKING_VIOLATION`, `TRAFFIC_INFORMATION_COLLECTION`, `BUS_LANE_AND_FIXED_SPEED`, `SHOULDER_LANE`, `MERGING_TRAFFIC`, `RAMP_METERING`, `NON_MOTORIZED_VEHICLE`, `YIELD_TO_PEDESTRIANS`, `ILLEGAL_LANE_OCCUPATION`, `PHONE_USAGE`, `SEAT_BELT`, `HORN_USAGE`, `ILLEGAL_LAMP_USAGE`, `OTHER`}.
+
+`TrafficEnforcementZoneType` ∈ {`AVERAGE_SPEED_ZONE`, `SPEED_ENFORCEMENT_ZONE`, `DANGER_ZONE`, `MOBILE_SPEED_HOTSPOT_ZONE`}.
+
+`ElectricCurrent` ∈ {`AC`, `DC`}.
+
+#### `core.vehicle` — vehicle taxonomy and condition operands
+
+Vehicle dimensions: `VehicleLength`, `VehicleWidth`, `VehicleHeight`, `VehicleWeight`, `Heading`, `Pitch`, `NumAxles`, `AxleWeight`, `NumTrailers`, `TrailerLengthMetric` / `TrailerLengthImperial`, `TrailerWeightMetric` / `TrailerWeightImperial`.
+
+Energy / consumption (used by ADAS + routing): `LitersPer100km`, `LitersPerHour`, `FuelLiters`, `EngineDisplacement`, `WattHrsPer100km`, `WattHrsPerKm`, `WattHrs`, `Watt`, `Voltage`, `Ampere`.
+
+`FrequentlyUsedVehicleTypes` (bitmask): `MOTORIZED_VEHICLE`, `PERSONAL_CAR`, `TRUCK`, `MOTORCYCLE`, `BUS`, `NOT_LIGHT_MOTORIZED_VEHICLE`, `COMMERCIAL_VEHICLE`.
+
+`BigVehicleTypes` (bitmask): `MINIVAN`, `ONE_BOX_TYPE_VEHICLE`, `LIGHT_TRUCK`, `NORMAL_TRUCK`, `TANK_TRUCK`, `RECREATION_VEHICLE`, `COACH`.
+
+`PublicServiceVehicleTypes` (bitmask) and `PublicBusType` describe buses, taxis, trams, and public-service variants.
+
+`SlowRoadUserTypes` (bitmask): `PEDESTRIAN`, `PEDESTRIAN_WITH_HANDCART`, `HORSE_DRIVEN_CARRIAGE`, `BICYCLE`, `SCOOTER`, `MOTORIZED_RICKSHAW`, `MOPED`, `RIDER`, `TRACTOR`.
+
+`EmergencyMilitaryDetailTypes` (bitmask): `POLICE`, `FIRE_DEPARTMENT`, `AMBULANCE`, `MILITARY_PERSONAL_CAR`, `MILITARY_TRUCK`, `MILITARY_TANK`.
+
+`Authorization` (bitmask) — used inside `AuthorizationCondition`: `RESIDENTIAL`, `AGRICULTURAL`, `FORESTRY`, `MILITARY`, `FACILITY`, `EMPLOYEES`, `DELIVERY`, `DISABLED_PERSONS`, `SPECIAL_AUTHORIZATION`, `FOREIGN_VEHICLE`, `LOCAL_VEHICLE`, `FEE_PAID`, `REGISTERED_LICENSE_PLATE`.
+
+`EnergyType` (bitmask): `BIO_DIESEL`, `CNG`, `DIESEL`, `DIESEL_COMMERCIAL`, `ETHANOL`, `GASOLINE`, `HYDROGEN`, `LPG`, `ELECTRICITY`.
+
+`VehicleEuroEmissionClass` (bitmask): `EURO_I`, `EURO_II`, `EURO_III`, `EURO_IV`, `EURO_V`, `EURO_VI`.
+
+`Equipment` (bitmask): `TRAILER`, `CARAVAN`, `SEMI_TRAILER`, `SNOW_CHAINS`, `FOUR_WHEEL_DRIVE`, `PARTICULATE_FILTER`, `SEMI_TRAILER_AND_TRAILER`, `DOUBLE_SEMI_TRAILER`.
+
+`LoadType` (bitmask): `WATER_POLLUTING`, `EXPLOSIVE`, `OTHER_DANGEROUS_GOODS`, `NO_LOAD`, `SPECIAL_LOAD`, `GAS`, `FLAMMABLE_LIQUIDS`, `FLAMMABLE_SOLIDS`, `OXIDIZERS_AND_ORGANIC_PEROXIDES`, `TOXIC_AND_INFECTIOUS_SUBSTANCES`, `RADIOACTIVE_SUBSTANCES`, `CORROSIVE_SUBSTANCES`, `ANIMALS`, `HAZARDOUS_MATERIALS`, `PERISHABLE_GOODS`.
+
+`AdrTunnelRestriction` ∈ {`NONE`, `B`, `C`, `D`, `E`} — Accord Dangereux Routier hazardous-goods tunnel categories.
+
+`DriverAssistFunctions` (bitmask) — supported / required driver-assist functions for a vehicle profile.
+
+#### `core.icons` — icon images and sets
+
+`IconImage` carries:
+
+- `IconId` (varuint32).
+- `DisplayResolution minResolution` / `maxResolution` (in ppi; 0 means "no minimum").
+- `ImageRect textBoundingRect` — text rectangle inside the icon image; constant `INVALID_NUM_PIXEL = -1` for "no valid value".
+- `ColorRgba textColor`.
+- `NumPixels pixWidth` / `pixHeight`.
+- `IconFormat` ∈ {`PNG`, `PNG_9_PATCH`, `SVG`, `GLTF_V20`, `WEBP`}.
+- `ImageAnchorPos imageAnchorPos` (anchor x/y inside the icon image; defaults to icon center if invalid).
+- `IconHeading iconHeading` — uint8 in steps of ~1.4°, 0 = north, increases clockwise (e.g. a right-arrow icon has heading 90).
+- `ImageRect imageBoundingRect` — content-bounding rect excluding shadows.
+- `extern image` — the binary image data.
+
+`IconSet` groups icons (e.g. one POI category), keyed by `IconSetId` and tagged with a default `ScaleRangeId`. Icon-set references can be **local** (id 0–65535, in the same smart layer container as the feature) or **global** (id > 65535, separate container). Icon usage types include `STACKED`, `HIGHLIGHTED`, `NOT_HIGHLIGHTED`, `NOT_STACKED`, controlling which template variant a renderer picks.
+
+#### `core.speech` — TTS pronunciation
+
+`PhoneticTranscriptionFormat` enumerates the supported phonetic encodings (IPA, X-SAMPA, NUANCE, etc.). `GrammaticalCase` for declined-name forms (nominative / genitive / dative / accusative / etc.). `PhoneticPrefixUsageType` — when a pre-recorded phrase prefix should attach to a name. `SpeechType` distinguishes between prerecorded clips, TTS strings, and phonetic strings.
+
+#### `core.color` — color primitives
+
+`ColorRgba` (RGBA quad), `ColorPalette` (indexable palette), `ColorRgb`. Used by icon text color, marking color, traffic-light lens color, and display feature classification.
+
+#### `core.language` — language tagging
+
+Wraps `LanguageCode` (ISO 639) + region (`Iso3166Codes`) + script tag for use in name attributes; allows multiple language variants per feature.
+
+#### `core.grid` — generic grid layer
+
+`GridLayer<GRID_ID, GRID_TYPE, CELL_VALUE_TYPE>` for square-cell grids ordered SW→NE; cell size in NDS coordinate units; used by occupancy grids and similar.
+
+#### `core.packaging` — binary packaging
+
+Compression, signing, and chunking metadata for binary delivery (used by `SmartLayerFileStore` and module-level packaging). Uses a signature-on-hash envelope:
+
+![Core signature on hash](_sources/nds/core/packaging_files/Core_signature-on-hash%281%29.png)
 
 Core icon stacking — base icon (drawing layer 0), background template (drawing layer −1), and overlay (drawing layer +1, e.g. for stacked-POI count):
 
 ![POI icon templates with drawing layers](_sources/nds/core/icons_files/icon_templates_POI%281%29.png)
+
+Composed POI icon — stacked / highlighted variants combine the base icon with template + overlay layers at render time:
+
+![Composed POI icon variants](_sources/nds/core/icons_files/icon_POI_combined%281%29.png)
+
+Connection-point template — the icon's anchor point (used for "tip of the pin" placement on the map):
+
+![Icon connection-point template](_sources/nds/core/icons_files/template_connection_point%281%29.png)
 
 Grid cell ordering — index 0 in the SW corner, increasing east along a row, then jumping to the next row up:
 
@@ -195,9 +335,30 @@ Grid cell ordering — index 0 in the SW corner, increasing east along a row, th
 
 ## System and registry
 
-`system.types` provides the cross-system metadata: `NdsSystemToken`, `NodeId`, `ModuleName`, `ModuleVersion`, `ModuleExtern` (extern identifier of a layer / metadata / service, used as a string token), `ModuleService`, `LayerType` (one of `FEATURE`, `ATTRIBUTE`, `GEOMETRY`, `RELATION`, `RASTER`, …), `LegalText`, plus generic content-type / config structures.
+### `system.types` — cross-system identifiers and module metadata
 
-`registry` defines the gateway service for service-endpoint discovery. Service nodes register with a registry; clients query the registry to find smart layer endpoints. A registry node may also point to other registries, and a single registry can serve multiple NDS systems (identified by `NdsSystemToken`). Each service registration carries metadata about the protocol, the NDS.Live module needed to interpret the data, and connection cost / priority. Registry data can be stored in a SQLite file store for offline use.
+- `NdsSystemToken` — unique identifier for an NDS.Live map / system instance. A registry can serve multiple system tokens.
+- `NodeId` — unique identifier for a network node (registry / service / topic-server endpoint).
+- `ModuleName` — module short name (e.g. `"ROAD"`, `"LANE"`, `"ADAS"`).
+- `ModuleVersion` — semver-like quarterly version string (e.g. `"2026.03"`).
+- `ModuleExtern` — string token used to identify a layer / metadata schema / service externally; format is `<module>.<package>.<TypeName>`.
+- `ModuleService` — string token for a service identifier.
+- `LayerType` — content-type classification: `FEATURE`, `ATTRIBUTE`, `GEOMETRY`, `RELATION`, `RASTER`, plus a few special types.
+- `LegalText` — copyright / attribution metadata for a node or service.
+- Generic content-type and config-pair structures for capability negotiation.
+
+### Registry module
+
+`registry.node` and `registry.services` define service-endpoint discovery.
+
+- `NodeType` ∈ {`REGISTRY`, `SERVICE`, `TOPIC_SERVER`}.
+- `ProtocolType` (subtype) — registered protocol; the standard ships predefined constants `REST`, `GRPC`, `MQTT`, `REST_OPENAPI30`, `SOME_IP`, `REST_UNSECURE`, `REST_OPENAPI30_UNSECURE`, `FILE_SQLITE3`.
+- `ServicePriority`, `ConnectionCosts` — used for client-side prioritization of registered endpoints.
+- `NodeInformation` — full description of a registered node (URL, protocol, supported services, geographic coverage).
+- `ServiceInformation` — per-service registration data: `serviceMetadata` (`ModuleExtern` referencing the service-specific metadata schema), connection / priority info.
+- `NodeList`, `NodeTokenList`, `NodeSearchFilter`, `ServiceInformationFilter` — registry query / response shapes.
+- `NdsRegistry` service — the registry RPC interface (one global `REGISTRY_SERVICE` constant).
+- `registry.filestore` — SQLite-based offline registry file store.
 
 The figure shows a fixed registry endpoint serving two NDS maps. Map 1 hosts smart layer nodes plus an MQTT broker directly. Map 2 hosts a secondary registry that fronts further smart layer nodes:
 
@@ -222,6 +383,10 @@ The smart layer definition published by a service describes the layers it can se
 
 ![Smart layer definition example](_sources/nds/smart/_root_files/smart-smart-layer-definition-example%289%29.png)
 
+End-to-end client / service interaction — `getLayerDefinition` and `getLayerByTileId` exchange shown for a tile-service endpoint:
+
+![Smart layer service example interaction](_sources/nds/smart/_root_files/smart-smart-layer-service-example%289%29.png)
+
 A `SmartLayerDefinition` published by a service lists `DataLayerDefinition`s. Each `DataLayer` has:
 
 - `layer` — the `ModuleExtern` identifier of the layer (e.g. `road.layer.RoadLayer`, `lane.layer.LaneLayer`).
@@ -234,16 +399,53 @@ Smart layer rules:
 - One smart layer can hold a single instance of any feature layer.
 - All feature references must resolve within the same smart layer.
 
-**Smart layer services** are registry-discoverable RPC endpoints. The catalog includes:
+### `smart.types` core enums
 
-- `SmartLayerTileService` — `getLayerByTileId(tileId)`, `getLayerDefinition()`.
-- `SmartLayerObjectService` — getter by object ID.
-- `SmartLayerPathService` — getter by path.
-- `SmartLayerPathHorizonService` — horizon data along a path (used by `vehicle.services.VehicleHorizonService`).
-- `SmartRasterTileService` — direct raster image tiles, no smart-layer wrapping.
-- Statistics topics (`smart.stats`) for network statistics over PubSub.
+- `SmartLayerType` ∈ {`SMART_LAYER_TILE`, `SMART_LAYER_OBJECT`, `SMART_LAYER_PATH`, `SMART_LAYER_MESH`, `SMART_LAYER_PATH_HORIZON`}.
+- `DataLayerLifetimeType` ∈ {`STATIC` (only changes on full map updates), `DYNAMIC` (changes more frequently than a map version, e.g. real-time traffic), `LIVE` (continuously updated, e.g. PubSub topic).
+- `DataLayerContentType` (subtype) — feature / attribute / geometry / relation / raster.
+- `DataLayerId` — varuint identifier inside a smart layer; `DataLayerName`; `CustomExtensionIdentifier`.
+- `DataLayer` — `{id, name, layer (ModuleExtern), lifetimeInfo, content}` actually carrying the per-layer payload.
+- `DataLayerDefinition` — published by the service ahead of time describing one available layer slot.
+- `DataLayerLifetime` + `DataLayerLifetimeInfo` choice on `DataLayerLifetimeType` + `DynamicDataLifetimeInfo` (refresh rate, valid-from / valid-until).
+- `SmartLayerHeader` — common header that every smart-layer container starts with (smart-layer-type + version metadata).
+- Certification: `CertificationFingerprint` + `CertificationData` for signed map content.
 
-A `SmartLayerFileStore` packages tiles / objects / raster into SQLite for offline use.
+### Smart layer services (`smart.services`)
+
+All smart layer services share two metadata methods:
+
+- `getServiceModuleDefinition()` — returns the smart-layer service's *own* module definition (not the served layers' modules).
+- `getServiceMetadata()` — returns metadata also stored in the registry (geographic coverage, certification, etc.).
+
+Per-service-type RPCs:
+
+| Service | Module extern | Key methods |
+|---|---|---|
+| `SmartLayerTileService` | (`smart.services.SmartLayerTileService`) | `getLayerByTileId(TileId)`, `getLayerDefinition()`, plus version / metadata getters. Containers reference tiles by `PackedTileId`. |
+| `SmartLayerObjectService` | (`smart.services.SmartLayerObjectService`) | Get by type + type-unique ID; container is *not* spatially bounded (a venue, a sign group, a globally-shared icon set). |
+| `SmartLayerPathService` | (`smart.services.SmartLayerPathService`) | Get layered data covering a path geometry — used for path-based horizons. |
+| `SmartLayerPathHorizonService` | (`smart.services.SmartLayerPathHorizonService`) | Horizon variant — used by `vehicle.services.VehicleHorizonService` to pull layered data along an MPP. |
+| `SmartLayerMeshService` | (`smart.services.SmartLayerMeshService`) | Bulk delivery of pre-packaged tile sets (a "mesh" of tiles). |
+| `SmartRasterTileService` | (`smart.services.SmartRasterTileService`) | Raw raster tiles, no smart-layer wrapping. Methods include `getTileImage`, `getImageVersioned` (paired with `getTileMetadata`). |
+
+`smart.stats` defines PubSub topics for network statistics on smart-layer RPCs (latency, success rate, byte counts).
+
+### Smart raster tile types (`smart.types`)
+
+- `RasterTileImageRequest` / `RasterTileImageVersionRequest` — request shapes.
+- `RasterTileInfo` — descriptor with image format, dimensions, pixel encoding.
+- `RasterImage` (subtype) and `RasterImageData` — payload holders.
+- `RasterImageConfigBase64` and `RasterImageConfigExtern` — configuration variants for inlined vs externally-referenced image data.
+- `RasterImageLifetime`.
+
+### Smart layer file store (`smart.filestore`)
+
+Packages smart-layer containers (tiles / objects / raster) into a single SQLite database file for offline use. The schema and indexes are defined as part of the standard so an offline client can mount the file and resolve layers identically to a live server.
+
+### Smart layer mesh (`smart.mesh`)
+
+A `SmartLayerMesh` bundles many `SmartLayerTile`s into a single packaged unit for bulk delivery — used when a client needs many tiles at once and wants to amortize per-tile overhead.
 
 ## Road module
 
@@ -319,6 +521,14 @@ When the transition path leaves the current tile, a `road_transition_geo_path` i
 
 ![Transition geo path with cross-tile U-turn](_sources/nds/road_reference/types_files/road_transition_geo_path_u-turn_example.png)
 
+Generic transition geo path schematic:
+
+![Road transition geo path](_sources/nds/road_reference/types_files/road_transition_geo_path.png)
+
+Transition number — the sequential index of a maneuver inside an intersection, used for unambiguous addressing of paths through complex junctions:
+
+![Transition number](_sources/nds/road_reference/types_files/types-transition-number%281%29.png)
+
 Intersection sectors — angular brackets used to identify which incoming/outgoing road is meant when several roads share an intersection — are computed by `α` / `β` measured from north along the 15-m range from the intersection:
 
 ![Intersection sector / angle](_sources/nds/road_reference/types_files/types-intersection-sector%281%29.png)
@@ -350,17 +560,65 @@ Intersection lane groups — left, a simple urban intersection (one ILG with mul
 
 ![Intersection lane groups](_sources/nds/lane/lanegroups_files/intersection_lane_group%288%29.png)
 
+Two RLGs cut on either side of a tile border with the lane layout staying the same — no BLG required, the connectors match by position:
+
+![Road lane groups at a tile border](_sources/nds/lane/lanegroups_files/road_lane_groups_at_tile_border%288%29.png)
+
+Cutting an RLG near a tile-corner intersection — placement is chosen to avoid creating very short lane groups:
+
+![Road lane group cut near a tile-border corner](_sources/nds/lane/lanegroups_files/road_lane_group_cut_border_corner%288%29.png)
+
+Intersection lane group with staggered stop lines — the ILG is extended to encompass all approaching stop lines so they share one lane-group container:
+
+![Intersection lane group with staggered stop lines](_sources/nds/lane/lanegroups_files/intersection_staggered_stop_lines%288%29.png)
+
 Border lane groups (BLG) appear when the lane layout differs across a tile border. Here a 2-lane RLG in tile A meets a 3-lane RLG in tile B (a lane split happens at the border). The BLG carries two zero-length lanes that map [0]→{45} and [1]→{46,47}:
 
 ![Border lane group at a lane split](_sources/nds/lane/lanegroups_files/border_lane_group%288%29.png)
+
+More BLG examples — multiple variations of how border lane groups connect mismatched lane layouts:
+
+![Border lane group examples](_sources/nds/lane/lanegroups_files/border_lane_group_examples%288%29.png)
+
+Border lane group at an intersection that straddles a tile border — the ILG plus a BLG extend across the border so the adjacent RLG can connect:
+
+![Border lane group at intersection on tile border](_sources/nds/lane/lanegroups_files/border_lane_group_intersection%288%29.png)
+
+Corner case — BLG when an RLG's lane terminates exactly on the tile border:
+
+![Border lane group corner case — terminating lane](_sources/nds/lane/lanegroups_files/border_lane_group_corner_case%288%29.png)
+
+Border lane group with terminator-flagged zero-length lanes (lanes ending in the BLG itself):
+
+![Border lane group — no terminate](_sources/nds/lane/lanegroups_files/border_lane_group_no_terminate%286%29.png)
+
+Index-by-index match between BLG zero-length lanes and the connected lane group on the other side of the border:
+
+![Border lane group match by index](_sources/nds/lane/lanegroups_files/border_lane_group_match_index%285%29.png)
+
+Border + fork lane group combination — when a split happens directly at a tile border, both a fork LG and a border LG are introduced:
+
+![Combined border + fork lane group](_sources/nds/lane/lanegroups_files/border_and_fork_lane_group%287%29.png)
 
 Fork lane groups (FLG) connect lane groups when no real intersection exists — e.g. motorway entries / exits / bifurcations where the lane order can still be preserved:
 
 ![Fork lane group](_sources/nds/lane/lanegroups_files/fork_lane_group%288%29.png)
 
+FLG variants — different shapes of fork lane group depending on the upstream / downstream lane-group types being joined:
+
+![Fork lane group examples](_sources/nds/lane/lanegroups_files/fork_lane_group_examples%288%29.png)
+
 Artificial intersection lane groups (ALG) — used when fine-grained intersection geometry is unavailable; the figure shows straight-through lanes with derived center-lines plus right-turn lanes modeled as zero-length-style logical lanes inside the ALG:
 
 ![Artificial intersection lane group](_sources/nds/lane/lanegroups_files/artificial_intersection_lane_group%285%29.png)
+
+ALG with explicit left-turn maneuvers — the ALG also models left-turn paths derived from the SD network:
+
+![Artificial intersection lane group — left-turn maneuvers](_sources/nds/lane/lanegroups_files/artificial_intersection_lane_group_left_turns%285%29.png)
+
+Aggregating lane groups across three multi-level routing levels — analogous to the road-network aggregation but at lane granularity:
+
+![Lane-group aggregation across three levels](_sources/nds/lane/lanegroups_files/aggregation_lane_groups_3levels%287%29.png)
 
 `LaneGroupConnector(bool onBorder)` lives at the start / end of a lane group:
 
@@ -422,6 +680,22 @@ A typical urban intersection — lanes are stored unordered inside one intersect
 
 ![Lane relations on a typical urban intersection](_sources/nds/lane/lanes_files/lane-relations-urban-intersection%288%29.png)
 
+Forking lanes:
+
+![Lane relations — fork](_sources/nds/lane/lanes_files/lane-relations-fork%288%29.png)
+
+Combined fork + split/merge scenario — note the difference between forking (no prior adjacency) and split/merge (continuing adjacency):
+
+![Lane relations — fork and split/merge combined](_sources/nds/lane/lanes_files/lane-relations-fork-split-merge%288%29.png)
+
+Ranges of lane relations — multiple relations (with overlapping ranges) can apply to the same pair of lanes when relation types differ:
+
+![Lane relation ranges](_sources/nds/lane/lanes_files/lane-relations-ranges%288%29.png)
+
+Boundary-assignment rule — boundaries are assigned to a single lane (left or right), with one documented exception in split / merge situations:
+
+![Lane boundary assignment rule](_sources/nds/lane/lanes_files/lanes_boundary_assignment_rule%288%29.png)
+
 ### Lane boundaries (`lane.boundaries`)
 
 Each lane stores directed references to **boundaries** on its left and right side. Parallel painted lines (e.g. a double-solid line) are stored as **separate** `Boundary` objects, even if a meaning is implied by their combination. Each `Boundary` carries `BoundaryId id`, `BoundaryGeometryReference geometryReference` (separate boundary geometry, ideally one per boundary; sharing one geometry between two parallel boundaries is allowed but loses width info), and `BoundaryElementRange boundaryElementRanges[]`.
@@ -437,6 +711,26 @@ A boundary's geometry is divided into ranges, each pointing at a `BoundaryElemen
 Dashed-marking elements use `BoundaryMarkingDashDetails` to encode whether the dashed range starts / ends with paint or a gap:
 
 ![Dashed boundary start / end markers](_sources/nds/lane/boundaries_files/boundary_dashed_start_end%288%29.png)
+
+One geometry per boundary — the recommended representation: each parallel painted line is its own `Boundary` with its own `BoundaryGeometry`:
+
+![One geometry per boundary](_sources/nds/lane/boundaries_files/boundaries_geometry-per-boundary%287%29.png)
+
+Sharing one geometry between two parallel boundaries — allowed but loses inter-line distance information:
+
+![Single geometry shared by parallel boundaries](_sources/nds/lane/boundaries_files/boundaries_one-geometry-for-all-boundaries%287%29.png)
+
+Boundary sets — when a boundary geometry is unavailable, boundary elements map directly to the lane center-line via `BoundarySet`:
+
+![Boundary sets](_sources/nds/lane/boundaries_files/boundary_sets%288%29.png)
+
+Boundary sets without geometries — degenerate variant where only the per-range boundary-element classification is known:
+
+![Boundary sets without geometries](_sources/nds/lane/boundaries_files/boundary_sets_no_geometries%288%29.png)
+
+Worked example for determining the end of a boundary set:
+
+![Boundary sets — determine end example](_sources/nds/lane/examples_files/boundary_sets_determine_end_example%288%29.png)
 
 A `BoundaryElement` is reused via `BoundaryElementId` and selected by `BoundaryElementType`:
 
@@ -500,6 +794,22 @@ A `RoadSurfaceLaneGroupRelation` ties one lane group + an optional list of lanes
 | `lane.layer.LaneRoadSurfaceRelationLayer` | Attribute-map of relations from road surfaces to lane groups / lanes |
 | `lane.layer.MatchedLaneGroupPathLayer` | Matched lane group references — used together with a LaneLayer |
 
+### Lane road-surface relations (`lane.relations`)
+
+`RoadSurfaceRelationAttributeType` ∈ {`ROAD_SURFACE_VISIBILITY`, `CORE`} — when set to `CORE`, the value is one of the Core attribute properties; `ROAD_SURFACE_VISIBILITY` carries a per-surface visibility flag for night / fog scenarios.
+
+### Lane PubSub topics (`lane.topics`)
+
+Used by horizon-style services that stream lane data along a path:
+
+| Topic | Wire path | Payload |
+|---|---|---|
+| `LaneGroupsOnPathTopic` | `nds/vehicle/+/path/+/lane/connectivity` | Lane groups and their connectivity along the path |
+| `LaneGeometryOnPathTopic` | `nds/vehicle/+/path/+/lane/geometry` | Lane center-line geometries along the path |
+| `LaneBoundaryGeometryOnPathTopic` | `nds/vehicle/+/path/+/lane/geometry/boundary` | Lane boundary geometries along the path |
+
+Aggregated as `pubsub LaneTopicCollection`.
+
 ### Lane reference (`lane.reference.types`)
 
 - Identifiers: `LaneId` (Var4ByteId), `LaneGroupId`, `RoadSurfaceId`, `BoundaryId`, `BoundaryGeometryId`.
@@ -516,6 +826,22 @@ A `RoadSurfaceLaneGroupRelation` ties one lane group + an optional list of lanes
 A `LaneGroupTransitionPath` describes a path through multiple lane groups (here: RLG 1 → ILG 1 → RLG 3, with options inside the ILG):
 
 ![Lane group transition path](_sources/nds/lane_reference/types_files/lane_group_transition_path%281%29.png)
+
+Partial validity on a lane group — the validity range covers only some lanes (others are `LaneValidityType.NONE`):
+
+![Lane reference — partial validity](_sources/nds/lane_reference/types_files/lane-ref-partial-validity.png)
+
+Lane group transition geo path — when the transition leaves the current tile, a path geometry replaces direct lane-group references for the missing portion:
+
+![Lane group transition geo path](_sources/nds/lane_reference/types_files/lane_group_transition_geo_path%281%29.png)
+
+Artificial-lane-group variant of a transition geo path:
+
+![Artificial lane-group transition geo path](_sources/nds/lane_reference/types_files/artificial_lane_group_transition_geo_path%281%29.png)
+
+Lane-group location segments — sequence of lane-group references describing a path:
+
+![Lane-group location segments](_sources/nds/lane_reference/types_files/reference-lane-group-location-segments%281%29.png)
 
 ## Reference modules — validity model
 
@@ -581,6 +907,14 @@ A subset of road / lane characteristics applicable to display lines (when displa
 - `MobileNetworkCoverage` ∈ {`NONE`, `VERY_BAD`, `BAD`, `MEDIUM`, `GOOD`, `VERY_GOOD`, `EXCELLENT`}; `MobileCarrier` (MCC + MNC + name); `MobileCommunicationStandards` bitmask ∈ {`GSM_2G`, `UMTS_3G`, `LTE_4G`, `NR_5G`}.
 - `MetricRoadWidth`, `MetricLaneWidth` (cm). `NARROW_ROAD = 0` as a constant for "narrow but unknown width".
 
+Overlapping `ROAD_TYPE` ranges across a bridge — illustrates how multiple road characters (e.g. `BRIDGE` + `URBAN`) coexist on the same road segment:
+
+![Overlapping ROAD_TYPE ranges — bridge](_sources/nds/characteristics/attributes_files/characteristics-overlap-road-types-bridge%289%29.png)
+
+Overlapping `ROAD_TYPE` ranges at a city limit — `INSIDE_CITY_LIMITS` toggles at the boundary while other characters remain valid:
+
+![Overlapping ROAD_TYPE ranges — city limit](_sources/nds/characteristics/attributes_files/characteristics-overlap-road-types-city-limit%289%29.png)
+
 A multi-digitized road network — each direction is digitized separately, and `MULTI_DIGITIZED_ROAD_REFERENCE` (orange arrows) cross-links incoming roads at intersections to their counterparts so guidance can avoid emitting U-turn instructions:
 
 ![Multi-digitized roads](_sources/nds/characteristics/types_files/multi-digitized-roads%289%29.png)
@@ -588,6 +922,66 @@ A multi-digitized road network — each direction is digitized separately, and `
 `STANDARD_INTERSECTION` complex intersection — left, an intersection of multi-digitized roads; right, a roundabout. The blue marked roads are part of the same complex intersection cluster:
 
 ![Standard complex intersection examples](_sources/nds/characteristics/types_files/characteristics-standard-complex-intersection%289%29.png)
+
+`CONTROLLED_ACCESS_INTERSECTION` — interchange between motorways using grade separation. The marked roads form one controlled-access cluster:
+
+![Controlled-access intersection](_sources/nds/characteristics/types_files/characteristics-controlled-access-intersection%289%29.png)
+
+`COMBINED_INTERSECTION` — both a standard complex intersection and a controlled-access intersection at the same location, allowing both detailed and overview-level guidance:
+
+![Combined complex intersection](_sources/nds/characteristics/types_files/characteristics-combined-intersection%289%29.png)
+
+Multi-digitized roads represented as lane groups — the lane-level analog of the multi-digitized-road reference:
+
+![Multi-digitized lane groups](_sources/nds/characteristics/types_files/multi-digitized-lane-groups%288%29.png)
+
+Stop-line attribute on a lane:
+
+![Stop line](_sources/nds/characteristics/types_files/characteristics_stop_line%288%29.jpg)
+
+Yield lines at an intersection:
+
+![Intersection yield lines](_sources/nds/characteristics/types_files/intersection_yield_lines%288%29.png)
+
+`DIVIDER_TYPE` applied to individual lanes inside a lane group:
+
+![Divider type — lane-group individual](_sources/nds/characteristics/types_files/characteristics_divider_type_lane_group_individual%283%29.png)
+
+`LANE_WIDTH_STATE.NOT_FULLY_FORMED` — lane forming or merging, narrower than full lane width:
+
+![Lane width state — forming](_sources/nds/characteristics/types_files/characteristics_lane_width_state_forming%287%29.png)
+
+Road location assigned to a complete road:
+
+![Road location assignment to a road](_sources/nds/characteristics/types_files/characteristics_road-location-assignment-road%283%29.png)
+
+Road location assigned to a complete lane group:
+
+![Road location assigned to a lane group](_sources/nds/characteristics/types_files/characteristics_road-location-lane-group%283%29.png)
+
+Road location assigned to individual lanes (with mixed digitization directions):
+
+![Road location assigned to individual lanes](_sources/nds/characteristics/types_files/characteristics_road-location-lanes%283%29.png)
+
+Road location spanning multiple features — one location ID applied to a chain of features:
+
+![Road location spanning multiple features](_sources/nds/characteristics/types_files/characteristics_road-location-multiple-features%283%29.png)
+
+Surface anomaly — `DEPRESSION` (pothole / dip):
+
+![Surface anomaly — depression](_sources/nds/characteristics/types_files/surface_anomaly_depression%281%29.png)
+
+Surface anomaly — `STEP_UP` / `STEP_DOWN` (level change in road surface):
+
+![Surface anomaly — step up / down](_sources/nds/characteristics/types_files/surface_anomaly_step_up_down%281%29.png)
+
+Toll roads — `ROAD_TYPE = TOLL_ROAD` ranges combined with `STATION` position attributes:
+
+![Toll roads](_sources/nds/characteristics/types_files/characteristics-toll-roads%281%29.png)
+
+Toll station modeled at lane level — per-booth `STATION` attributes inside each lane:
+
+![Toll station — lane-based modeling](_sources/nds/characteristics/types_files/characteristics-toll-station-lane-based%281%29.png)
 
 `LANE_WIDTH_STATE` overlap example — a normal lane partially overlaps with a narrower bicycle lane below it (`OVERLAP_RIGHT` on the normal lane, `OVERLAP_LEFT` on the bicycle lane):
 
@@ -650,6 +1044,26 @@ ADAS attribute interpolation — discrete (zero-order step), linear (first-order
 
 ![ADAS interpolation modes](_sources/nds/adas/attributes_files/adas_interpolation%281%29.png)
 
+Curvature on connected lanes — the curvature attribute is mapped onto the lane center-line continuously across lane connections:
+
+![Curvature on connected lanes](_sources/nds/adas/examples_files/adas_curvature_connected_lanes.png)
+
+Curvature inside an intersection — example 1 (straight maneuver through a four-way):
+
+![ADAS curvature in intersection example 1](_sources/nds/adas/examples_files/adas_curvature_intersections_ex1%281%29.png)
+
+Example 2 — turning maneuver:
+
+![ADAS curvature in intersection example 2](_sources/nds/adas/examples_files/adas_curvature_intersections_ex2%281%29.png)
+
+Example 3 — multi-lane intersection:
+
+![ADAS curvature in intersection example 3](_sources/nds/adas/examples_files/adas_curvature_intersections_ex3%281%29.png)
+
+Curvature profile of a road segment A → B (continuous decoded value vs along-track distance):
+
+![ADAS curvature profile A→B](_sources/nds/adas/examples_files/adas_curvature_profile_AB_ex1%281%29.png)
+
 ### ADAS attribute properties (`adas.properties`)
 
 `AdasPropertyType` ∈ {`ADAS_ACCURACY`, `CLOTHOID_META_DATA`, `GRADIENT_META_DATA`, `CORE`} where `CORE` defers to the Core property set. `AdasAccuracy` ∈ {`UNKNOWN`, `LOW` (DGPS-class), `MIDDLE`, `HIGH` (IMU-class)}. `ClothoidMetaData` and `GradientMetaData` carry `DegreeOfFreedom` (number of points minus 1 used for fitting) and `StandardDeviation` (uint8 in 4-cm units; 0–1020 cm). The two cannot be combined with a separate `AdasAccuracy` property — they already include accuracy info.
@@ -688,15 +1102,35 @@ Same as road range, plus `LANE_RIGHT_OF_WAY_REGULATION`, `LANE_TRAFFIC_PRIORITY`
 
 ### Rule-related types
 
-- Speed limits: `SpeedLimitKmh`, `SpeedLimitMph`, `MinimumSpeedKmh/Mph`, `AdvisorySpeedLimitKmh/Mph`, `MaxCruiseControlSpeedKmh/Mph`. The portal documents an evaluation-order rule for combined region + range speed limits.
-- `TrafficZone`, `TrafficZoneGeofencedAreaDetails`, `TrafficEnforcementZone`.
-- `AdrTunnelCategory` — ADR (Accord Dangereux Routier) hazardous-goods tunnel categories.
-- `LicensePlateRestriction` + `LicensePlateRestrictionType` + `LicensePlateRestrictionRule` + `LicensePlateDigitRuleType` — license-plate-based restrictions (e.g. odd-day / even-day, last-digit zoning).
-- `RoadworksType` + `Roadworks` subtype.
-- `TurnOnRedAllowed` (uint flag).
-- `PreferredUTurn`, `ProhibitedUTurn`, `ProhibitedTransition`, `OvertakingProhibition`, `ProhibitedParking`, `ProhibitedStopping`, `DontStopZone`, `SeasonalClosed`, `TrafficManaged`, `NonDefaultDrivingSide`, `RequiresTollRegistration`.
-- `RegionValidity`, `RegionValidityAttribute`, `RegionValidityType` for assigning region rules to a polygon / country / sub-country region.
-- `IsoDetails` — ISO 3166 administrative metadata.
+- Speed limits: `SpeedLimitKmh`, `SpeedLimitMph`, `MinimumSpeedKmh/Mph`, `AdvisorySpeedLimitKmh/Mph`, `MaxCruiseControlSpeedKmh/Mph`. Region-level admin variants (`AdminSpeedLimitKmh/Mph`, `AdminSpeedLimitHardLimit`, `AdminSpeedLimitHardLimitOverride`) carry the country-default. Evaluation order is documented as: range attribute > region admin > region admin hard-limit override > region admin hard limit.
+- `RegularMarkingType` ∈ {`DASHED_LINE`, `SOLID_LINE`} — used by `RegularLaneMarking` inside region driving rules.
+- `DrivingRulesContent` (bitmask) — flags for which sub-rules are present in a `RegionDrivingRules` value: `EmergencyRules`, `SolidLineCrossingRules`, `RoadSideParkingRules`, `LaneMergeRules`.
+- `RightOfWayType` ∈ {`NO_SIGN`, `RIGHT_OF_WAY`, `GIVE_WAY`, `STOP_GIVE_WAY`, `ALL_WAY_STOP`}.
+- `LaneRightOfWayRegulation` and `LaneTrafficPriority` describe lane-level priority inside intersection lane groups.
+- `LaneTrafficPriorityReason` ∈ {`UNPROTECTED_GREEN`, `TRAFFIC_RULE`, `OPPOSING_LEFT_TURN`}.
+- `TrafficZone` ∈ {`OTHER`, `ENVIRONMENT_ZONE`, `TOLL_ZONE`, `LIVING_STREET`, `SPEED_LIMIT_ZONE`, `SCHOOL_ZONE`, `LOW_EMISSION_ZONE`, `CONGESTION_ZONE`, `AUTONOMOUS_DRIVING_ZONE`, `NON_AUTONOMOUS_DRIVING_ZONE`, `RESIDENTIAL_AREA`, `GATED_AREA`, `CYCLIST_ROAD`, `RESTRICTED_PARKING_ZONE`, `NO_STOPPING_ZONE`, `NO_BOUNDARY_MARKINGS_ZONE`, `PORT_AREA`, `AIRPORT_AREA`, `INDUSTRIAL_ZONE`, `FREIGHT_DISTRIBUTION_CENTER`, `GEOFENCED_AREA`, `SHARED_SPACE`}. `TrafficZoneGeofencedAreaDetails` carries operator-specific details for `GEOFENCED_AREA`.
+- `TrafficEnforcementZone` carries the enforcement-camera zone type plus details.
+- `AdrTunnelCategory` ∈ {`A`, `B`, `C`, `D`, `E`} — ADR (Accord Dangereux Routier) hazardous-goods tunnel categories.
+- `LicensePlateRestrictionType` ∈ {`AREA`, `ROAD`}. `LicensePlateDigitRuleType` ∈ {`ODD_NUMBER`, `EVEN_NUMBER`, `SPECIAL_DIGIT`}. `LicensePlateRestrictionRule` carries the actual digit/letter pattern.
+- `RoadworksType` ∈ {`LONG_TERM_ROADWORKS`, `CONSTRUCTION_WORK`, `BRIDGE_MAINTENANCE_WORK`, `RESURFACING_WORK`, `MAJOR_ROADWORKS`, `MAINTENANCE_ROADWORKS`, `ROADWORKS_SINGLE_LINE_TRAFFIC_ALTERNATE_DIRECTIONS`, …}.
+- `SignalPosition` (bitmask) ∈ {`LEFT`, `RIGHT`, `OVERHEAD`, `ROAD_SURFACE`} — describes where a traffic light or sign is positioned relative to the road.
+- `SystemOfMeasurement` ∈ {`METRIC`, `IMPERIAL`} (region attribute).
+- `TurnOnRedAllowed` — uint flag.
+- `PreferredUTurn`, `ProhibitedUTurn`, `ProhibitedTransition`, `OvertakingProhibition`, `ProhibitedParking`, `ProhibitedStopping`, `DontStopZone`, `SeasonalClosed`, `TrafficManaged`, `NonDefaultDrivingSide`, `RequiresTollRegistration`, `RightHandTraffic` (region flag), `WinterSeason`, `WinterTiresRequired`, `FireExtinguisherRequired`, `TowRopeRequired`, `WarningTriangleRequired`, `FirstAidKitRequired`, `SafetyVestsRequired`, `BreathalizerRequired`, `DaytimeRunningLight`, `BloodAlcoholContentLimit`, `TollVignetteInfo`, `RegionCurrencies`.
+- `RegionValidityType` ∈ {`NUM_LANES`, `MIN_LANES`, `PAVED`, `TRAFFIC_ZONE`, `PRIORITY_ROAD_CLASS`, `BEGINNER`, `NO_MARKINGS`, `ROAD_MINIMUM_WIDTH`, `ROAD_MAXIMUM_WIDTH`, `HAS_STREET_LIGHTS`, `SHARED_ROAD_SURFACE_WITH_PEDESTRIANS`, `IN_BUSINESS_DISTRICT`, `MAX_LANES`, `SINGLE_LANE_BOTH_DIRECTIONS`, `NO_PEDESTRIAN_CROSSINGS`, `IS_PRIORITY_ROAD`} — refines a region rule to apply only to features matching the validity predicate (e.g. "this rule applies only to roads with ≥ 2 lanes").
+- `RegionValidity`, `RegionValidityAttribute`, `RegionValidityValue` choice — assignment of region rules to a polygon / country / sub-country region.
+- `IsoDetails` — ISO 3166 administrative metadata (country + sub-country + revision).
+- `TimeZone`, `TimeZoneName`, `TimeZoneConfiguration`, `DayLightSavingTime` — time-zone metadata for region rules.
+- `VehicleLightConditions` — required headlight configuration for a region.
+- `OfficialLanguages` — region-level list of official languages (drives default name selection).
+- `EmergencyRules`, `SolidLineCrossingRules`, `RoadSideParkingRules`, `LaneMergeRules` — packed sub-rules embedded in `RegionDrivingRules`.
+- `SupplementaryWarningSignText` — free-form text for a supplementary warning sign plate.
+- `MovableWarningSign` — flag for non-permanent (movable) warning signs.
+- `TrafficLightsLongterm` — flag distinguishing permanent traffic lights from temporary ones.
+
+`DrivingAutomationClearance` ∈ {`PROHIBITED`, `ALLOWED`} — the simple binary value of an ODD-management attribute. Detail is provided through paired properties: `DrivingAutomationSystem` (the function being cleared), `DrivingAutomationReason` (why), `DrivingAutomationTraceabilityId` (audit trail), `DrivingAutomationSystemConstraints` (per-clearance speed / vehicle / weather limits).
+
+`AutomatedDrivingClearance` (deprecated, predecessor to `DrivingAutomationClearance`).
 
 ### Traffic lights (in Rules module)
 
@@ -717,7 +1151,19 @@ Traffic-light layout examples — left: a vertical 3-lens face (red / amber / gr
 
 ![Traffic light inlay types catalog](_sources/nds/rules/types_files/traffic_light_inlays%283%29.png)
 
-Other traffic-light usage types are illustrated by reference photos in [`_sources/nds/rules/types_files/`](_sources/nds/rules/types_files/): [TrafficLight-Intersection(3).jpg](_sources/nds/rules/types_files/TrafficLight-Intersection%283%29.jpg), [TrafficLight-LaneControl(3).jpg](_sources/nds/rules/types_files/TrafficLight-LaneControl%283%29.jpg), [TrafficLight-RecommendedSpeedSign(3).jpg](_sources/nds/rules/types_files/TrafficLight-RecommendedSpeedSign%283%29.jpg).
+Traffic-light usage types — reference photos:
+
+- Intersection: ![](_sources/nds/rules/types_files/TrafficLight-Intersection%283%29.jpg)
+- Lane-control: ![](_sources/nds/rules/types_files/TrafficLight-LaneControl%283%29.jpg)
+- Recommended-speed sign: ![](_sources/nds/rules/types_files/TrafficLight-RecommendedSpeedSign%283%29.jpg)
+
+Center marking on a road — `RegularLaneMarking` reference photo:
+
+![Road center marking](_sources/nds/rules/types_files/road-center-marking%281%29.jpg)
+
+Road median with physical divider — reference photo:
+
+![Road median with physical divider](_sources/nds/rules/types_files/road-median-physical-divider%281%29.jpeg)
 
 ### Driving automation clearance (ODD management)
 
@@ -741,10 +1187,13 @@ Traffic information is real-time / dynamic (in contrast to characteristics, whic
 
 - `TrafficEvent` — `TrafficEventReason`, expected duration in seconds, plus `TrafficEventAdvice` and globally-unique `TrafficEventId` / `TrafficEventUuid` / `TrafficEventIdString` properties.
 - `TrafficEventReason` is a large enum covering causes such as `TRAFFIC_CONGESTION`, `ACCIDENT`, `ROADWORKS`, `NARROW_LANES`, `IMPASSIBILITY`, `SLIPPERY_ROAD`, `AQUAPLANING`, `FIRE`, `HAZARDOUS_DRIVING_CONDITIONS`, `OBJECTS_ON_THE_ROAD`, `ANIMALS_ON_ROADWAY`, `PEOPLE_ON_ROADWAY`, `BROKEN_DOWN_VEHICLES`, `VEHICLE_ON_WRONG_CARRIAGE_WAY_GHOSTDRIVER`, `RESCUE_RECOVERY_IN_PROGRESS`, `REGULATORY_MEASURE`, `EXTREME_WEATHER_CONDITIONS`, `VISIBILITY_REDUCED`, `PRECIPITATION`, `RECKLESS_PERSONS`, `OVERHEIGHT_WARNING_SYSTEM_TRIGGERED`, `TRAFFIC_REGULATIONS_CHANGED`, `MAJOR_EVENT`, `SERVICE_NOT_OPERATING`, `SERVICE_NOT_USABLE`, `SLOW_MOVING_VEHICLES`, `DANGEROUS_END_OF_QUEUE`, `RISK_OF_FIRE`, `TIME_DELAY`, `POLICE_CHECKPOINT`, `MALFUNCTIONING_ROADSIDE_EQUIPMENT`, `SERIOUS_ACCIDENT`, `EARLIER_ACCIDENT`, `ACCIDENT_REPORTED`, `ACCIDENT_INVESTIGATION_WORK`, `MULTI_VEHICLE_ACCIDENT`, `ACCIDENT_INVOLVING_LORRY`, `LONG_TERM_ROADWORKS`, `CONSTRUCTION_WORK`, `BRIDGE_MAINTENANCE_WORK`, `RESURFACING_WORK`, `MAJOR_ROADWORKS`, `ROADWORKS_DURING_NIGHT`, `ROADWORKS_SINGLE_LINE_TRAFFIC_ALTERNATE_DIRECTIONS`, `FLOODING`, `SNOW_ON_ROAD`, `ICE_ON_ROAD`, `BLACK_ICE_ON_ROAD`, `GRASS_FIRE`, `FOREST_FIRE`, `OVERTURNED_VEHICLE`, `BROKEN_DOWN_LORRY`, `VEHICLE_SPUN_AROUND`, `VEHICLE_ON_FIRE`, `GUSTY_WINDS`, `STRONG_WINDS`, `THUNDERSTORM`, `VISIBILITY_REDUCED_BY_FOG`, `VISIBILITY_REDUCED_BY_LOW_SUN_GLARE`, `SNOW`, `RAIN`, `HAIL`, `SPORTS_EVENT`, `TRAFFIC_CONTROL_SIGNALS_NOT_WORKING`, `TRAFFIC_CONTROL_SIGNALS_WORKING_INCORRECTLY`, `CLOSURE`, `UNKNOWN`.
-- `TrafficEventAdvice` — recommended advice for the driver.
-- `TrafficFlow` (deprecated) ∈ {`JAM`, …}; `TrafficFlow2`, `TrafficFlowTendency` are the current variants.
-- `CurrentRoadCondition` — current road surface state.
-- `ParkingAvailability` — current parking-spot availability.
+- `TrafficEventAdvice` ∈ {`GIVE_WAY_TO_VEHICLE_FROM_BEHIND` (vehicles requested to form an emergency corridor), …}.
+- `TrafficFlow` (deprecated) ∈ {`JAM`, `QUEUEING_TRAFFIC`, `SLOW_TRAFFIC`, `TRAFFIC_LIGHTER_THAN_NORMAL`, `FREE_FLOW`, `HEAVY_TRAFFIC`, `TRAFFIC_HEAVIER_THAN_NORMAL`, `TRAFFIC_BUILDING_UP`}.
+- `TrafficFlow2` (current) ∈ {`UNKNOWN`, `FREE_TRAFFIC`, `HEAVY_TRAFFIC`, `SLOW_TRAFFIC`, `QUEUING_TRAFFIC`, `STATIONARY_TRAFFIC`, `NO_TRAFFIC_FLOW`}.
+- `TrafficFlowTendency` ∈ {`UNKNOWN`, `CONSTANT`, `RAPIDLY_INCREASING`, `RAPIDLY_DECREASING`, `MODERATELY_INCREASING`, `MODERATELY_DECREASING`, `SLIGHTLY_INCREASING`, `SLIGHTLY_DECREASING`} — direction-of-change indicator paired with a `TrafficFlow2` value.
+- `CurrentRoadCondition` (subtype `Flag`) — flag carrying *that* a current road condition exists; the actual condition (weather / surface / visibility) is provided through the attribute's condition list using `WeatherCondition`.
+- `ParkingAvailability` (subtype `bool`) — `true` if on-street parking is available on the road / lane side, `false` if all spots are occupied.
+- `TrafficEventId` (`varuint32`), `TrafficEventUuid` (RFC 4122), `TrafficEventIdString` — three identifier shapes for cross-tile / cross-feed event correlation.
 
 ## Routing and Routing-Data modules
 
@@ -783,7 +1232,11 @@ A route segment can carry detailed attributes (delay, traffic enforcement camera
 
 `RoutingLaneTransitionAttributeType` ∈ {`SPECIAL_TRANSITION_CODE`, `CONSUMPTION_SPEED_VARIATION`, `TRANSITION_DURATION`, `TRANSITION_ANGLE`}. Transition angles describe the angle between the start of the first lane and the end of the last lane of an intersection lane group; only stored for those transitions where it differs from the default.
 
-`TouristRouteType` ∈ {`SCENIC`, `NATIONAL`, `REGIONAL`, `NATURAL`, …} (used for the `TOURIST_ROUTE_TYPE` attribute).
+`TouristRouteType` ∈ {`SCENIC`, `NATIONAL`, `REGIONAL`, `NATURAL`, `CULTURAL_HISTORIC`} — used for the `TOURIST_ROUTE_TYPE` attribute.
+
+`PluralJunction` (in `routingdata.types`) ∈ {`INTERSECTION_INTERNAL`, `MANEUVER`, `INDESCRIBABLE`, `MAGIC_ROUNDABOUT`}.
+
+`SpecialTransitionCode` ∈ {`BEAR`, `BEAR_AT_EXIT`, `BEAR_STRAIGHT`, `ALONG_MAIN_ROAD`, `NO_ADVICE`}.
 
 **Eco routing**: rules require eco attributes to depend on infrastructure only (not vehicle-specific). Consumption Speed Curve (CSC) is one of the eco-routing primitives the module documents.
 
@@ -797,6 +1250,10 @@ Magic-roundabout topology — a ring of small roundabouts connected by `MAGIC_RO
 
 ![Magic roundabout — plural junction](_sources/nds/routingdata/types_files/magic_roundabout%281%29.png)
 
+`SpecialTransitionCode.BEAR` example — a slight-bear maneuver that should not be announced as a turn:
+
+![Special transition code example](_sources/nds/routingdata/types_files/special_transition_code_example%281%29.png)
+
 ## Drive-Path module
 
 Drive paths are distinct from roads / lanes: they describe **planned vehicle paths** (typically derived from fleet data) that an autonomous-driving function may follow. A drive path has its own ID space and geometry, and can be related to ranges on roads or lanes via attribute maps.
@@ -809,7 +1266,19 @@ A two-lane bidirectional road carries two separate drive paths (one per directio
 
 A `CONFIDENCE` attribute (drive-path-specific 0–100%) cannot be combined with the Core `ATTRIBUTE_CONFIDENCE` property and must be assigned to the complete drive path.
 
-Relations: `DrivePathRoadRangeRelationType.DRIVE_PATH` and `DrivePathLaneRangeRelationType.DRIVE_PATH` link a drive-path ID to a range on a road / lane. `DrivePathValidityType` ∈ {`COMPLETE`, `POSITION`, `GEOMETRY`, `GEOMETRY_OFFSET`, …}.
+Relations: `DrivePathRoadRangeRelationType.DRIVE_PATH` and `DrivePathLaneRangeRelationType.DRIVE_PATH` link a drive-path ID to a range on a road / lane. `DrivePathValidityType` ∈ {`COMPLETE`, `POSITION`, `GEOMETRY`, `GEOMETRY_OFFSET`, `PERCENTAGE`}.
+
+#### Drive-path geometry / validity references
+
+- `DrivePathId` (Var4ByteId) — tile-unique drive-path identifier.
+- `DrivePathRangeValidity` + `DrivePathRangeChoice`, `DrivePathPositionValidity` + `DrivePathPositionChoice` — validity wrappers that mirror the road-reference / lane-reference pattern.
+- Position / range subtypes: `DrivePathGeometryPosition`, `DrivePathGeometryRange`, `DrivePathGeometryOffsetPosition`, `DrivePathGeometryOffsetRange`, `DrivePathPercentagePosition`, `DrivePathPercentageRange`, `PercentageIndication`.
+
+#### Drive-path payload structures
+
+- **Driving speed** (used for the `DRIVING_SPEED` and `DRIVING_SPEED_PATH` attributes) — `DrivingSpeedPath`, `DrivingSpeedDrivePath`, `DrivingSpeedPointList { DrivingSpeedPoint points[]; }`. A `DrivingSpeedPoint` pairs a position on the drive path with a target driving speed.
+- **Curvature** (`DRIVE_PATH_CURVATURE`, ADASIS v2 compatible) — `DrivePathCurvaturePoint`, `DrivePathCurvaturePointList`, `DrivePathCurvature` subtype encoded the same way as the `Curvature` subtype in `adas.types`.
+- **Other subtypes** — `StoppingLocation` (flag for "vehicles stop here"), `ConditionalUsage` (flag for "use only under conditions in attribute conditions list"), `DrivePathConfidence` (uint8 0–100).
 
 ## POI module
 
@@ -849,6 +1318,41 @@ EV charging-station component model — an EV charging station POI contains term
 - **Gastronomy / accommodation** — `RestAreaServiceAvailability` bitmask, `Facilities` bitmask, `AvailableSportiveActivities`, `FloorNumber`, `NumberOfRoomsEnSuite`, `FoodType`, `DietAvailability` bitmask, `Cuisine` enum.
 - **Other**: `StarRating`, `ParkingFacilitiesSizeClass`, `ParkingFacilitiesSize`, `NumFreeParkingSpots`, `AccessibilityAids` bitmask, `PlaceOfWorshipType`, `AvailabilityUrl`, `MultimediaResourceReference`, `Open24Hrs`, `OpeningHrs`, `InVicinity`, `PrivateAccess`, `NationalImportance`, `MajorImportance`, `RestaurantFacilitiesAvailable`, `ImportanceLevel`, `AirportMilitary`, `ParkAndRideFacility`, `RelevanceRadius`.
 
+#### POI enum bodies
+
+- `PoiRelationType` ∈ {`PART` (this POI is a part of the related POI), `ACCESS` (related POI is the access point), `ACTIVATION` (related POI is the activation point), `LOGICAL_ACCESS`, `GUIDANCE_POINT`, `CONNECTED`, `PREFERRED`}.
+- `AccessPointType` ∈ {`ENTRY`, `EXIT`, `BOTH`}.
+- `AccessPointMethod` ∈ {`STAIRS`, `ESCALATOR`, `ELEVATOR`}.
+- `AccessPointLevel` ∈ {`ABOVE_STREET_LEVEL`, `BELOW_STREET_LEVEL`, `AT_STREET_LEVEL`}.
+- `LogicalAccessPointType` ∈ {`SERVICE`, `CONTROLLED_ACCESS_EXIT`, `SERVICE_AREA`, `PARKING_AREA`, `SMART_IC`}.
+- `NameStringUsageType` ∈ {`DEFAULT_OFFICIAL_NAME`, `OFFICIAL_NAME`, `PREFERRED_ALTERNATE_NAME`, `ALTERNATE_NAME`} — used for category names. `NameStringRelationType` covers `SYNONYM`, `TRANSLITERATION`, `EXONYM`, `ALTERNATE_SPELLING`, `ABBREVIATION`, `BASE_NAME`, `FIRST_LETTER_INPUT`.
+- `PriceRange` ∈ {`MODERATE`, `REGULAR`, `EXPENSIVE`}.
+- `AirportEntranceType` ∈ {`MAIN`, `TERMINAL`, `BOTH`}.
+- `AirportServiceAvailability` (bitmask) ∈ {`COMMERCIAL`, `GENERAL_AVIATION`, `DOMESTIC_FLIGHTS`, `INTERNATIONAL_FLIGHTS`}.
+- `DepartureArrivalService` ∈ {`DEPARTURE`, `ARRIVAL`}.
+- `TransitType` ∈ {`BUS`, `RAIL`, `BOTH`}.
+- `AdBlueAvailability` (bitmask) ∈ {`VIA_CAN`, `VIA_PUMP`}.
+- `HydrogenPressureAvailability` (multi-value enum covering 350 bar / 700 bar / `BOTH`).
+- `CarDealerType` ∈ {`SALES_FACILITY`, `REPAIR_FACILITY`, `BOTH`}.
+- `StarRating` ∈ {`RATING_1_STAR`, `RATING_2_STAR`, `RATING_3_STAR`, `RATING_4_STAR`, `RATING_5_STAR`, …}.
+- `ParkingFacilitiesSizeClass` ∈ {`NONE`, `UNKNOWN`, plus tiered size classes}.
+- `AccessibilityAids` (bitmask) ∈ {`AIDS_FOR_DISABLED`, `AIDS_FOR_WHEELCHAIR`, `AIDS_FOR_HEARING`, `AIDS_FOR_VISION`, `AIDS_FOR_WALK`, `AIDS_FOR_NON_SWIMMER`}.
+- `PlaceOfWorshipType` ∈ {`OTHER`, `SYNAGOGUE`, `CHURCH`, `MOSQUE`, `TEMPLE`, `MONASTERY`}.
+- `RestAreaServiceAvailability` (bitmask, deprecated — superseded by `Facilities`) ∈ {`REST_ROOM`, `PARKING`, `MOTORWAY_SERVICE`, `OTHER_SERVICE`}.
+- `Facilities` (bitmask) ∈ {`ATM`, `CAMPING_AREA`, `CARAVAN_PARK`, `CAR_WASH`, `CHEMICAL_TOILET_DISPOSAL`, `DRINKING_WATER`, `DUMP_STATION`, `EMERGENCY_PHONE`, `EV_CHARGING_STATION`, `FIRE_PIT`, `FIRST_AID`, `HAZMAT_ALLOWED`, `HOTEL_OR_MOTEL`, `KIOSK`, `LAUNDRY`, `PARKING`, `PETROL_STATION`, `PICNIC_AREA`, `PLACE_OF_WORSHIP`, `PLAYGROUND`, `PUBLIC_PHONE`, `REFRESHMENTS`, `REFRIGERATED_VEHICLE_POWER_SUPPLY`, `REPAIR_FACILITY`, `RESERVABLE_TRUCK_STOP`, `RESTAURANT`, `SECURED_TRUCK_STOP`, `SHOWERS`, `TRUCK_WASH`, `PUBLIC_RESTROOM`, `WHEELCHAIR_ACCESS`, `ACCESSIBLE_PUBLIC_RESTROOM`, `WASTE_DISPOSAL`, `WIFI`}.
+- `DietAvailability` (bitmask) ∈ {`PESCETARIAN`, `VEGETARIAN`, `LACTO_VEGETARIAN`, `OVO_VEGETARIAN`, `VEGAN`, `FRUITARIAN`, `RAW`, `GLUTEN_FREE`, `DAIRY_FREE`, `LACTOSE_FREE`, `DIABETES`, `HALAL`, `KOSHER`}.
+- `Cuisine` — large enum (~80 members) including `OTHER`, `CUSTOM`, `AFGHAN`, `AFRICAN`, `AMERICAN`, `ARAB`, `ARGENTINIAN`, `ASIAN`, `AUSTRALIAN`, `BAIANA`, `BALKAN`, `BASQUE`, `BELARUSIAN`, `BOLIVIAN`, `BRAZILIAN`, `CANTONESE`, `CARIBBEAN`, `CHINESE`, `CROATIAN`, `CZECH`, `DANISH`, `FILIPINO`, `FRENCH`, `GAUCHO`, `GEORGIAN`, `GERMAN`, `GREEK`, `HAWAIIAN`, `HUNGARIAN`, `INDIAN`, `INDONESIAN`, `INTERNATIONAL`, `IRANIAN`, `ITALIAN`, `JAPANESE`, `JEWISH`, `KOREAN`, `LATIN_AMERICAN`, `LEBANESE`, `MALAYSIAN`, `MEDITERRANEAN`, `MEXICAN`, `MIDDLE_EASTERN`, `PERUVIAN`, `POLISH`, `PORTUGUESE`, `RUSSIAN`, `SCANDINAVIAN`, `SOUTH_AMERICAN`, `SPANISH`, `THAI`, `TURKISH`, `VEGAN`, `VIETNAMESE`, etc.
+
+#### EV charging station — full enums
+
+- `EvChargingStatus` ∈ {`AVAILABLE`, `OCCUPIED`, `RESERVED`, `OUT_OF_SERVICE`, `PLUGGED_IN`, `CHARGING`, `SUSPENDED_EV`, `SUSPENDED_EVSE`, `FINISHING`, `REMOVED`, `PLANNED`, `BLOCKED`}.
+- `EvCommunicationStandard` covers GB/T-27930 (China) variants and the OCPP / ISO 15118 family used in Europe / North America.
+- `EvConnectorType` ∈ {`SMALL_PADDLE_INDUCTIVE`, `LARGE_PADDLE_INDUCTIVE`, `AVCON`, `TESLA`, `TEPCO`, `HOUSEHOLD`, `BETTER_PLACE`, `MARECHAL`, `DC_CHADEMO`, `DC_COMBO`, `AC_SLOW`, `DOMESTIC_D` … `DOMESTIC_M` (national variants D/E/F/EF/G/H/I_ASNZ/I_CPCS/I_IRAM/K/K_TH/L/M/IEC), `TESLA_HIGH`, `TESLA_UNI`, `TESLA_SPARE`, `UNSPECIFIED`}.
+- `EvTerminalCapabilities` (bitmask) ∈ {`CHIP_CARD_SUPPORT`, `CONTACTLESS_CARD_SUPPORT`, `CREDIT_CARD_PAYABLE`, `DEBIT_CARD_PAYABLE`, `REMOTE_START_STOP`, `RFID_READER_SUPPORT`, `RESERVABLE`, `UNLOCK_CAPABILITY`}.
+- `EvseIdFormat` ∈ {`CHADEMO`, `CUSTOM`, plus IEC / DIN variants}.
+- `EvEnergySourceType` ∈ {`NUCLEAR`, `GENERAL_FOSSIL`, `COAL`, `OIL`, `GAS`, `GENERAL_RENEWABLE`, `SOLAR`, `WIND`, `HYDROELECTRIC`}.
+- `EvChargingStationDetails`, `EvConnectorConfiguration`, `EvTerminal`, `EvCharger`, `EvChargingAvailability`, `EvseId`, `EvSupportedEmSp`, `EvEnergyMix`, `EvEnergySource` are the carrier structures composing a charging-station POI's full description.
+
 ### POI attributes (`poi.attributes`)
 
 `PoiAttributeType` (varuint16) — descriptive attributes for a POI:
@@ -879,37 +1383,174 @@ A search response can return:
 
 A client may invoke a "supported search configuration" request beforehand to discover which DOFs the server implements.
 
+### `search.types`
+
+- `SearchResult` — a ranked match: `{ position, SearchResultType type, external content reference, optional matched text ranges }`.
+- `SearchResultType` ∈ {`ADDRESS`, `ADDRESS_COUNTRY`, `ADDRESS_PLACE`, `ADDRESS_ROAD`, `ADDRESS_INTERSECTION`, `POI`}.
+- `TextRange { CharacterIndex begin; CharacterIndex end; }` — used to highlight which characters in a result string matched the input query.
+- `CharacterIndex` (subtype) — UTF-16 code-unit index into a search string.
+- `Suggestions` — list of completion strings.
+- `NextValidCharacterList` — set of next valid characters that the server can support given the current input prefix.
+- `ResultOrder` (bitmask) ∈ {`GENERAL` (server default), `DISTANCE` (Euclidean), `TRAVEL_DISTANCE` (network), `TERM_RELEVANCE` (lexical match)} — the client requests one or more, the server commits to one.
+
 ## Signs module
 
-Provides a sign-code catalog used by other modules (especially Rules, via the `WARNING_SIGN` and `MOVABLE_WARNING_SIGN` attributes).
+Provides a sign-code catalog used by other modules (especially Rules, via the `WARNING_SIGN` and `MOVABLE_WARNING_SIGN` attributes). The module declares no feature / attribute primitives of its own.
 
-`WarningSign` — a large enum of warning signs covering classes such as `INTERSECTION`, `DANGEROUS_INTERSECTION`, `INTERSECTION_T_RIGHT`, `INTERSECTION_T_LEFT`, `INTERSECTION_T_LEFT_RIGHT`, `INTERSECTION_Y`, `CROSSING_WITH_PRIORITY_OVER_MINOR_ROAD`, `CROSSING_WITH_PRIORITY_TO_THE_RIGHT`, `CROSSING_WITH_PRIORITY_TO_THE_LEFT`, `ROUNDABOUT_AHEAD`, `TWO_WAY_TRAFFIC`, `LANE_USED_IN_BOTH_DIRECTIONS`, `CARRIAGEWAY_NARROWS`, `CARRIAGEWAY_NARROWS_RIGHT/LEFT`, `MERGE_AHEAD_FROM_LEFT/RIGHT`, `MERGE_AHEAD_ONTO_PRIORITY`, `INTERSECTION_SPLIT_RIGHT/LEFT`, `CURVE_RIGHT/LEFT`, `CURVE_RIGHT_THEN_LEFT`, `CURVE_LEFT_THEN_RIGHT`, `CURVY_ROAD(_LEFT/_RIGHT)`, `REVERSE_BENDS`, `HAIRPIN_LEFT/RIGHT`, `DOUBLE_HAIRPIN_CURVE`, `TRIPLE_HAIRPIN_CURVE`, `CHEVRON_LEFT/RIGHT`, `TRUCK_ROLLOVER`, `STEEP_INCLINE`, `STEEP_DECLINE`, `HILL`, `HUMPBACK_BRIDGE`, `RISK_OF_GROUNDING`, and many more covering pedestrians, cyclists, animals, tunnels, road surface conditions, weather, level crossings, and unspecified hazards.
+### `WarningSign` enum (~234 members)
 
-`SupplementaryWarningSign` — supplementary plates beneath warning signs (distance / direction / time of day / vehicle type qualifiers).
+The `WarningSign` enum is a flat catalog. Members are grouped here by topic for readability — there are no sub-enums in the schema:
 
-`VariableWarningSignProperties` — properties when a sign is a variable-message sign whose currently displayed content can change.
+**Generic hazards / road-works / weather**
 
-`ClassicAdasisWarningSign` — compatibility mapping to NDS.Classic and ADASIS warning-sign codes.
+`GENERAL_HAZARD`, `PASS_LEFT_OR_RIGHT_OF_OBSTACLE`, `PASS_LEFT_OF_OBSTACLE`, `PASS_RIGHT_OF_OBSTACLE`, `ROAD_WORKS`, `FOG_AREA`, `ICY_ROAD`, `WIND`, `ROAD_FLOODS`, `SLIPPERY_ROAD`, `UNEVEN_ROAD`, `BUMP`, `DIP`, `SOFT_SHOULDER`, `GRAVEL`, `FALLING_ROCKS`, `FALLING_ROCKS_ON_THE_LEFT`, `FALLING_ROCKS_ON_THE_RIGHT`, `STEEP_DROP_ON_LEFT`, `STEEP_DROP_ON_RIGHT`, `EMBANKMENT`, `EMBANKMENT_ON_THE_RIGHT`, `EMBANKMENT_ON_THE_LEFT`, `HILL`, `STEEP_INCLINE`, `STEEP_DECLINE`, `TRUCK_ROLLOVER`, `RISK_OF_GROUNDING`, `HUMPBACK_BRIDGE`, `NARROW_BRIDGE`, `OVERPASS_AHEAD`, `TUNNEL`, `TUNNEL_END`, `MOVABLE_BRIDGE`, `WATERCOURSE`, `FERRY_TERMINAL`.
 
-The Signs module declares no other feature / attribute primitives.
+**Curves**
 
-The full pictographic sign catalog (263 images) lives under [`_sources/nds/signs/warning_files/`](_sources/nds/signs/warning_files/), grouped by file-name prefix:
+`CURVE_RIGHT`, `CURVE_LEFT`, `CURVE_RIGHT_THEN_LEFT`, `CURVE_LEFT_THEN_RIGHT`, `CURVY_ROAD`, `CURVY_ROAD_LEFT`, `CURVY_ROAD_RIGHT`, `REVERSE_BENDS`, `HAIRPIN_LEFT`, `HAIRPIN_RIGHT`, `DOUBLE_HAIRPIN_CURVE`, `TRIPLE_HAIRPIN_CURVE`, `CHEVRON_LEFT`, `CHEVRON_RIGHT`.
+
+**Intersection geometry**
+
+`INTERSECTION`, `DANGEROUS_INTERSECTION`, `INTERSECTION_T_RIGHT`, `INTERSECTION_T_LEFT`, `INTERSECTION_T_LEFT_RIGHT`, `INTERSECTION_Y`, `CROSSING_WITH_PRIORITY_OVER_MINOR_ROAD`, `CROSSING_WITH_PRIORITY_TO_THE_RIGHT`, `CROSSING_WITH_PRIORITY_TO_THE_LEFT`, `BRANCH_TO_THE_RIGHT`, `BRANCH_TO_THE_LEFT`, `INTERSECTION_SPLIT_RIGHT`, `INTERSECTION_SPLIT_LEFT`, `MERGE_AHEAD_FROM_LEFT`, `MERGE_AHEAD_FROM_RIGHT`, `MERGE_AHEAD_ONTO_PRIORITY`, `ROUNDABOUT_AHEAD`, `ROUNDABOUT`.
+
+**Lane structure**
+
+`CARRIAGEWAY_NARROWS`, `CARRIAGEWAY_NARROWS_RIGHT`, `CARRIAGEWAY_NARROWS_LEFT`, `LANE_MERGE_FROM_RIGHT`, `LANE_MERGE_FROM_LEFT`, `LANE_MERGE_CENTER`, `LANE_SPLIT_TO_LEFT`, `LANE_SPLIT_TO_RIGHT`, `LANE_ADDITIONAL_FROM_LEFT`, `LANE_ADDITIONAL_FROM_RIGHT`, `LANE_ADDITIONAL_TO_LEFT`, `LANE_ADDITIONAL_TO_RIGHT`, `SHOULDER_MERGE`, `LANE_USED_IN_BOTH_DIRECTIONS`, `TWO_WAY_TRAFFIC`, `ONEWAY`.
+
+**Vulnerable road users / animals**
+
+`PEDESTRIANS`, `PEDESTRIAN_CROSSING`, `CHILDREN`, `SCHOOL_ZONE`, `SCHOOL_ZONE_END`, `CYCLISTS`, `BICYCLE_PATH`, `BICYCLE_PATH_END`, `BICYCLE_ZONE`, `BICYCLE_ZONE_END`, `BICYCLE_STREET`, `BICYCLE_STREET_END`, `CATTLE`, `ANIMALS`, `AIR_TRAFFIC`.
+
+**Crossings (rail / tram)**
+
+`RAILROAD_CROSSING`, `RAILROAD_CROSSING_WITH_GATES`, `RAILROAD_CROSSING_WITHOUT_GATES`, `TRAMWAY_CROSSING`, `TRAM_LANE`, `TRAM_LANE_END`.
+
+**Right-of-way / priority**
+
+`YIELD`, `STOP`, `PRIORITY_ROAD`, `PRIORITY_ROAD_END`, `PROTECTED_PASSING`, `PROTECTED_PASSING_LEFT`, `PROTECTED_PASSING_RIGHT`, `PROTECTED_PASSING_END`, `NO_OVERTAKING`, `NO_OVERTAKING_END`, `NO_OVERTAKING_FOR_TRUCKS`, `NO_OVERTAKING_FOR_TRUCKS_END`, `PRIORITY_OVER_ONCOMING`, `YIELD_TO_ONCOMING`, `UNPROTECTED_LEFT_TURN`, `UNPROTECTED_RIGHT_TURN`.
+
+**Speed limits**
+
+`SPEED_LIMIT`, `SPEED_LIMIT_END`, `SPEED_LIMIT_NIGHT`, `MINIMUM_SPEED`, `MINIMUM_SPEED_END`, `ADVISORY_SPEED_LIMIT`, `ADVISORY_SPEED_LIMIT_END`, `VARIABLE_SPEED_LIMIT`, `VARIABLE`, `TRUCK_SPEED_LIMIT`, `TRUCK_SPEED_LIMIT_END`, `SPEED_LIMIT_ZONE`, `SPEED_LIMIT_ZONE_END`, `NATIONAL_SPEED_LIMITS`.
+
+**Turns**
+
+`NO_TURN_ON_RED`, `TURN_ON_RED_ALLOWED`, `NO_LEFT_TURN`, `NO_RIGHT_TURN`, `NO_STRAIGHT_THROUGH`, `NO_LEFT_OR_RIGHT_TURN`, `NO_STRAIGHT_THROUGH_OR_LEFT_TURN`, `NO_STRAIGHT_THROUGH_OR_RIGHT_TURN`, `STRAIGHT_THROUGH_ONLY`, `LEFT_TURN_ONLY`, `RIGHT_TURN_ONLY`, `STRAIGHT_THROUGH_OR_LEFT_TURN_ONLY`, `STRAIGHT_THROUGH_OR_RIGHT_TURN_ONLY`, `LEFT_OR_RIGHT_TURN_ONLY`, `NO_U_TURN`, `U_TURN_ONLY`, `U_TURN_ALLOWED`.
+
+**Restrictions on dimensions / vehicle classes**
+
+`HEIGHT_RESTRICTION`, `LENGTH_RESTRICTION`, `WIDTH_RESTRICTION`, `WEIGHT_RESTRICTION`, `PASSING_RESTRICTION`, `TURN_RESTRICTION`, `CARS_PROHIBITED`, `VEHICLES_PROHIBITED`, `MOTORIZED_VEHICLES_PROHIBITED`, `PEDESTRIANS_PROHIBITED`, `SLOW_MOVING_VEHICLES_PROHIBITED`, `HEAVY_VEHICLES_PROHIBITED`, `BUSES_PROHIBITED`, `MOTORCYCLES_PROHIBITED`, `TRACTORS_PROHIBITED`, `TRUCKS_PROHIBITED`, `TRAILERS_PROHIBITED`, `SCOOTERS_PROHIBITED`, `MOTORIZED_RICKSHAWS_PROHIBITED`, `MOPEDS_PROHIBITED`, `BICYCLES_PROHIBITED`, `HORSE_DRIVEN_CARRIAGES_PROHIBITED`, `RIDERS_PROHIBITED`, `PEDESTRIANS_WITH_HANDCART_PROHIBITED`, `HAZARDOUS_MATERIALS_PROHIBITED`, `DO_NOT_ENTER`.
+
+**Zones / road type entry / exit**
+
+`MOTORWAY`, `MOTORWAY_END`, `MOTOR_VEHICLE_ROAD`, `MOTOR_VEHICLE_ROAD_END`, `PEDESTRIAN_PATH`, `PEDESTRIAN_PATH_END`, `PEDESTRIAN_ZONE`, `PEDESTRIAN_ZONE_END`, `LIVING_STREET_ENTRY`, `LIVING_STREET_EXIT`, `CITY_ENTRY`, `CITY_EXIT`, `VILLAGE_AHEAD`, `HAMLET_ENTRY`, `HAMLET_EXIT`, `BUS_LANE`, `BUS_LANE_END`, `TAXI_LANE`, `TAXI_LANE_END`, `LOW_EMISSION_ZONE`, `LOW_EMISSION_ZONE_END`, `QUIET_ZONE`, `QUIET_ZONE_END`.
+
+**Behavior / advisory**
+
+`AUDIBLE_WARNING`, `END_OF_ALL_RESTRICTIONS`, `SLOW_DOWN`, `USE_LOW_GEAR`, `USE_LOW_GEAR_END`, `NO_COMPRESSION_BRAKING`, `NO_COMPRESSION_BRAKING_END`, `WAITING_LINE`, `DONT_STOP_ZONE`, `HONKING_PROHIBITED`, `FASTEN_SEAT_BELT`, `NO_IDLING`, `TIRE_CHAINS_MANDATORY`, `SWITCH_ON_HEADLIGHT`, `SAFE_DISTANCE_FRONT`, `SAFE_DISTANCE_SIDES`.
+
+**Enforcement / safety**
+
+`SPEED_CAMERA`, `TRAFFIC_ENFORCEMENT_CAMERA`, `LIGHT_SIGNALS`, `HIGH_ACCIDENT_AREA`, `TRAFFIC_CONGESTION`, `HIJACKING_HOTSPOT`, `DEAD_END`, `COMPLEX_DIRECTION_ADVICE`, `APPROACH_MARKER`, `EXIT`, `EMERGENCY_BAY`, `REST_AREA`, `PARKING_ALLOWED`, `NO_PARKING`, `TOLL`, `CUSTOMS`, `GOOD_LUCK`.
+
+### `SupplementaryWarningSign` (~14 members)
+
+Plates that mount *under* a primary sign to qualify it: `LEFT_TURN`, `RIGHT_TURN`, `RIGHT`, `LEFT`, `FOR_DISTANCE`, `IN_DISTANCE`, `TIME_RANGE`, `ATTENTION`, `ALL_WAY_STOP`, `LEFT_AND_RIGHT_ARROW`, `UP_AND_DOWN_ARROW`, `WEATHER`, `VEHICLE_TYPE`, `PRIORITY_ROAD_BENDS`.
+
+### `VariableWarningSignProperties` (~2 members)
+
+`MECHANIC_ELEMENTS` (sign uses moving / flipping mechanical elements to change content), `LIGHT_ELEMENTS` (sign uses LED / dot-matrix / fiber-optic light elements).
+
+### `ClassicAdasisWarningSign`
+
+A 1:1 compatibility mapping with the same member set as `WarningSign` — used when interoperating with NDS.Classic / ADASIS v2 sources whose sign codes need to round-trip.
+
+### Pictographic catalog (`signs/warning_files/`)
+
+The full pictographic catalog (263 images) lives under [`_sources/nds/signs/warning_files/`](_sources/nds/signs/warning_files/), grouped by file-name prefix:
 
 - **`sign_warning_*`** (63 images) — yellow / red triangular warning signs covering animals, cyclists, children, falling rocks, ice, level crossings, lane narrowing, slippery roads, etc.
 - **`sign_regulatory_*`** (153 images) — blue / red circular regulatory signs covering speed limits, prohibitions (per vehicle class: bicycles, buses, trucks, motorcycles, mopeds, hazardous-material vehicles, …), parking / stopping prohibitions, mandatory directions, priority signs, pedestrian zones, etc.
 - **`sign_informational_*`** (30 images) — square blue informational signs covering exit numbers, hamlet entry / exit, lane merge / split announcements, dead-end indicators, parking, rest area, speed cameras, etc.
 - **`sign_suppl*`** (17 images) — supplementary plates that mount beneath a primary sign (distance qualifiers, time-of-day windows, vehicle-type qualifiers).
 
-Selected examples — note country variants (`_de`, `_us`, `_china`, `_fi`, `_gr`, `_nl`, `_esp`, etc.) for signs whose pictogram differs by jurisdiction:
+Country variants (`_de`, `_us`, `_china`, `_fi`, `_gr`, `_nl`, `_esp`, `_uk`, `_japan`, etc.) capture pictogram differences by jurisdiction.
 
-- Regulatory priority road: ![](_sources/nds/signs/warning_files/sign_regulatory_priorityroad.png)
-- Warning — pedestrian crossing (DE): ![](_sources/nds/signs/warning_files/sign_warning_pedestrianscrossing_de.png)
-- Warning — railroad crossing: ![](_sources/nds/signs/warning_files/sign_warning_railroadcrossing.png)
-- Warning — animals (DE): ![](_sources/nds/signs/warning_files/sign_warning_animals_de.png)
-- Warning — falling rocks (DE): ![](_sources/nds/signs/warning_files/sign_warning_fallingrocks_de.png)
-- Regulatory — prohibition all vehicles: ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_all_vehicles.png)
-- Informational — hamlet entry: ![](_sources/nds/signs/warning_files/sign_informational_hamletentry.png)
-- Informational — exit (variant 1): ![](_sources/nds/signs/warning_files/sign_informational_exit1.png)
+#### Warning signs — gallery
+
+Animals & vulnerable road users:
+
+![](_sources/nds/signs/warning_files/sign_warning_animals_de.png) ![](_sources/nds/signs/warning_files/sign_warning_animals_australia.png) ![](_sources/nds/signs/warning_files/sign_warning_cattle_de.png) ![](_sources/nds/signs/warning_files/sign_warning_cattle_china.png) ![](_sources/nds/signs/warning_files/sign_warning_pedestrians_de.png) ![](_sources/nds/signs/warning_files/sign_warning_pedestrians_us.png) ![](_sources/nds/signs/warning_files/sign_warning_pedestrianscrossing_de.png) ![](_sources/nds/signs/warning_files/sign_warning_children_de.png) ![](_sources/nds/signs/warning_files/sign_warning_cyclists.png)
+
+Road geometry / hazards:
+
+![](_sources/nds/signs/warning_files/sign_warning_falling_rocks.png) ![](_sources/nds/signs/warning_files/sign_warning_fallingrocks_de.png) ![](_sources/nds/signs/warning_files/sign_warning_fallingrocks_left_de.png) ![](_sources/nds/signs/warning_files/sign_warning_steepdecline_de.png) ![](_sources/nds/signs/warning_files/sign_warning_steepincline_china.png) ![](_sources/nds/signs/warning_files/sign_warning_hill.png) ![](_sources/nds/signs/warning_files/sign_warning_humpbackbridge_china.png) ![](_sources/nds/signs/warning_files/sign_warning_narrowbridge_us.png) ![](_sources/nds/signs/warning_files/sign_warning_narrowbridge_india.png) ![](_sources/nds/signs/warning_files/sign_warning_movablebridge.png) ![](_sources/nds/signs/warning_files/sign_warning_unevenroad_de.png) ![](_sources/nds/signs/warning_files/sign_warning_bumps_us.png) ![](_sources/nds/signs/warning_files/sign_warning_dip_us.png) ![](_sources/nds/signs/warning_files/sign_warning_embankment.png) ![](_sources/nds/signs/warning_files/sign_warning_embankmentleft_china.png) ![](_sources/nds/signs/warning_files/sign_warning_embankmentright.png) ![](_sources/nds/signs/warning_files/sign_warning_steepdropleft_china.png) ![](_sources/nds/signs/warning_files/sign_warning_steepdropright_china.png) ![](_sources/nds/signs/warning_files/sign_warning_riskofgrounding.png) ![](_sources/nds/signs/warning_files/sign_warning_risk_of_grounding_uk.png)
+
+Weather / surface conditions:
+
+![](_sources/nds/signs/warning_files/sign_warning_slipperyroad_de.png) ![](_sources/nds/signs/warning_files/sign_warning_slipperyroad_us.png) ![](_sources/nds/signs/warning_files/sign_warning_icyroad_de.png) ![](_sources/nds/signs/warning_files/sign_warning_fogarea_us.png) ![](_sources/nds/signs/warning_files/sign_warning_wind_de.png) ![](_sources/nds/signs/warning_files/sign_warning_standingwater_china.png) ![](_sources/nds/signs/warning_files/sign_warning_gravel.png) ![](_sources/nds/signs/warning_files/sign_warning_soft_shoulder.png)
+
+Crossings / signals:
+
+![](_sources/nds/signs/warning_files/sign_warning_railroadcrossing.png) ![](_sources/nds/signs/warning_files/sign_warning_railroadgates_de.png) ![](_sources/nds/signs/warning_files/sign_warning_railroadunguarded_de.png) ![](_sources/nds/signs/warning_files/sign_warning_railroadunguarded_sv.png) ![](_sources/nds/signs/warning_files/sign_warning_tramcrossing_fi.png) ![](_sources/nds/signs/warning_files/sign_warning_lightsignal_de.png) ![](_sources/nds/signs/warning_files/sign_warning_lightsignals_japan.png) ![](_sources/nds/signs/warning_files/sign_warning_air_traffic.png)
+
+Other warnings:
+
+![](_sources/nds/signs/warning_files/sign_warning_roadworks_de.png) ![](_sources/nds/signs/warning_files/sign_warning_roadworks_canada.png) ![](_sources/nds/signs/warning_files/sign_warning_trafficcongestion_de.png) ![](_sources/nds/signs/warning_files/sign_warning_highaccidentarea_de.png) ![](_sources/nds/signs/warning_files/sign_warning_highaccidentarea_china.png) ![](_sources/nds/signs/warning_files/sign_warning_hi-jack_za.png) ![](_sources/nds/signs/warning_files/sign_warning_villageahead_chn.png) ![](_sources/nds/signs/warning_files/sign_warning_ferry_china.png) ![](_sources/nds/signs/warning_files/sign_warning_slowdown.png) ![](_sources/nds/signs/warning_files/sign_warning_slow_down_uk.png) ![](_sources/nds/signs/warning_files/sign_warning_uselowgear_uk.png) ![](_sources/nds/signs/warning_files/sign_warning_uselowgear_nz.png) ![](_sources/nds/signs/warning_files/sign_warning_uselowgear_end.png) ![](_sources/nds/signs/warning_files/sign_warning_variable_trafficjam_de.png) ![](_sources/nds/signs/warning_files/sign_warning_variable_prohovertake2.8t_de.png)
+
+#### Regulatory signs — gallery
+
+Right-of-way / priority:
+
+![](_sources/nds/signs/warning_files/sign_regulatory_yield.png) ![](_sources/nds/signs/warning_files/sign_regulatory_stop.png) ![](_sources/nds/signs/warning_files/sign_regulatory_priorityroad.png) ![](_sources/nds/signs/warning_files/sign_regulatory_priorityroadend_gr.png) ![](_sources/nds/signs/warning_files/sign_regulatory_priorityroadend_nl.png) ![](_sources/nds/signs/warning_files/sign_regulatory_priorityoveroncoming_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_yieldtooncoming.png) ![](_sources/nds/signs/warning_files/sign_regulatory_protectedpassing_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_protectedpassing_end_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_protectedpassing_left.png) ![](_sources/nds/signs/warning_files/sign_regulatory_protectedpassing_right.png) ![](_sources/nds/signs/warning_files/sign_regulatory_unprotectedleftturn_us.png) ![](_sources/nds/signs/warning_files/sign_regulatory_unprotected_right_turn.png) ![](_sources/nds/signs/warning_files/sign_regulatory_roundabout.png)
+
+Speed limits:
+
+![](_sources/nds/signs/warning_files/sign_regulatory_speedlimit_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_speedlimitend_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_speedlimitnight_us.png) ![](_sources/nds/signs/warning_files/sign_regulatory_speedlimittruck_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_speed_limit_zone.png) ![](_sources/nds/signs/warning_files/sign_regulatory_speed_limit_zone_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_truckspeedlimit.png) ![](_sources/nds/signs/warning_files/sign_regulatory_truckspeedlimit_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_minimumspeed_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_minimumspeed_us.png) ![](_sources/nds/signs/warning_files/sign_regulatory_minimumspeed_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_variablespeedlimit_us.png)
+
+Vehicle-class prohibitions:
+
+![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_all_vehicles.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_motorized_vehicles.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_heavy_vehicles.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_trucks.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_buses.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_motorcycles.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_mopeds.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_scooters.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_bicycles.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_motorized_rickshaws.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_horse_driven_carriages.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_riders.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_pedestrian_handcart.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_slow_vehicles.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_tractors.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_trailers.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_hazardous_material1.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_hazardous_material2.png) ![](_sources/nds/signs/warning_files/sign_regulatory_carsprohibited.png) ![](_sources/nds/signs/warning_files/sign_regulatory_pedestriansprohibited.png) ![](_sources/nds/signs/warning_files/sign_regulatory_pedestriansprohibited_crossedout.png) ![](_sources/nds/signs/warning_files/sign_regulatory_donotenter.png)
+
+Parking / stopping:
+
+![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_parking.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_parking_us.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_parking_stopping.png) ![](_sources/nds/signs/warning_files/sign_regulatory_dontstopzone.png)
+
+Turn restrictions:
+
+![](_sources/nds/signs/warning_files/sign_regulatory_no_left_turn.png) ![](_sources/nds/signs/warning_files/sign_regulatory_no_right_turn.png) ![](_sources/nds/signs/warning_files/sign_regulatory_no_left_or_right_turn.png) ![](_sources/nds/signs/warning_files/sign_regulatory_no_straight_through.png) ![](_sources/nds/signs/warning_files/sign_regulatory_no_straight_through_or_left_turn.png) ![](_sources/nds/signs/warning_files/sign_regulatory_no_straight_through_or_right_turn.png) ![](_sources/nds/signs/warning_files/sign_regulatory_left_turn_only.png) ![](_sources/nds/signs/warning_files/sign_regulatory_left_turn_only2.png) ![](_sources/nds/signs/warning_files/sign_regulatory_right_turn_only.png) ![](_sources/nds/signs/warning_files/sign_regulatory_right_turn_only2.png) ![](_sources/nds/signs/warning_files/sign_regulatory_left_or_right_turn_only.png) ![](_sources/nds/signs/warning_files/sign_regulatory_straight_through_only.png) ![](_sources/nds/signs/warning_files/sign_regulatory_straight_through_only2.png) ![](_sources/nds/signs/warning_files/sign_regulatory_straight_through_or_left_turn_only.png) ![](_sources/nds/signs/warning_files/sign_regulatory_straight_through_or_left_turn_only2.png) ![](_sources/nds/signs/warning_files/sign_regulatory_straight_through_or_right_turn_only.png) ![](_sources/nds/signs/warning_files/sign_regulatory_straight_through_or_right_turn_only2.png) ![](_sources/nds/signs/warning_files/sign_regulatory_no_u_turn.png) ![](_sources/nds/signs/warning_files/sign_regulatory_u_turn_only.png) ![](_sources/nds/signs/warning_files/sign_regulatory_u_turn_only2.png) ![](_sources/nds/signs/warning_files/sign_regulatory_u_turn_allowed.png) ![](_sources/nds/signs/warning_files/sign_regulatory_no_turn_on_red.png) ![](_sources/nds/signs/warning_files/sign_regulatory_no_turn_on_red2.png) ![](_sources/nds/signs/warning_files/sign_regulatory_turn_on_red_allowed.png) ![](_sources/nds/signs/warning_files/sign_regulatory_turn_on_red_allowed2.png)
+
+Overtaking / passing:
+
+![](_sources/nds/signs/warning_files/sign_regulatory_noovertaking_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_noovertakingend_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_noovertakingtrucks.png) ![](_sources/nds/signs/warning_files/sign_regulatory_noovertakingtrucksend.png) ![](_sources/nds/signs/warning_files/sign_regulatory_passleftright.png) ![](_sources/nds/signs/warning_files/sign_regulatory_passleftright_highway.png) ![](_sources/nds/signs/warning_files/sign_regulatory_passleft.png) ![](_sources/nds/signs/warning_files/sign_regulatory_passright.png) ![](_sources/nds/signs/warning_files/sign_regulatory_passleft_china.png) ![](_sources/nds/signs/warning_files/sign_regulatory_passright_china.png)
+
+Dimensional restrictions:
+
+![](_sources/nds/signs/warning_files/sign_regulatory_heightrestriction_red.png) ![](_sources/nds/signs/warning_files/sign_regulatory_heightrestriction_yellow.png) ![](_sources/nds/signs/warning_files/sign_regulatory_widthrestriction.png) ![](_sources/nds/signs/warning_files/sign_regulatory_lengthrestriction.png) ![](_sources/nds/signs/warning_files/sign_regulatory_weightrestriction_10t.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_safe_distance_front.png) ![](_sources/nds/signs/warning_files/sign_regulatory_prohibition_safe_distance_sides.png)
+
+Zones / road type entry-exit:
+
+![](_sources/nds/signs/warning_files/sign_regulatory_motorway.png) ![](_sources/nds/signs/warning_files/sign_regulatory_motorway_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_motorvehicleroad.png) ![](_sources/nds/signs/warning_files/sign_regulatory_motorvehicleroadend_2.png) ![](_sources/nds/signs/warning_files/sign_regulatory_pedestrianpath.png) ![](_sources/nds/signs/warning_files/sign_regulatory_pedestrianpath_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_pedestrianzone.png) ![](_sources/nds/signs/warning_files/sign_regulatory_pedestrianzone_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_bicyclepath.png) ![](_sources/nds/signs/warning_files/sign_regulatory_bicyclepath_end_2.png) ![](_sources/nds/signs/warning_files/sign_regulatory_bicycle_zone.png) ![](_sources/nds/signs/warning_files/sign_regulatory_bicycle_zone_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_bicycle_street_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_bicylce_street_end_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_bicycle_street_bel.png) ![](_sources/nds/signs/warning_files/sign_regulatory_bus_lane.png) ![](_sources/nds/signs/warning_files/sign_regulatory_bus_lane_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_taxi_lane.png) ![](_sources/nds/signs/warning_files/sign_regulatory_taxi_lane_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_tram_lane.png) ![](_sources/nds/signs/warning_files/sign_regulatory_tram_lane_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_low_emission_zone.png) ![](_sources/nds/signs/warning_files/sign_regulatory_low_emission_zone_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_quiet_zone.png) ![](_sources/nds/signs/warning_files/sign_regulatory_quiet_zone_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_cityentry_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_cityexit_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_residentalentry_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_residentalexit_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_school_us.png) ![](_sources/nds/signs/warning_files/sign_regulatory_school_end_us.png) ![](_sources/nds/signs/warning_files/sign_regulatory_school_india.png) ![](_sources/nds/signs/warning_files/sign_regulatory_school_end_sk.png) ![](_sources/nds/signs/warning_files/sign_regulatory_tunnel.png) ![](_sources/nds/signs/warning_files/sign_regulatory_tunnel_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_tunnel_sw.png)
+
+Behavior / equipment:
+
+![](_sources/nds/signs/warning_files/sign_regulatory_headlights_on.png) ![](_sources/nds/signs/warning_files/sign_regulatory_fastenseatbelt_phl.png) ![](_sources/nds/signs/warning_files/sign_regulatory_audiablewarning_india.png) ![](_sources/nds/signs/warning_files/sign_regulatory_honkingprohibited_ury.png) ![](_sources/nds/signs/warning_files/sign_regulatory_noidling_de.png) ![](_sources/nds/signs/warning_files/sign_regulatory_noidling_us.png) ![](_sources/nds/signs/warning_files/sign_regulatory_no_compression_brake.png) ![](_sources/nds/signs/warning_files/sign_regulatory_nocompressionbraking_end.png) ![](_sources/nds/signs/warning_files/sign_regulatory_tirechainsmandatory_ch.png) ![](_sources/nds/signs/warning_files/sign_regulatory_tirechainsmandatory_chile.png) ![](_sources/nds/signs/warning_files/sign_regulatory_waiting_line_de.png)
+
+Direction / branch / merge / misc:
+
+![](_sources/nds/signs/warning_files/sign_regulatory_branchleft.png) ![](_sources/nds/signs/warning_files/sign_regulatory_branchright.png) ![](_sources/nds/signs/warning_files/sign_regulatory_oneway_black.png) ![](_sources/nds/signs/warning_files/sign_regulatory_shoulder_merge.png) ![](_sources/nds/signs/warning_files/sign_regulatory_complex_direction_advice.png) ![](_sources/nds/signs/warning_files/sign_regulatory_endofallrestrictions.png) ![](_sources/nds/signs/warning_files/sign_regulatory_passingrestriction_blue.png) ![](_sources/nds/signs/warning_files/sign_regulatory_turnrestriction_bent.png) ![](_sources/nds/signs/warning_files/sign_regulatory_turnrestriction_bentdouble.png) ![](_sources/nds/signs/warning_files/sign_regulatory_toll.png) ![](_sources/nds/signs/warning_files/sign_regulatory_customs.png)
+
+#### Informational signs — gallery
+
+![](_sources/nds/signs/warning_files/sign_informational_exit1.png) ![](_sources/nds/signs/warning_files/sign_informational_exit2.png) ![](_sources/nds/signs/warning_files/sign_informational_hamletentry.png) ![](_sources/nds/signs/warning_files/sign_informational_hamletexit.png) ![](_sources/nds/signs/warning_files/sign_informational_deadend_de.png) ![](_sources/nds/signs/warning_files/sign_informational_deadend_us.png) ![](_sources/nds/signs/warning_files/sign_informational_emergency_bay1.png) ![](_sources/nds/signs/warning_files/sign_informational_emergency_bay2.png) ![](_sources/nds/signs/warning_files/sign_informational_rest_area1.png) ![](_sources/nds/signs/warning_files/sign_informational_rest_area2.png) ![](_sources/nds/signs/warning_files/sign_informational_parking_allowed.png) ![](_sources/nds/signs/warning_files/sign_informational_speedcamera_uk.png) ![](_sources/nds/signs/warning_files/sign_informational_trafficenforcementcamera.png) ![](_sources/nds/signs/warning_files/sign_informational_advisoryspeedlimit_esp.png) ![](_sources/nds/signs/warning_files/sign_informational_advisoryspeedlimit_end.png) ![](_sources/nds/signs/warning_files/sign_informational_national_speed_limits.png) ![](_sources/nds/signs/warning_files/sign_informational_watercourse.png) ![](_sources/nds/signs/warning_files/sign_informational_good_luck.png) ![](_sources/nds/signs/warning_files/sign_informational_approaching_marker1.png) ![](_sources/nds/signs/warning_files/sign_informational_approaching_marker2.png)
+
+Lane merge / split / addition announcements:
+
+![](_sources/nds/signs/warning_files/sign_informational_lanemergecenter.png) ![](_sources/nds/signs/warning_files/sign_informational_lanemergeleft_de.png) ![](_sources/nds/signs/warning_files/sign_informational_lanemergeright_de.png) ![](_sources/nds/signs/warning_files/sign_informational_lanemergeright_us.png) ![](_sources/nds/signs/warning_files/sign_informational_lane_split_to_left.png) ![](_sources/nds/signs/warning_files/sign_informational_lane_split_to_right.png) ![](_sources/nds/signs/warning_files/sign_informational_lane_additional_from_left.png) ![](_sources/nds/signs/warning_files/sign_informational_lane_additional_from_right.png) ![](_sources/nds/signs/warning_files/sign_informational_lane_additional_to_left.png) ![](_sources/nds/signs/warning_files/sign_informational_lane_additional_to_right.png)
+
+#### Supplementary plates — gallery
+
+![](_sources/nds/signs/warning_files/sign_suppl_left.png) ![](_sources/nds/signs/warning_files/sign_suppl_right.png) ![](_sources/nds/signs/warning_files/sign_suppl_left_turn.png) ![](_sources/nds/signs/warning_files/sign_suppl_right_turn.png) ![](_sources/nds/signs/warning_files/sign_suppl_double_arrow_left_right.png) ![](_sources/nds/signs/warning_files/sign_suppl_double_arrow_up_down.png) ![](_sources/nds/signs/warning_files/sign_suppl_for_distance.png) ![](_sources/nds/signs/warning_files/sign_suppl_in_distance.png) ![](_sources/nds/signs/warning_files/sign_suppl_in_distance_nz.png) ![](_sources/nds/signs/warning_files/sign_suppl_time_range.png) ![](_sources/nds/signs/warning_files/sign_suppl_vehicle_type1.png) ![](_sources/nds/signs/warning_files/sign_suppl_vehicle_type2.png) ![](_sources/nds/signs/warning_files/sign_suppl_weather1.png) ![](_sources/nds/signs/warning_files/sign_suppl_weather2.png) ![](_sources/nds/signs/warning_files/sign_suppl_road_bend1.png) ![](_sources/nds/signs/warning_files/sign_suppl_road_bend2.png) ![](_sources/nds/signs/warning_files/sign_suppl_all_way_stop.png)
 
 ## Instructions module
 
@@ -927,8 +1568,12 @@ Attribute types:
 
 Supporting types:
 
-- `SignpostIntersectionType`, `SignpostInstructionElementType`, `SignpostGraphicsBackgroundColor`, `SignpostGraphicsBackgroundIcon`, `SignpostGraphicsElementIcon`, `SignpostGraphicsTextColor`, `SignPostImageReference`, `SignpostImageId`.
-- `JunctionViewImageSetReference`, `JunctionViewImageSetId`, `JunctionViewImageFormat`, `JunctionViewAbstractionLevel`.
+- `SignpostIntersectionType` ∈ {`STANDARD`, `INTERCHANGE`, `EXIT`, `INTERCHANGE_AND_EXIT`} — classifies the kind of intersection a signpost annotates.
+- `SignpostInstructionElementType` ∈ {`EXIT_NAME`, `EXIT_NUMBER`, `TOWARDS_NAME`, `TOWARDS_NUMBER`, `DIRECTION_NAME`, `DIRECTION_NUMBER`, `DISTANCE_TO_EXIT`, `TOWARDS_ROAD_NAME`, `PHONETIC_TRANSCRIPTION`, `ICON`, `TEXT_COLOR`, `PRIORITY_ROAD_CLASS`, `ROAD_NUMBER_PREFIX`, `ROAD_NUMBER_SUFFIX`, `AMBIGUOUS`} — the kinds of elements a renderable signpost is composed of.
+- Signpost graphics: `SignpostGraphicsBackgroundColor`, `SignpostGraphicsBackgroundIcon`, `SignpostGraphicsElementIcon`, `SignpostGraphicsTextColor`. `SignPostImageReference` + `SignpostImageId` reference image-layer payloads.
+- `JunctionViewImageSetReference`, `JunctionViewImageSetId`.
+- `JunctionViewImageFormat` ∈ {`PNG`, `SVG`, `WEBP`, `DAY`, `NIGHT`, `SUNSHINE`, `RAIN`, `SNOW`} — the format / lighting variant of a junction-view image.
+- `JunctionViewAbstractionLevel` ∈ {`MIXED`, `LOW`, `MEDIUM`, `HIGH`} — controls the realism vs schematic-ness of a junction view (low = photorealistic, high = simplified diagram).
 
 Images are delivered through a separate **instructions image layer**.
 
@@ -939,6 +1584,14 @@ A signpost instruction reconstruction — left, the rendered signpost (backgroun
 Junction-view image-set components — an intersection view (the actual maneuver scene), a background image, and a signboard image; the application composes these for the final junction display:
 
 ![Junction view image-set components](_sources/nds/instructions/types_files/junction_view_components%281%29.png)
+
+Junction-view image-set placement along a transition path — multiple sets selected by activation point:
+
+![Junction view transition path](_sources/nds/instructions/types_files/junction_view_transition_path%281%29.png)
+
+Signpost simple-graphic rendering — the schematic / abstract version of a signpost (vs the full signpost-instruction breakdown shown above):
+
+![Signpost simple graphic](_sources/nds/instructions/types_files/signpost_simple_graphic%283%29.png)
 
 ## Name module
 
@@ -962,9 +1615,28 @@ Provides name attributes for roads, lanes, display features, and POIs, plus stru
 
 Name values support multiple language variants, transliteration / phonetic forms, official-vs-alternate flags. Attribute properties for names allow expressing whether a name is the *official* name, an *alternate* name, a transliteration, etc.
 
+- `NameDetailType` ∈ {`SYNONYM`, `TRANSLITERATION`, `EXONYM` (foreign-language exonym), `ALTERNATE_SPELLING`, `ABBREVIATION`, `BASE_NAME`, `FIRST_LETTER_INPUT` (e.g. for street-name input completion)}.
+- `NameUsageType` ∈ {`DEFAULT_OFFICIAL_NAME`, `OFFICIAL_NAME`, `PREFERRED_ALTERNATE_NAME`, `ALTERNATE_NAME`}.
+- `AdminHierarchyElementType` ∈ {`COUNTRY`, `SUB_COUNTRY`, `SUB_COUNTRY_SET`, `COUNTY`, `MUNICIPALITY`, `MUNICIPALITY_SUBDIVISION`, `HAMLET`, `LICENSE_PLATE_ZONE`, `ZONE`, `COUNTRY_SET`, `NEIGHBORHOOD`, `NAMED_AREA`, `CITY_BLOCK`, `POSTAL_CODE`}.
+- `AddressFormatElementType` ∈ {`ROAD`, `HOUSE`, `ADMINISTRATIVE_HIERARCHY_ELEMENT`, `ROAD_NUMBER`, `ROUTE_NAME`} — used to define the order of components when rendering an address for a region.
+- `HouseNumberType` ∈ {`RANGE_EVEN_ODD`, `RANGE_EVEN_ODD_PATTERN`, `RANGE_CONTINUOUS`, `RANGE_CONTINUOUS_PATTERN`, `LIST_NUMERIC`, `LIST_STRING`} — encoding scheme for `HOUSE_NUMBER_RANGE`. `HouseNumberIncrement` describes the step pattern (1, 2, etc.).
+- `AddressPointType` ∈ {`POSTAL_POSITION`, `ACCESS_POSITION`} — distinguishes mailbox / building-front position from drive-up access position.
+
 `ADMINISTRATIVE_HIERARCHY` describes a 4-level address (`MUNICIPALITY` / `POSTAL_CODE` / `SUB_COUNTRY` / `COUNTRY`) overlaid on a road; combined with `HOUSE_NUMBER_RANGE` and `ROAD_NAME` ranges plus a positioned `HOUSE_NUMBER`, this generates a full address (`HOUSE` `ROAD` `MUNICIPALITY` `SUB_COUNTRY` `POSTAL_CODE` `COUNTRY`):
 
 ![Administrative hierarchy and address generation](_sources/nds/name/types_files/name_administrative_hierarchy%281%29.png)
+
+House numbers tied to address points — postal vs access-position variants:
+
+![House numbers and address point](_sources/nds/name/types_files/name_house_numbers_address_point%281%29.png)
+
+Two address formats — different countries arrange `ROAD` / `HOUSE` / `MUNICIPALITY` / etc. in different orders, controlled by `AddressFormatElementType`:
+
+![Two address formats](_sources/nds/name/types_files/name_two_address_formats%281%29.png)
+
+Border labels on display lines — `BORDER_NAME` attribute placed on a long display line representing an administrative boundary:
+
+![Border labels on display lines](_sources/nds/name/attributes_files/name_border_labels.png)
 
 `NameLayer` exists per feature: `RoadNameLayer`, `LaneNameLayer`, `PoiNameLayer`, plus display-feature variants.
 
@@ -1019,14 +1691,26 @@ A 2D map cutout decomposed into the three feature kinds — display areas (water
 
 `Display3dMeshAttributeType` ∈ {`ORIGINAL_POINT_HEIGHTS`}.
 
-Supporting enums:
+Supporting types:
 
-- `Population` — for population-class point markers.
-- `Additional3dFeatureClass`.
+- `Population` ∈ {`POPULATION_SMALL` (<5 000), `POPULATION_5K` (5 000–10 000), `POPULATION_10K` (10 000–50 000), `POPULATION_50K`, `POPULATION_100K`, `POPULATION_500K`, `POPULATION_1M`, `POPULATION_5M`, `POPULATION_10M`, `POPULATION_15M`, `POPULATION_20M`, `POPULATION_25M`, `POPULATION_30M`, `POPULATION_35M`, `POPULATION_40M`}.
+- `Additional3dFeatureClass` — see "Display feature classes" above for the full 199-value enumeration.
+- `DrawingOrder` — structure with the per-feature drawing-order override.
+- `ElevationLevel` (signed integer) and `BaseElevation` (cm) — for elevated / depressed display features.
+- `ZLevel` — relative vertical-ordering integer (negative = below, positive = above).
+- `DetachedFromTerrain` — flag indicating the feature should *not* snap to the terrain mesh (used for raised viaducts, suspended walkways, etc.).
+- `BuildingFloorCount`, `BuildingHeight` (cm), `GroundHeight` (cm) — building extrusion attributes.
+- `RoofColor`, `WallColor` — `ColorRgba` subtypes used by 3D building rendering.
+- `Has3dRepresentation` — flag indicating a parallel 3D mesh is available for this 2D feature.
+- `OriginalPointHeights` — structure carrying the original (pre-clamping) z-values of polygon-mesh vertices, used as ground truth when the renderer simplifies meshes.
 
 `DRAWING_ORDER` lets a display area override the default-drawing-order value — here the `Building` features must draw on top of the `Island` area, which itself draws on top of `Lake`:
 
 ![Individual drawing order — buildings on island on lake](_sources/nds/display_details/types_files/display_individual_drawing_order%281%29.png)
+
+Drawing-order override — alternative scenario showing how `DRAWING_ORDER` overrides resolve at render time:
+
+![Individual drawing order v2](_sources/nds/display_details/types_files/display_individual_drawing_order_v2%281%29.png)
 
 `Z_LEVEL` distinguishes vertical ordering of overlapping roads — z-level −1 (underpass), 0 (ground), +1 (overpass) — for 2.5D map rendering:
 
@@ -1099,6 +1783,19 @@ A parking facility's complete information is spread across many layers (from Ven
 - `ParkingRowAttributeType` ∈ {`PARKING_ROW_NAME`, `PARKING_ROW_LAYOUT`, `PARKING_RESTRICTIONS`}.
 - `ParkingSpotAttributeType` ∈ {`PARKING_SPOT_NUMBER`, `PARKING_SPOT_AVAILABLE`, `PARKING_RESTRICTIONS`, `PARKING_SPOT_PRIVATE_PARKING_DETAILS`}.
 
+#### Venue Details — value enums
+
+- `ProhibitedAccess` (subtype) — flag indicating no public access.
+- `ParkingSectionType` ∈ {`SELF`, `CUSTOMER`, `RENTAL`, `HOTEL`, `PRIVATE`, `VALET`, `AUTOMATED_VALET`, `AVP_DROP_OFF`, `AVP_PICK_UP`, `AVP_DROP_OFF_PICK_UP`}.
+- `ParkingRestrictions` (bitmask) ∈ {`CONDITIONAL_ONLY` (0 — no special restriction; conditions need to be checked), `ACCESSIBLE` (impaired-mobility), `ELECTRIC_VEHICLE`, `FAMILY`, `WOMEN`, `PRIVATE`, `VISITOR`}.
+- `ParkingOrientation` ∈ {`PARALLEL`, `DEGREE_45`, `DEGREE_60`, `DEGREE_75`, `PERPENDICULAR`} — orientation of parking spots within a parking row.
+- `ParkingRowLayout` — structure carrying the row's `ParkingOrientation` plus other geometric properties.
+- `PrivateParkingDetails` — structure for private-parking sub-details (owner / contract / reservation requirements).
+- `ParkingFacilitySize` (subtype, integer count of spots).
+- `ParkingLevelName` / `ParkingRowName` / `ParkingSpotNumber` — `string` subtypes with the human-readable identifiers (e.g. "P2", "Row C", "12A").
+- `Available` — uint8 0–100 % availability indicator (occupancy as a free-spots percentage).
+- `ParkingLevelSlope` — slope subtype on the level's vertical incline (used for AVP path planning).
+
 ### Venue Reference
 
 Carries the IDs (`ParkingFacilityId`, `ParkingLevelId`, `ParkingSectionId`, `ParkingRowId`, `ParkingSpotId`) and reference structures used by attribute modules to point at venue elements.
@@ -1111,12 +1808,12 @@ Localization objects are real-world objects that vehicle sensors detect to deter
 
 A landmark is a classified geometric object with optional detail. Three geometry variants:
 
-- **Line geometries** (`LandmarkLine`) — typed with `LandmarkLineType` ∈ {`GUARDRAIL_POST`, `LIGHT_POLE`, `DELINEATOR_POST`, `REFLECTOR_POST`, `GANTRY_POLE`, `SIGNPOST_POLE`, `POLE_UNKNOWN`, `CURB`, `WALL_FLAT`, `WALL_TUNNEL`, `BARRIER_JERSEY`, `BARRIER_SOUND`, `BARRIER_CABLE`, `GUARDRAIL`, `FENCE`, `CLIFF`, `DITCH`}.
-- **Planar polygon geometries (2D)** (`LandmarkPolygon`) — typed with `LandmarkPolygonType` ∈ {`SIGN_BOUNDING_BOX`, `SIGN`, `PERPENDICULAR_WALL`, `OVERHEAD_STRUCTURE`, `SPEED_BUMP`, `BUILDING_DOOR`, `BUILDING_WINDOW`, `BUILDING_ROOF`, `BUILDING_BRACE`}.
-  - For signs there is `LandmarkSignType` ∈ {`DETAILED_SHAPE`, `TRIANGLE_TIP_UP`, `TRIANGLE_TIP_DOWN`, `RECTANGLE`, `ROUND`, `OCTAGON`, `DIAMOND`, `CROSSBUCK`, `ELLIPSE`, `MEANING`, `DIAMETER`, `TEXT`}.
-  - `LandmarkSignDetails` carries a `LandmarkSignDetailsType` bitmask, an optional `LandmarkColor`, and other sign-face properties.
-  - **Fiducial markers**: `FiducialMarkerSystemType` ∈ {`AR_TOOLKIT`, `AR_TAG`, `AR_UCO`}; `FiducialMarkerDetails` carries the marker ID and system info.
-- **Polygon mesh geometries (3D)** (`LandmarkMesh`) — typed with `LandmarkMeshType` ∈ {`TRAFFIC_LIGHT_BOX`, `BOX`, `PILLAR`, `STREET_LIGHTS`, `WALL`, `ACCESS_BOOTH`, `TICKET_MACHINE`, `BUILDING_CEILING_BEAM`, `BUILDING_COLUMN`, `BUILDING_CONNECTING_RAMP`, …}.
+- **Line geometries** (`LandmarkLine`) — typed with `LandmarkLineType` ∈ {`GUARDRAIL_POST`, `LIGHT_POLE`, `DELINEATOR_POST`, `REFLECTOR_POST`, `GANTRY_POLE`, `SIGNPOST_POLE`, `POLE_UNKNOWN`, `CURB`, `WALL_FLAT`, `WALL_TUNNEL`, `BARRIER_JERSEY`, `BARRIER_SOUND`, `BARRIER_CABLE`, `GUARDRAIL`, `FENCE`, `CLIFF`, `DITCH`, `LINE_PILLAR`}.
+- **Planar polygon geometries (2D)** (`LandmarkPolygon`) — typed with `LandmarkPolygonType` ∈ {`SIGN_BOUNDING_BOX`, `SIGN`, `PERPENDICULAR_WALL`, `OVERHEAD_STRUCTURE`, `SPEED_BUMP`, `BUILDING_DOOR`, `BUILDING_WINDOW`, `BUILDING_ROOF`, `BUILDING_BRACE`, `FIDUCIAL_MARKER`}.
+  - For signs there is `LandmarkSignType` ∈ {`DETAILED_SHAPE`, `TRIANGLE_TIP_UP`, `TRIANGLE_TIP_DOWN`, `RECTANGLE`, `ROUND`, `OCTAGON`, `DIAMOND`, `CROSSBUCK`, `ELLIPSE`, `UNKNOWN`}.
+  - `LandmarkSignDetails` carries a `LandmarkSignDetailsType` bitmask ∈ {`MEANING`, `DIAMETER`, `TEXT`, `NUMBER`} (which detail fields are populated), an optional `LandmarkColor`, and other sign-face properties.
+  - **Fiducial markers** — `FiducialMarkerSystemType` ∈ {`AR_TOOLKIT`, `AR_TAG`, `AR_UCO`}; `FiducialMarkerDetails` carries the marker ID and system info.
+- **Polygon mesh geometries (3D)** (`LandmarkMesh`) — typed with `LandmarkMeshType` ∈ {`TRAFFIC_LIGHT_BOX`, `BOX`, `PILLAR`, `STREET_LIGHTS`, `WALL`, `ACCESS_BOOTH`, `TICKET_MACHINE`, `BUILDING_CEILING_BEAM`, `BUILDING_COLUMN`, `BUILDING_CONNECTING_RAMP`, `BUILDING_STAIRS`}.
 
 Each landmark has `LandmarkId` (Var4ByteId) and `LandmarkConfidence` (uint8 0–100).
 
@@ -1127,6 +1824,26 @@ A compound vertical sign — left: 2-pole road-side sign, line-landmarks for pol
 `LandmarkSignType.DETAILED_SHAPE` — used when the planar sign-bounding-box is not a regular shape but follows the actual sign outline (e.g. multi-panel motorway signs):
 
 ![Sign with detailed shape](_sources/nds/localization/types_files/landmark_signs_detailed_shape%285%29.png)
+
+`LandmarkSignType.SIGN_BOUNDING_BOX` — sign represented by a generic bounding box rather than a precise outline:
+
+![Sign with bounding box](_sources/nds/localization/types_files/landmark_signs_bounding_box%285%29.png)
+
+Compound horizontal sign — multiple poles holding a single sign panel:
+
+![Compound horizontal sign](_sources/nds/localization/types_files/landmark_compound_sign%284%29.png)
+
+Horizontal landmark lines — used for elements oriented along the ground (e.g. road-edge curbs):
+
+![Horizontal landmark lines](_sources/nds/localization/types_files/landmark_lines_horizontal%281%29.png)
+
+`LandmarkPolygonType.PERPENDICULAR_WALL` — wall planar-polygon perpendicular to the road surface:
+
+![Perpendicular wall — vertical](_sources/nds/localization/types_files/landmark_perpendicular_wall_and_overhead_structure%285%29.png)
+
+Tilted variant — perpendicular-wall landmark on a sloped surface:
+
+![Perpendicular wall — tilted](_sources/nds/localization/types_files/landmark_perpendicular_wall_tilted%285%29.png)
 
 ### Obstacles
 
@@ -1143,6 +1860,14 @@ Use the Core `GridLayer` template. An `OccupancyGridId` keys a grid; each cell c
 Visualization — bright cells indicate "occupied" probability, dark cells indicate "free space" (drivable). The road surface itself stands out as the dark corridor:
 
 ![Occupancy grid visualization](_sources/nds/localization/types_files/occupancy_visualization%285%29.jpg)
+
+Overlapping occupancy grids — multiple grids of the same `GRID_TYPE` cannot overlap, but grids of different types can be stacked at the same location:
+
+![Overlapping occupancy grids](_sources/nds/localization/types_files/occupancy_overlapping_grids%285%29.png)
+
+Vertical compression — for indoor / multi-story scenarios, occupancy grids can be compressed vertically by collapsing repeated cells:
+
+![Occupancy vertical compression](_sources/nds/localization/types_files/occupancy_vertical_compression%285%29.png)
 
 ### Point cloud objects
 
@@ -1168,18 +1893,37 @@ Attribute types model relations between localization objects and roads / lanes /
 
 Models **service-based e-horizons** for autonomous-driving and ADAS use cases. The horizon service computes most-probable-path (MPP) candidates given a list of vehicle poses and a horizon length in meters, then returns a network of horizon paths each carrying its own geometry plus a list of road-location segments for attribute attachment.
 
-Key constants:
+### Constants
 
 - `VEHICLE_HORIZON_SERVICE = "vehicle.services.VehicleHorizonService"` — the service identifier.
 - `VEHICLE_SERVICE_METADATA = "vehicle.metadata.VehicleRegistryMetadata"` — the registry-metadata extern.
 
-Vehicle topics (PubSub):
+### Horizon structures (`vehicle.types`)
 
-- A topic publishes time-stamped sequences of road-path IDs that make up the current MPP.
-- A topic publishes the probable road network ahead.
-- All topics are namespaced under `vehicle.topics.*`.
+- `Horizon { numPaths; HorizonPath horizon[numPaths]; HorizonPathId mostProbablePath[]; }` — a network of paths with one or more designated MPPs.
+- `HorizonPath { HorizonPathId pathId; HorizonPathId parentPathId; varsize parentSegmentIndex; RoadLocationPath path; }` — a path is anchored to a parent path at a specific segment index, allowing the network to branch.
+- `PoseRoadPathMatched { HorizonPathId id; HorizonPathOffset offset; optional altitude; optional Heading heading; … }` — an in-vehicle pose that has been map-matched onto a horizon-path coordinate system.
+- `HorizonPathId`, `HorizonPathOffset` — identifier and along-path offset subtypes.
 
-`Vehicle Reference` provides the path-validity model used by attribute modules that decorate horizon paths.
+### Vehicle PubSub topics (`vehicle.topics`)
+
+| Topic | Wire path | Payload |
+|---|---|---|
+| `PoseRawTopic` | `nds/vehicle/+/pose/raw` | Raw vehicle pose (lat/lon/heading) |
+| `PoseGeoMatchedTopic` | `nds/vehicle/+/pose/geomatched` | Pose snapped to a geographic position |
+| `GeoRoadNetworkTopic` | `nds/vehicle/+/path/network` | Probable road network ahead (a `Horizon`) |
+| `MppTopic` | `nds/vehicle/+/path/mpp` | The current MPP path-id sequence with timestamp |
+| `MatchedGeoRoadNetworkTopic` | `nds/vehicle/+/path/network/matched` | The road network with the vehicle pose pre-matched |
+
+The `+` placeholder is replaced with the vehicle's `NodeId` so each vehicle has its own topic namespace.
+
+### Vehicle service (`vehicle.services`)
+
+`VehicleHorizonService` exposes the horizon RPC. The request includes the current vehicle poses and a desired horizon length in meters; the response is a `Horizon` plus an MPP list.
+
+### Vehicle Reference module (`vehicle_reference`)
+
+Defines the validity model used by attribute modules that decorate horizon paths (per-`HorizonPathId` ranges, mirroring `road_reference` validities but keyed to horizon-path identifiers).
 
 ## Cross-module conventions
 

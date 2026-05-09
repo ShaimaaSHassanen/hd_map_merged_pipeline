@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<!-- saved from url=(0061)https://developer.nds.live/schema/poi-reference/2025.09/types -->
+<html lang="en" data-critters-container=""><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <!--<base href="/">--><base href=".">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Cache-Control" content="max-age=0, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>NDS.Live Developer Portal</title>
+    <link rel="icon" type="image/png" href="https://developer.nds.live/content/assets/favicon.png">
+    <link rel="apple-touch-icon" href="https://developer.nds.live/content/assets/apple-touch-icon.png">
+<style>body.single-page-app-with-titlebar{inset:0;position:absolute;margin:0;display:flex;flex-direction:column;overflow:hidden;--titlebar-height:50px}body{--bg-color:white;--bg-color-page:lightgray;--bg-color-contrast:#293f82;--bg-color-contrast-alt:#616161;--bg-color-alt:#cccccc;--bg-color-good:#4CAF50;--bg-color-mild:#8bc34a;--bg-color-selection:#ddffdd;--bg-color-selection-alt:#ffffcc;--bg-color-selection-bad:#ffdddd;--fg-color:black;--fg-color-alt:gray;--fg-color-contrast:white;--fg-color-good:#4CAF50;--fg-color-bad:#f44336;--fg-shadow:0 4px 10px 0 rgba(0,0,0,.2), 0 4px 20px 0 rgba(0,0,0,.19);--fg-padding:8px 16px;--fg-margin:16px;--tree-item-height:1.5em;--tree-item-indent:1.5;font-family:Verdana,sans-serif;font-size:15px;line-height:1.5;color:var(--fg-color);background-color:var(--bg-color-page)}@charset "UTF-8";@font-face{font-family:Roboto;src:url(Roboto-Light.1ad50b89ab7c557e.ttf) format("truetype");font-style:normal;font-weight:300}@font-face{font-family:Roboto;src:url(Roboto-Regular.d0bc87a819730d23.ttf) format("truetype");font-style:normal;font-weight:400}@font-face{font-family:Roboto;src:url(Roboto-Medium.9204c2aa0a88c808.ttf) format("truetype");font-style:normal;font-weight:500}html{--mat-badge-text-font:Roboto, "Helvetica Neue", sans-serif;--mat-badge-text-size:12px;--mat-badge-text-weight:600;--mat-badge-small-size-text-size:9px;--mat-badge-large-size-text-size:24px}html{--mat-bottom-sheet-container-text-font:Roboto, "Helvetica Neue", sans-serif;--mat-bottom-sheet-container-text-line-height:20px;--mat-bottom-sheet-container-text-size:14px;--mat-bottom-sheet-container-text-tracking:normal;--mat-bottom-sheet-container-text-weight:400}html{--mat-legacy-button-toggle-text-font:Roboto, "Helvetica Neue", sans-serif;--mat-standard-button-toggle-text-font:Roboto, "Helvetica Neue", sans-serif}html{--mat-datepicker-calendar-text-font:Roboto, "Helvetica Neue", sans-serif;--mat-datepicker-calendar-text-size:13px;--mat-datepicker-calendar-body-label-text-size:14px;--mat-datepicker-calendar-body-label-text-weight:500;--mat-datepicker-calendar-period-button-text-size:14px;--mat-datepicker-calendar-period-button-text-weight:500;--mat-datepicker-calendar-header-text-size:11px;--mat-datepicker-calendar-header-text-weight:400}html{--mat-expansion-header-text-font:Roboto, "Helvetica Neue", sans-serif;--mat-expansion-header-text-size:15px;--mat-expansion-header-text-weight:400;--mat-expansion-header-text-line-height:inherit;--mat-expansion-header-text-tracking:inherit;--mat-expansion-container-text-font:Roboto, "Helvetica Neue", sans-serif;--mat-expansion-container-text-line-height:20px;--mat-expansion-container-text-size:14px;--mat-expansion-container-text-tracking:normal;--mat-expansion-container-text-weight:400}html{--mat-grid-list-tile-header-primary-text-size:14px;--mat-grid-list-tile-header-secondary-text-size:12px;--mat-grid-list-tile-footer-primary-text-size:14px;--mat-grid-list-tile-footer-secondary-text-size:12px}html{--mat-stepper-container-text-font:Roboto, "Helvetica Neue", sans-serif;--mat-stepper-header-label-text-font:Roboto, "Helvetica Neue", sans-serif;--mat-stepper-header-label-text-size:14px;--mat-stepper-header-label-text-weight:400;--mat-stepper-header-error-state-label-text-size:14px;--mat-stepper-header-selected-state-label-text-size:14px;--mat-stepper-header-selected-state-label-text-weight:500}html{--mat-toolbar-title-text-font:Roboto, "Helvetica Neue", sans-serif;--mat-toolbar-title-text-line-height:32px;--mat-toolbar-title-text-size:20px;--mat-toolbar-title-text-tracking:normal;--mat-toolbar-title-text-weight:500}html{--mat-badge-background-color:#3f51b5;--mat-badge-text-color:white;--mat-badge-disabled-state-background-color:#b9b9b9;--mat-badge-disabled-state-text-color:rgba(0, 0, 0, .38)}html{--mat-bottom-sheet-container-text-color:rgba(0, 0, 0, .87);--mat-bottom-sheet-container-background-color:white}html{--mat-legacy-button-toggle-text-color:rgba(0, 0, 0, .38);--mat-legacy-button-toggle-state-layer-color:rgba(0, 0, 0, .12);--mat-legacy-button-toggle-selected-state-text-color:rgba(0, 0, 0, .54);--mat-legacy-button-toggle-selected-state-background-color:#e0e0e0;--mat-legacy-button-toggle-disabled-state-text-color:rgba(0, 0, 0, .26);--mat-legacy-button-toggle-disabled-state-background-color:#eeeeee;--mat-legacy-button-toggle-disabled-selected-state-background-color:#bdbdbd;--mat-standard-button-toggle-text-color:rgba(0, 0, 0, .87);--mat-standard-button-toggle-background-color:white;--mat-standard-button-toggle-state-layer-color:black;--mat-standard-button-toggle-selected-state-background-color:#e0e0e0;--mat-standard-button-toggle-selected-state-text-color:rgba(0, 0, 0, .87);--mat-standard-button-toggle-disabled-state-text-color:rgba(0, 0, 0, .26);--mat-standard-button-toggle-disabled-state-background-color:white;--mat-standard-button-toggle-disabled-selected-state-text-color:rgba(0, 0, 0, .87);--mat-standard-button-toggle-disabled-selected-state-background-color:#bdbdbd;--mat-standard-button-toggle-divider-color:#e0e0e0}html{--mat-standard-button-toggle-height:48px}html{--mat-datepicker-calendar-date-selected-state-text-color:white;--mat-datepicker-calendar-date-selected-state-background-color:#3f51b5;--mat-datepicker-calendar-date-selected-disabled-state-background-color:rgba(63, 81, 181, .4);--mat-datepicker-calendar-date-today-selected-state-outline-color:white;--mat-datepicker-calendar-date-focus-state-background-color:rgba(63, 81, 181, .3);--mat-datepicker-calendar-date-hover-state-background-color:rgba(63, 81, 181, .3);--mat-datepicker-toggle-active-state-icon-color:#3f51b5;--mat-datepicker-calendar-date-in-range-state-background-color:rgba(63, 81, 181, .2);--mat-datepicker-calendar-date-in-comparison-range-state-background-color:rgba(249, 171, 0, .2);--mat-datepicker-calendar-date-in-overlap-range-state-background-color:#a8dab5;--mat-datepicker-calendar-date-in-overlap-range-selected-state-background-color:#46a35e;--mat-datepicker-toggle-icon-color:rgba(0, 0, 0, .54);--mat-datepicker-calendar-body-label-text-color:rgba(0, 0, 0, .54);--mat-datepicker-calendar-period-button-icon-color:rgba(0, 0, 0, .54);--mat-datepicker-calendar-navigation-button-icon-color:rgba(0, 0, 0, .54);--mat-datepicker-calendar-header-divider-color:rgba(0, 0, 0, .12);--mat-datepicker-calendar-header-text-color:rgba(0, 0, 0, .54);--mat-datepicker-calendar-date-today-outline-color:rgba(0, 0, 0, .38);--mat-datepicker-calendar-date-today-disabled-state-outline-color:rgba(0, 0, 0, .18);--mat-datepicker-calendar-date-text-color:rgba(0, 0, 0, .87);--mat-datepicker-calendar-date-outline-color:transparent;--mat-datepicker-calendar-date-disabled-state-text-color:rgba(0, 0, 0, .38);--mat-datepicker-calendar-date-preview-state-outline-color:rgba(0, 0, 0, .24);--mat-datepicker-range-input-separator-color:rgba(0, 0, 0, .87);--mat-datepicker-range-input-disabled-state-separator-color:rgba(0, 0, 0, .38);--mat-datepicker-range-input-disabled-state-text-color:rgba(0, 0, 0, .38);--mat-datepicker-calendar-container-background-color:white;--mat-datepicker-calendar-container-text-color:rgba(0, 0, 0, .87)}html{--mat-divider-color:rgba(0, 0, 0, .12)}html{--mat-expansion-container-background-color:white;--mat-expansion-container-text-color:rgba(0, 0, 0, .87);--mat-expansion-actions-divider-color:rgba(0, 0, 0, .12);--mat-expansion-header-hover-state-layer-color:rgba(0, 0, 0, .04);--mat-expansion-header-focus-state-layer-color:rgba(0, 0, 0, .04);--mat-expansion-header-disabled-state-text-color:rgba(0, 0, 0, .26);--mat-expansion-header-text-color:rgba(0, 0, 0, .87);--mat-expansion-header-description-color:rgba(0, 0, 0, .54);--mat-expansion-header-indicator-color:rgba(0, 0, 0, .54)}html{--mat-expansion-header-collapsed-state-height:48px;--mat-expansion-header-expanded-state-height:64px}html{--mat-icon-color:inherit}html{--mat-sidenav-container-divider-color:rgba(0, 0, 0, .12);--mat-sidenav-container-background-color:white;--mat-sidenav-container-text-color:rgba(0, 0, 0, .87);--mat-sidenav-content-background-color:#fafafa;--mat-sidenav-content-text-color:rgba(0, 0, 0, .87);--mat-sidenav-scrim-color:rgba(0, 0, 0, .6)}html{--mat-stepper-header-icon-foreground-color:white;--mat-stepper-header-selected-state-icon-background-color:#3f51b5;--mat-stepper-header-selected-state-icon-foreground-color:white;--mat-stepper-header-done-state-icon-background-color:#3f51b5;--mat-stepper-header-done-state-icon-foreground-color:white;--mat-stepper-header-edit-state-icon-background-color:#3f51b5;--mat-stepper-header-edit-state-icon-foreground-color:white;--mat-stepper-container-color:white;--mat-stepper-line-color:rgba(0, 0, 0, .12);--mat-stepper-header-hover-state-layer-color:rgba(0, 0, 0, .04);--mat-stepper-header-focus-state-layer-color:rgba(0, 0, 0, .04);--mat-stepper-header-label-text-color:rgba(0, 0, 0, .54);--mat-stepper-header-optional-label-text-color:rgba(0, 0, 0, .54);--mat-stepper-header-selected-state-label-text-color:rgba(0, 0, 0, .87);--mat-stepper-header-error-state-label-text-color:#f44336;--mat-stepper-header-icon-background-color:rgba(0, 0, 0, .54);--mat-stepper-header-error-state-icon-foreground-color:#f44336;--mat-stepper-header-error-state-icon-background-color:transparent}html{--mat-stepper-header-height:72px}html{--mat-toolbar-container-background-color:whitesmoke;--mat-toolbar-container-text-color:rgba(0, 0, 0, .87)}html{--mat-toolbar-standard-height:64px;--mat-toolbar-mobile-height:56px}body{--code-bk:#f9f9f9;--code-bk-alt:#f0f0f0;--code-border:0;--code-fg:#444444;--code-fg-struct:#2f682f;--code-fg-scalar:#843e8e;--code-fg-member:#32498e;--code-fg-enum:#6c3a40;--code-fg-extern:#5d40a8;--code-fg-highlight:#306575;--code-fg-comment:#717171;--link-color:#32498e;--code-font:Consolas, Source Code Pro, monospace}</style><link rel="stylesheet" href="./types_files/styles.f809d9e09c37ead2.css" media="all" onload="this.media=&#39;all&#39;"><noscript><link rel="stylesheet" href="styles.f809d9e09c37ead2.css"></noscript><style type="text/css"></style><style id="claude-agent-animation-styles">
+      @keyframes claude-pulse {
+        0% {
+          box-shadow: 
+            inset 0 0 10px rgba(217, 119, 87, 0.5),
+            inset 0 0 20px rgba(217, 119, 87, 0.3),
+            inset 0 0 30px rgba(217, 119, 87, 0.1);
+        }
+        50% {
+          box-shadow: 
+            inset 0 0 15px rgba(217, 119, 87, 0.7),
+            inset 0 0 25px rgba(217, 119, 87, 0.5),
+            inset 0 0 35px rgba(217, 119, 87, 0.2);
+        }
+        100% {
+          box-shadow: 
+            inset 0 0 10px rgba(217, 119, 87, 0.5),
+            inset 0 0 20px rgba(217, 119, 87, 0.3),
+            inset 0 0 30px rgba(217, 119, 87, 0.1);
+        }
+      }
+    </style><style>.menubar.hidden[_ngcontent-ng-c2705203438]{display:none}.sidebar-button-container[_ngcontent-ng-c2705203438]{margin-top:12px}.sidebar-background[_ngcontent-ng-c2705203438]{background-color:#00000080;position:absolute;inset:0;z-index:70}.sidebar-button-container[_ngcontent-ng-c2705203438] > button[_ngcontent-ng-c2705203438]{background-color:#dc143c}.search-bar[_ngcontent-ng-c2705203438]{display:flex;flex:1 1 1em;align-self:center;align-items:center;font-size:medium;border-bottom:2px solid rgba(255,255,255,.4);padding-bottom:2px}.scope-select[_ngcontent-ng-c2705203438]{flex:0 0 auto;min-width:6em;padding:2px 6px;font-size:13px;color:inherit;background-color:#ffffff26;border:1px solid rgba(255,255,255,.3);border-radius:3px;cursor:pointer;outline:none;margin-right:6px}.scope-select[_ngcontent-ng-c2705203438]   option[_ngcontent-ng-c2705203438]{background-color:var(--bg-color-contrast, #444);color:var(--bg-color-contrast-text, #fff)}.search-input[_ngcontent-ng-c2705203438]{flex:1 1 1em;border:none;outline:none;padding:0 4px;font-size:15px;background:transparent;color:inherit}.search-input[_ngcontent-ng-c2705203438]::placeholder{color:#ffffff80}.search-clear[_ngcontent-ng-c2705203438]{flex-shrink:0;width:24px;height:24px;padding:0;line-height:24px}.titlebar.small[_ngcontent-ng-c2705203438] > .search-bar[_ngcontent-ng-c2705203438]{font-size:small;min-width:12em;margin-top:1em}.titlebar.small[_ngcontent-ng-c2705203438]   .scope-select[_ngcontent-ng-c2705203438]{font-size:11px;min-width:5em}#profileBttn[_ngcontent-ng-c2705203438]{align-self:center;margin-left:.5em}@media only screen and (max-width: 380px){#logo-link[_ngcontent-ng-c2705203438]{display:none}}@media only screen and (max-width: 320px){#logo-link[_ngcontent-ng-c2705203438], #title[_ngcontent-ng-c2705203438]{display:none}}#progress-indicator[_ngcontent-ng-c2705203438]{position:relative;top:-1.5em;font-size:10pt;left:50%;color:var(--bg-color-contrast-alt)}#progress-indicator.light[_ngcontent-ng-c2705203438]{color:var(--bg-color-page)}.event-banner[_ngcontent-ng-c2705203438]{background-color:#9400d3;color:#fff;width:100%;height:2em;font-size:10pt;text-align:center;vertical-align:center;margin:0 auto}</style><style>.mat-button .mat-button-focus-overlay,.mat-icon-button .mat-button-focus-overlay{opacity:0}.mat-button:hover:not(.mat-button-disabled) .mat-button-focus-overlay,.mat-stroked-button:hover:not(.mat-button-disabled) .mat-button-focus-overlay{opacity:.04}@media(hover: none){.mat-button:hover:not(.mat-button-disabled) .mat-button-focus-overlay,.mat-stroked-button:hover:not(.mat-button-disabled) .mat-button-focus-overlay{opacity:0}}.mat-button,.mat-icon-button,.mat-stroked-button,.mat-flat-button{box-sizing:border-box;position:relative;-webkit-user-select:none;user-select:none;cursor:pointer;outline:none;border:none;-webkit-tap-highlight-color:rgba(0,0,0,0);display:inline-block;white-space:nowrap;text-decoration:none;vertical-align:baseline;text-align:center;margin:0;min-width:64px;line-height:36px;padding:0 16px;border-radius:4px;overflow:visible}.mat-button::-moz-focus-inner,.mat-icon-button::-moz-focus-inner,.mat-stroked-button::-moz-focus-inner,.mat-flat-button::-moz-focus-inner{border:0}.mat-button.mat-button-disabled,.mat-icon-button.mat-button-disabled,.mat-stroked-button.mat-button-disabled,.mat-flat-button.mat-button-disabled{cursor:default}.mat-button.cdk-keyboard-focused .mat-button-focus-overlay,.mat-button.cdk-program-focused .mat-button-focus-overlay,.mat-icon-button.cdk-keyboard-focused .mat-button-focus-overlay,.mat-icon-button.cdk-program-focused .mat-button-focus-overlay,.mat-stroked-button.cdk-keyboard-focused .mat-button-focus-overlay,.mat-stroked-button.cdk-program-focused .mat-button-focus-overlay,.mat-flat-button.cdk-keyboard-focused .mat-button-focus-overlay,.mat-flat-button.cdk-program-focused .mat-button-focus-overlay{opacity:.12}.mat-button::-moz-focus-inner,.mat-icon-button::-moz-focus-inner,.mat-stroked-button::-moz-focus-inner,.mat-flat-button::-moz-focus-inner{border:0}.mat-raised-button{box-sizing:border-box;position:relative;-webkit-user-select:none;user-select:none;cursor:pointer;outline:none;border:none;-webkit-tap-highlight-color:rgba(0,0,0,0);display:inline-block;white-space:nowrap;text-decoration:none;vertical-align:baseline;text-align:center;margin:0;min-width:64px;line-height:36px;padding:0 16px;border-radius:4px;overflow:visible;transform:translate3d(0, 0, 0);transition:background 400ms cubic-bezier(0.25, 0.8, 0.25, 1),box-shadow 280ms cubic-bezier(0.4, 0, 0.2, 1)}.mat-raised-button::-moz-focus-inner{border:0}.mat-raised-button.mat-button-disabled{cursor:default}.mat-raised-button.cdk-keyboard-focused .mat-button-focus-overlay,.mat-raised-button.cdk-program-focused .mat-button-focus-overlay{opacity:.12}.mat-raised-button::-moz-focus-inner{border:0}.mat-raised-button._mat-animation-noopable{transition:none !important;animation:none !important}.mat-stroked-button{border:1px solid currentColor;padding:0 15px;line-height:34px}.mat-stroked-button .mat-button-ripple.mat-ripple,.mat-stroked-button .mat-button-focus-overlay{top:-1px;left:-1px;right:-1px;bottom:-1px}.mat-fab{box-sizing:border-box;position:relative;-webkit-user-select:none;user-select:none;cursor:pointer;outline:none;border:none;-webkit-tap-highlight-color:rgba(0,0,0,0);display:inline-block;white-space:nowrap;text-decoration:none;vertical-align:baseline;text-align:center;margin:0;min-width:64px;line-height:36px;padding:0 16px;border-radius:4px;overflow:visible;transform:translate3d(0, 0, 0);transition:background 400ms cubic-bezier(0.25, 0.8, 0.25, 1),box-shadow 280ms cubic-bezier(0.4, 0, 0.2, 1);min-width:0;border-radius:50%;width:56px;height:56px;padding:0;flex-shrink:0}.mat-fab::-moz-focus-inner{border:0}.mat-fab.mat-button-disabled{cursor:default}.mat-fab.cdk-keyboard-focused .mat-button-focus-overlay,.mat-fab.cdk-program-focused .mat-button-focus-overlay{opacity:.12}.mat-fab::-moz-focus-inner{border:0}.mat-fab._mat-animation-noopable{transition:none !important;animation:none !important}.mat-fab .mat-button-wrapper{padding:16px 0;display:inline-block;line-height:24px}.mat-mini-fab{box-sizing:border-box;position:relative;-webkit-user-select:none;user-select:none;cursor:pointer;outline:none;border:none;-webkit-tap-highlight-color:rgba(0,0,0,0);display:inline-block;white-space:nowrap;text-decoration:none;vertical-align:baseline;text-align:center;margin:0;min-width:64px;line-height:36px;padding:0 16px;border-radius:4px;overflow:visible;transform:translate3d(0, 0, 0);transition:background 400ms cubic-bezier(0.25, 0.8, 0.25, 1),box-shadow 280ms cubic-bezier(0.4, 0, 0.2, 1);min-width:0;border-radius:50%;width:40px;height:40px;padding:0;flex-shrink:0}.mat-mini-fab::-moz-focus-inner{border:0}.mat-mini-fab.mat-button-disabled{cursor:default}.mat-mini-fab.cdk-keyboard-focused .mat-button-focus-overlay,.mat-mini-fab.cdk-program-focused .mat-button-focus-overlay{opacity:.12}.mat-mini-fab::-moz-focus-inner{border:0}.mat-mini-fab._mat-animation-noopable{transition:none !important;animation:none !important}.mat-mini-fab .mat-button-wrapper{padding:8px 0;display:inline-block;line-height:24px}.mat-icon-button{padding:0;min-width:0;width:40px;height:40px;flex-shrink:0;line-height:40px;border-radius:50%}.mat-icon-button i,.mat-icon-button .mat-icon{line-height:24px}.mat-button-ripple.mat-ripple,.mat-button-focus-overlay{top:0;left:0;right:0;bottom:0;position:absolute;pointer-events:none;border-radius:inherit}.mat-button-ripple.mat-ripple:not(:empty){transform:translateZ(0)}.mat-button-focus-overlay{opacity:0;transition:opacity 200ms cubic-bezier(0.35, 0, 0.25, 1),background-color 200ms cubic-bezier(0.35, 0, 0.25, 1)}._mat-animation-noopable .mat-button-focus-overlay{transition:none}.mat-button-ripple-round{border-radius:50%;z-index:1}.mat-button .mat-button-wrapper>*,.mat-flat-button .mat-button-wrapper>*,.mat-stroked-button .mat-button-wrapper>*,.mat-raised-button .mat-button-wrapper>*,.mat-icon-button .mat-button-wrapper>*,.mat-fab .mat-button-wrapper>*,.mat-mini-fab .mat-button-wrapper>*{vertical-align:middle}.mat-form-field:not(.mat-form-field-appearance-legacy) .mat-form-field-prefix .mat-icon-button,.mat-form-field:not(.mat-form-field-appearance-legacy) .mat-form-field-suffix .mat-icon-button{display:inline-flex;justify-content:center;align-items:center;font-size:inherit;width:2.5em;height:2.5em}.mat-flat-button::before,.mat-raised-button::before,.mat-fab::before,.mat-mini-fab::before{margin:calc(calc(var(--mat-focus-indicator-border-width, 3px) + 2px) * -1)}.mat-stroked-button::before{margin:calc(calc(var(--mat-focus-indicator-border-width, 3px) + 3px) * -1)}.cdk-high-contrast-active .mat-button,.cdk-high-contrast-active .mat-flat-button,.cdk-high-contrast-active .mat-raised-button,.cdk-high-contrast-active .mat-icon-button,.cdk-high-contrast-active .mat-fab,.cdk-high-contrast-active .mat-mini-fab{outline:solid 1px}.mat-datepicker-toggle .mat-mdc-button-base{width:40px;height:40px;padding:8px 0}.mat-datepicker-actions .mat-button-base+.mat-button-base{margin-left:8px}[dir=rtl] .mat-datepicker-actions .mat-button-base+.mat-button-base{margin-left:0;margin-right:8px}</style><style>mat-icon,mat-icon.mat-primary,mat-icon.mat-accent,mat-icon.mat-warn{color:var(--mat-icon-color)}.mat-icon{-webkit-user-select:none;user-select:none;background-repeat:no-repeat;display:inline-block;fill:currentColor;height:24px;width:24px;overflow:hidden}.mat-icon.mat-icon-inline{font-size:inherit;height:inherit;line-height:inherit;width:inherit}.mat-icon.mat-ligature-font[fontIcon]::before{content:attr(fontIcon)}[dir=rtl] .mat-icon-rtl-mirror{transform:scale(-1, 1)}.mat-form-field:not(.mat-form-field-appearance-legacy) .mat-form-field-prefix .mat-icon,.mat-form-field:not(.mat-form-field-appearance-legacy) .mat-form-field-suffix .mat-icon{display:block}.mat-form-field:not(.mat-form-field-appearance-legacy) .mat-form-field-prefix .mat-icon-button .mat-icon,.mat-form-field:not(.mat-form-field-appearance-legacy) .mat-form-field-suffix .mat-icon-button .mat-icon{margin:auto}</style><style>mat-menu{display:none}.mat-menu-panel{min-width:112px;max-width:280px;overflow:auto;-webkit-overflow-scrolling:touch;max-height:calc(100vh - 48px);border-radius:4px;outline:0;min-height:64px;position:relative}.mat-menu-panel.ng-animating{pointer-events:none}.cdk-high-contrast-active .mat-menu-panel{outline:solid 1px}.mat-menu-content:not(:empty){padding-top:8px;padding-bottom:8px}.mat-menu-item{-webkit-user-select:none;user-select:none;cursor:pointer;outline:none;border:none;-webkit-tap-highlight-color:rgba(0,0,0,0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:48px;height:48px;padding:0 16px;text-align:left;text-decoration:none;max-width:100%;position:relative}.mat-menu-item::-moz-focus-inner{border:0}.mat-menu-item[disabled]{cursor:default}[dir=rtl] .mat-menu-item{text-align:right}.mat-menu-item .mat-icon{margin-right:16px;vertical-align:middle}.mat-menu-item .mat-icon svg{vertical-align:top}[dir=rtl] .mat-menu-item .mat-icon{margin-left:16px;margin-right:0}.mat-menu-item[disabled]::after{display:block;position:absolute;content:"";top:0;left:0;bottom:0;right:0}.cdk-high-contrast-active .mat-menu-item{margin-top:1px}.mat-menu-item-submenu-trigger{padding-right:32px}[dir=rtl] .mat-menu-item-submenu-trigger{padding-right:16px;padding-left:32px}.mat-menu-submenu-icon{position:absolute;top:50%;right:16px;transform:translateY(-50%);width:5px;height:10px;fill:currentColor}[dir=rtl] .mat-menu-submenu-icon{right:auto;left:16px;transform:translateY(-50%) scaleX(-1)}.cdk-high-contrast-active .mat-menu-submenu-icon{fill:CanvasText}button.mat-menu-item{width:100%}.mat-menu-item .mat-menu-ripple{top:0;left:0;right:0;bottom:0;position:absolute;pointer-events:none}</style><style>.event-banner[_ngcontent-ng-c3649863172]{background-color:#9400d3;color:#fff;width:100%;font-size:10pt;text-align:center;vertical-align:center;margin:0 auto;padding-top:.25em;padding-bottom:.25em}</style><style>h2[_ngcontent-ng-c700126013]{width:100%;display:flex;margin-top:0;margin-bottom:.3em}h2.hidden[_ngcontent-ng-c700126013]{display:none}h2[_ngcontent-ng-c700126013] > button[_ngcontent-ng-c700126013]{font-size:large}ul[_ngcontent-ng-c700126013]{margin-top:0;margin-bottom:0;list-style-type:none;padding-left:.75em}mat-tree[_ngcontent-ng-c700126013]{max-width:20em!important;overflow-x:auto!important;direction:ltr;margin-bottom:1em}.mat-tree-node[_ngcontent-ng-c700126013]{min-height:28px!important;display:flex}.mat-tree-node[_ngcontent-ng-c700126013] > button[mat-icon-button][_ngcontent-ng-c700126013]{flex:0 1 auto;width:30px;padding-left:0}button[_ngcontent-ng-c700126013]{flex:1 1 auto;text-align:left;background-color:#0000;padding-left:10px;font-size:medium}div.highlight[_ngcontent-ng-c700126013], h2.highlight[_ngcontent-ng-c700126013]{box-shadow:var(--fg-shadow);z-index:50;border-radius:5px 0 0 5px;background-color:#fff}button.highlight[_ngcontent-ng-c700126013]{background-color:#fff;z-index:50}button.tree-arrow.highlight[_ngcontent-ng-c700126013]{border-radius:0}[_nghost-ng-c700126013]{display:flex;flex-direction:row;overflow:hidden!important}.tree-card-container[_ngcontent-ng-c700126013]{display:flex;flex-direction:column;flex:1 1 auto}mat-card[_ngcontent-ng-c700126013]{direction:rtl;overflow-y:auto;flex:0 1 auto;min-width:min-content;padding-right:0;background-color:#f5f5f5;scrollbar-width:thin}mat-card.drawer[_ngcontent-ng-c700126013]{height:100%}mat-tree[_ngcontent-ng-c700126013]{background-color:transparent}.expandButton[_ngcontent-ng-c700126013]{margin-left:2.75em;color:#293f82;font-size:small}.nav-type-icon[_ngcontent-ng-c700126013]{font-size:16px;width:16px;height:16px;margin-right:4px;vertical-align:middle;flex-shrink:0}.nav-type-icon.icon-class[_ngcontent-ng-c700126013]{color:#7c4dff}.nav-type-icon.icon-function[_ngcontent-ng-c700126013]{color:#00897b}.nav-type-icon.icon-package[_ngcontent-ng-c700126013]{color:#ff8f00}.nav-type-icon.icon-module[_ngcontent-ng-c700126013]{color:#1976d2}</style><style>.mat-tab-header{display:flex;overflow:hidden;position:relative;flex-shrink:0}.mat-tab-header-pagination{-webkit-user-select:none;user-select:none;position:relative;display:none;justify-content:center;align-items:center;min-width:32px;cursor:pointer;z-index:2;-webkit-tap-highlight-color:rgba(0,0,0,0);touch-action:none;box-sizing:content-box;background:none;border:none;outline:0;padding:0}.mat-tab-header-pagination::-moz-focus-inner{border:0}.mat-tab-header-pagination-controls-enabled .mat-tab-header-pagination{display:flex}.mat-tab-header-pagination-before,.mat-tab-header-rtl .mat-tab-header-pagination-after{padding-left:4px}.mat-tab-header-pagination-before .mat-tab-header-pagination-chevron,.mat-tab-header-rtl .mat-tab-header-pagination-after .mat-tab-header-pagination-chevron{transform:rotate(-135deg)}.mat-tab-header-rtl .mat-tab-header-pagination-before,.mat-tab-header-pagination-after{padding-right:4px}.mat-tab-header-rtl .mat-tab-header-pagination-before .mat-tab-header-pagination-chevron,.mat-tab-header-pagination-after .mat-tab-header-pagination-chevron{transform:rotate(45deg)}.mat-tab-header-pagination-chevron{border-style:solid;border-width:2px 2px 0 0;height:8px;width:8px}.mat-tab-header-pagination-disabled{box-shadow:none;cursor:default}.mat-tab-list{flex-grow:1;position:relative;transition:transform 500ms cubic-bezier(0.35, 0, 0.25, 1)}.mat-tab-links{display:flex}[mat-align-tabs=center]>.mat-tab-link-container .mat-tab-links{justify-content:center}[mat-align-tabs=end]>.mat-tab-link-container .mat-tab-links{justify-content:flex-end}.mat-ink-bar{position:absolute;bottom:0;height:2px;transition:500ms cubic-bezier(0.35, 0, 0.25, 1)}.mat-ink-bar._mat-animation-noopable{transition:none !important;animation:none !important}.mat-tab-group-inverted-header .mat-ink-bar{bottom:auto;top:0}.cdk-high-contrast-active .mat-ink-bar{outline:solid 2px;height:0}.mat-tab-link-container{display:flex;flex-grow:1;overflow:hidden;z-index:1}.mat-tab-link{height:48px;padding:0 24px;cursor:pointer;box-sizing:border-box;opacity:.6;min-width:160px;text-align:center;display:inline-flex;justify-content:center;align-items:center;white-space:nowrap;vertical-align:top;text-decoration:none;position:relative;overflow:hidden;-webkit-tap-highlight-color:rgba(0,0,0,0)}.mat-tab-link:focus{outline:none}.mat-tab-link:focus:not(.mat-tab-disabled){opacity:1}.mat-tab-link.mat-tab-disabled{cursor:default}.cdk-high-contrast-active .mat-tab-link.mat-tab-disabled{opacity:.5}.mat-tab-link .mat-tab-label-content{display:inline-flex;justify-content:center;align-items:center;white-space:nowrap}.cdk-high-contrast-active .mat-tab-link{opacity:1}[mat-stretch-tabs] .mat-tab-link{flex-basis:0;flex-grow:1}.mat-tab-link.mat-tab-disabled{pointer-events:none}.mat-tab-link::before{margin:5px}@media(max-width: 599px){.mat-tab-link{min-width:72px}}</style><style>.mat-card{transition:box-shadow 280ms cubic-bezier(0.4, 0, 0.2, 1);display:block;position:relative;padding:16px;border-radius:4px}.mat-card._mat-animation-noopable{transition:none !important;animation:none !important}.mat-card>.mat-divider-horizontal{position:absolute;left:0;width:100%}[dir=rtl] .mat-card>.mat-divider-horizontal{left:auto;right:0}.mat-card>.mat-divider-horizontal.mat-divider-inset{position:static;margin:0}[dir=rtl] .mat-card>.mat-divider-horizontal.mat-divider-inset{margin-right:0}.cdk-high-contrast-active .mat-card{outline:solid 1px}.mat-card-actions,.mat-card-subtitle,.mat-card-content{display:block;margin-bottom:16px}.mat-card-title{display:block;margin-bottom:8px}.mat-card-actions{margin-left:-8px;margin-right:-8px;padding:8px 0}.mat-card-actions-align-end{display:flex;justify-content:flex-end}.mat-card-image{width:calc(100% + 32px);margin:0 -16px 16px -16px;display:block;overflow:hidden}.mat-card-image img{width:100%}.mat-card-footer{display:block;margin:0 -16px -16px -16px}.mat-card-actions .mat-button,.mat-card-actions .mat-raised-button,.mat-card-actions .mat-stroked-button{margin:0 8px}.mat-card-header{display:flex;flex-direction:row}.mat-card-header .mat-card-title{margin-bottom:12px}.mat-card-header-text{margin:0 16px}.mat-card-avatar{height:40px;width:40px;border-radius:50%;flex-shrink:0;object-fit:cover}.mat-card-title-group{display:flex;justify-content:space-between}.mat-card-sm-image{width:80px;height:80px}.mat-card-md-image{width:112px;height:112px}.mat-card-lg-image{width:152px;height:152px}.mat-card-xl-image{width:240px;height:240px;margin:-8px}.mat-card-title-group>.mat-card-xl-image{margin:-8px 0 8px}@media(max-width: 599px){.mat-card-title-group{margin:0}.mat-card-xl-image{margin-left:0;margin-right:0}}.mat-card>:first-child,.mat-card-content>:first-child{margin-top:0}.mat-card>:last-child:not(.mat-card-footer),.mat-card-content>:last-child:not(.mat-card-footer){margin-bottom:0}.mat-card-image:first-child{margin-top:-16px;border-top-left-radius:inherit;border-top-right-radius:inherit}.mat-card>.mat-card-actions:last-child{margin-bottom:-8px;padding-bottom:0}.mat-card-actions:not(.mat-card-actions-align-end) .mat-button:first-child,.mat-card-actions:not(.mat-card-actions-align-end) .mat-raised-button:first-child,.mat-card-actions:not(.mat-card-actions-align-end) .mat-stroked-button:first-child{margin-left:0;margin-right:0}.mat-card-actions-align-end .mat-button:last-child,.mat-card-actions-align-end .mat-raised-button:last-child,.mat-card-actions-align-end .mat-stroked-button:last-child{margin-left:0;margin-right:0}.mat-card-title:not(:first-child),.mat-card-subtitle:not(:first-child){margin-top:-4px}.mat-card-header .mat-card-subtitle:not(:first-child){margin-top:-8px}.mat-card>.mat-card-xl-image:first-child{margin-top:-8px}.mat-card>.mat-card-xl-image:last-child{margin-bottom:-8px}</style><style>.mat-tree{display:block}.mat-tree-node{display:flex;align-items:center;flex:1;word-wrap:break-word}.mat-nested-tree-node{border-bottom-width:0}</style><style>[_nghost-ng-c3493644815]{flex:1 1 auto;display:flex;padding:0!important;background-color:transparent!important;min-width:0}[_nghost-ng-c3493644815]   .flex-spacer[_ngcontent-ng-c3493644815]{flex:.1 2 auto}#docViewCard[_ngcontent-ng-c3493644815]{position:relative;padding:0;flex:1 1 35em;max-width:52em;min-width:22em;display:flex}#docViewCard.fullwidth[_ngcontent-ng-c3493644815]{flex:1 1 auto;max-width:100%;min-width:0}#docScrollView[_ngcontent-ng-c3493644815]{padding:0 16px 16px;overflow-y:auto;overflow-x:hidden;width:100%;position:relative}#docView[_ngcontent-ng-c3493644815]{padding-bottom:8em}.content-spinner-overlay[_ngcontent-ng-c3493644815]{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#ffffffb3;z-index:120}.content-spinner[_ngcontent-ng-c3493644815]{width:48px;height:48px;border-radius:50%;border:4px solid rgba(50,73,142,.18);border-top-color:var(--link-color);animation:_ngcontent-ng-c3493644815_content-spinner-rotate .9s linear infinite}@keyframes _ngcontent-ng-c3493644815_content-spinner-rotate{to{transform:rotate(360deg)}}#permalinkBox[_ngcontent-ng-c3493644815]{overflow:hidden;transition:height .3s linear;height:5em;display:flex;position:absolute;left:0;right:0;bottom:0;z-index:100}#permalinkBox.hidden[_ngcontent-ng-c3493644815]{height:0}#permalinkBox[_ngcontent-ng-c3493644815] > mat-card[_ngcontent-ng-c3493644815]{flex:1 1 auto}#permalinkBox[_ngcontent-ng-c3493644815] > mat-card[_ngcontent-ng-c3493644815] > button[_ngcontent-ng-c3493644815]{width:100%}button[_ngcontent-ng-c3493644815]{background-color:var(--link-color)!important;color:var(--fg-color-contrast)!important}#permalinkBox[_ngcontent-ng-c3493644815] > mat-card[_ngcontent-ng-c3493644815] > button.clicked[_ngcontent-ng-c3493644815]{background-color:var(--bg-color-good)!important;color:var(--fg-color-contrast)!important}#fullContentToolsBar[_ngcontent-ng-c3493644815]{display:flex;flex-direction:column;position:sticky;margin:0 0 0 1em;flex:.3 1 min-content;max-width:22em;width:100%}#fullContentToolsBar.drawer[_ngcontent-ng-c3493644815]{transition:right .1s linear;position:absolute;right:0;z-index:50;max-height:calc(100% - 1em)}#fullContentToolsBar[_ngcontent-ng-c3493644815] > mat-card[_ngcontent-ng-c3493644815]{flex:0 1 auto;overflow:auto;box-shadow:var(--fg-shadow)}#fullContentToolsBar[_ngcontent-ng-c3493644815] > mat-card.no-scroll[_ngcontent-ng-c3493644815]{flex:0 0 content}#fullContentToolsBar[_ngcontent-ng-c3493644815] > mat-card[_ngcontent-ng-c3493644815]:not(:first-of-type){margin-top:1em}#fullContentToolsBar.hidden[_ngcontent-ng-c3493644815]{display:none}#contentToolsCloseButton[_ngcontent-ng-c3493644815]{position:absolute;right:1em;top:.5em;z-index:60}#smallPdfBttn[_ngcontent-ng-c3493644815], #smallSlackBttn[_ngcontent-ng-c3493644815], #smallChatBttn[_ngcontent-ng-c3493644815]{margin-top:.5em}#contentToolsOpenButton[_ngcontent-ng-c3493644815]{position:absolute;right:1em;top:.5em;z-index:60}.versionMenuItem[_ngcontent-ng-c3493644815]{background-color:#fff!important;color:#000000de!important}.smallContentToolsBar[_ngcontent-ng-c3493644815]{position:absolute;top:0;right:0;margin-right:.5em;margin-top:3.25em;display:flex;flex-direction:column;gap:.25em}.smallContentToolsBar[_ngcontent-ng-c3493644815] > div[_ngcontent-ng-c3493644815] > button[_ngcontent-ng-c3493644815]{flex:0 0 auto}.smallContentToolsBar[_ngcontent-ng-c3493644815] > div[_ngcontent-ng-c3493644815] > button[_ngcontent-ng-c3493644815]:first-child{margin-right:.5em}.smallContentToolsBar[_ngcontent-ng-c3493644815] > div[_ngcontent-ng-c3493644815] > button[_ngcontent-ng-c3493644815]   img[_ngcontent-ng-c3493644815]{width:1.3em;height:1.6em;margin-top:-2px;display:inline;vertical-align:middle}#smallSlackContentToolsBar[_ngcontent-ng-c3493644815] > div[_ngcontent-ng-c3493644815] > button[_ngcontent-ng-c3493644815]   img[_ngcontent-ng-c3493644815]{width:1.6em}#smallChatContentToolsBar[_ngcontent-ng-c3493644815] > div[_ngcontent-ng-c3493644815] > button[_ngcontent-ng-c3493644815]   img[_ngcontent-ng-c3493644815]{width:1.6em}.sideLink[_ngcontent-ng-c3493644815]   img[_ngcontent-ng-c3493644815]{width:1.5em;height:2em;display:inline;vertical-align:middle;margin-right:1em;margin-left:.2em}#sideSlackLink[_ngcontent-ng-c3493644815]   img[_ngcontent-ng-c3493644815], #sideChatLink[_ngcontent-ng-c3493644815]   img[_ngcontent-ng-c3493644815]{width:2em;margin-right:.6em;margin-left:0}.sideLink[_ngcontent-ng-c3493644815]{flex:1 1 auto;height:4em;line-height:2em;padding:.5em;min-width:10em;display:inline;vertical-align:middle;white-space:nowrap}.sideLink[_ngcontent-ng-c3493644815]:hover{cursor:pointer}.versionSelectorCard[_ngcontent-ng-c3493644815]{padding:.25em;margin:0}.versionSelectorLink[_ngcontent-ng-c3493644815]{display:flex;align-items:center;height:auto;line-height:1.2em;padding:.2em .5em;min-width:0}.versionSelectorLink[_ngcontent-ng-c3493644815]   mat-icon[_ngcontent-ng-c3493644815]{margin-left:0;margin-right:.6em;font-size:1.3em;width:1.3em;height:1.3em}#tocContainer.hidden[_ngcontent-ng-c3493644815]{display:none}.license-heading[_ngcontent-ng-c3493644815]{margin:0;padding:0;font-size:13px;font-weight:700;text-transform:capitalize}.license-hints[_ngcontent-ng-c3493644815]{width:100%;padding:5px 0 10px 10px}.hints-link[_ngcontent-ng-c3493644815]{line-height:16px;margin:6px 0 0;position:relative;display:block;text-overflow:ellipsis;width:100%;overflow:hidden;padding-left:3px;cursor:pointer}#version-string[_ngcontent-ng-c3493644815]{color:var(--fg-color-alt);text-align:end;margin-top:.5em;font-size:8pt;margin-right:5px;opacity:50%;cursor:pointer}#docView[_ngcontent-ng-c3493644815]   img[_ngcontent-ng-c3493644815]{width:auto;max-width:100%;display:block;margin:0 auto 0 0;transition:box-shadow .15s ease,transform .15s ease}#docView[_ngcontent-ng-c3493644815]   img.lightbox-enabled[_ngcontent-ng-c3493644815]{cursor:zoom-in}#docView[_ngcontent-ng-c3493644815]   img.lightbox-enabled[_ngcontent-ng-c3493644815]:hover{box-shadow:0 0 0 3px var(--link-color);transform:translateZ(0)}.item-notification[_ngcontent-ng-c3493644815]{width:60%;height:1.8em;line-height:1.8em;background-color:var(--bg-color-selection);color:var(--fg-color-good);position:absolute;z-index:49;align-content:center;text-align:center;border-radius:.25rem;margin-left:20%}.image-lightbox-overlay[_ngcontent-ng-c3493644815]{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;padding:2em;z-index:150;cursor:zoom-out}.image-lightbox-overlay[_ngcontent-ng-c3493644815]   img[_ngcontent-ng-c3493644815]{max-width:90vw;max-height:90vh;border-radius:6px;box-shadow:var(--fg-shadow);background:#fff;object-fit:contain}</style><style>[_nghost-ng-c4167337354]{font-size:13px;top:0;display:inline-flex;flex-direction:column}.docs-toc-container[_ngcontent-ng-c4167337354]{width:100%;padding:5px 0 10px 10px}.docs-toc-heading[_ngcontent-ng-c4167337354]{margin:0;padding:0;font-size:13px;font-weight:700;text-transform:capitalize}a[_ngcontent-ng-c4167337354]{line-height:16px;margin:6px 0 0;position:relative;display:block;text-overflow:ellipsis;width:100%;overflow:hidden;padding-left:5px}.docs-level-h3[_ngcontent-ng-c4167337354]{margin-left:6px}.docs-level-h4[_ngcontent-ng-c4167337354]{margin-left:12px}.docs-active[_ngcontent-ng-c4167337354]{border-left:2px solid black}</style></head>
+
+<body class="single-page-app-with-titlebar" _nghost-ng-c2705203438="" ng-version="18.2.13"><div _ngcontent-ng-c2705203438="" class="titlebar contrast-colors"><!----><a _ngcontent-ng-c2705203438="" id="logo-link" routerlink="/getting-started" href="https://developer.nds.live/getting-started"><img _ngcontent-ng-c2705203438="" alt="NDS Logo" src="./types_files/nds-logo-small.png" class="logo"></a><span _ngcontent-ng-c2705203438="" id="title"> NDS.Live&nbsp;<!---->Developer&nbsp;<!---->Portal </span><div _ngcontent-ng-c2705203438="" class="search-bar"><select _ngcontent-ng-c2705203438="" class="scope-select ng-untouched ng-pristine ng-valid"><option _ngcontent-ng-c2705203438="" value="">All</option><option _ngcontent-ng-c2705203438="" value="schema" class="ng-star-inserted"> Schema </option><option _ngcontent-ng-c2705203438="" value="getting-started" class="ng-star-inserted"> Getting Started </option><option _ngcontent-ng-c2705203438="" value="certification-and-validation" class="ng-star-inserted"> Certification and Validation </option><option _ngcontent-ng-c2705203438="" value="tools" class="ng-star-inserted"> Tools </option><option _ngcontent-ng-c2705203438="" value="python-sdk" class="ng-star-inserted"> Python SDK </option><option _ngcontent-ng-c2705203438="" value="using-nds.live" class="ng-star-inserted"> Using NDS.Live </option><option _ngcontent-ng-c2705203438="" value="maps" class="ng-star-inserted"> Maps </option><!----></select><input _ngcontent-ng-c2705203438="" type="text" placeholder="Search..." class="search-input ng-untouched ng-pristine ng-valid"><!----></div><button _ngcontent-ng-c2705203438="" mat-icon-button="" id="profileBttn" aria-label="Profile" class="mat-focus-indicator mat-menu-trigger mat-icon-button mat-button-base" aria-haspopup="menu" aria-expanded="false"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c2705203438="" role="img" class="mat-icon notranslate material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font">account_circle</mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button><!----><mat-menu _ngcontent-ng-c2705203438="" ngskiphydration="" class="ng-tns-c219749906-0"><!----></mat-menu></div><div _ngcontent-ng-c2705203438="" class="menubar contrast-colors"><nav mat-tab-nav-bar="" class="mat-tab-nav-bar mat-tab-header mat-primary"><button aria-hidden="true" type="button" mat-ripple="" tabindex="-1" class="mat-ripple mat-tab-header-pagination mat-tab-header-pagination-before mat-elevation-z4 mat-tab-header-pagination-disabled" disabled=""><div class="mat-tab-header-pagination-chevron"></div></button><div class="mat-tab-link-container"><div class="mat-tab-list" style="transform: translateX(0px);"><div class="mat-tab-links"><a mat-tab-link="" class="mat-tab-link mat-focus-indicator ng-star-inserted" aria-disabled="false" id="mat-tab-link-0" tabindex="0"> Getting Started </a><a mat-tab-link="" class="mat-tab-link mat-focus-indicator ng-star-inserted" aria-disabled="false" id="mat-tab-link-1" tabindex="0"> Using NDS.Live </a><a mat-tab-link="" class="mat-tab-link mat-focus-indicator mat-tab-label-active ng-star-inserted" aria-current="page" aria-disabled="false" id="mat-tab-link-2" tabindex="0"> Schema </a><a mat-tab-link="" class="mat-tab-link mat-focus-indicator ng-star-inserted" aria-disabled="false" id="mat-tab-link-3" tabindex="0"> Tools </a><a mat-tab-link="" class="mat-tab-link mat-focus-indicator ng-star-inserted" aria-disabled="false" id="mat-tab-link-4" tabindex="0"> Python SDK </a><a mat-tab-link="" class="mat-tab-link mat-focus-indicator ng-star-inserted" aria-disabled="false" id="mat-tab-link-5" tabindex="0"> Maps </a><a mat-tab-link="" class="mat-tab-link mat-focus-indicator ng-star-inserted" aria-disabled="false" id="mat-tab-link-6" tabindex="0"> Certification and Validation </a><!----></div><mat-ink-bar class="mat-ink-bar" style="visibility: visible; left: 320px; width: 160px;"></mat-ink-bar></div></div><button aria-hidden="true" type="button" mat-ripple="" tabindex="-1" class="mat-ripple mat-tab-header-pagination mat-tab-header-pagination-after mat-elevation-z4 mat-tab-header-pagination-disabled" disabled=""><div class="mat-tab-header-pagination-chevron"></div></button></nav></div><announcement-component _ngcontent-ng-c2705203438="" _nghost-ng-c3649863172=""><div _ngcontent-ng-c3649863172=""></div></announcement-component><!----><div _ngcontent-ng-c2705203438="" class="sidebar-container"><div _ngcontent-ng-c2705203438="" class="sidebar flex" _nghost-ng-c700126013=""><div _ngcontent-ng-c700126013="" class="tree-card-container"><mat-card _ngcontent-ng-c700126013="" class="mat-card mat-focus-indicator thin-scroll"><h2 _ngcontent-ng-c700126013="" class="hidden ng-star-inserted"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator mat-flat-button mat-button-base"><span class="mat-button-wrapper">Getting Started</span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></h2><h2 _ngcontent-ng-c700126013="" class="hidden ng-star-inserted"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator mat-flat-button mat-button-base"><span class="mat-button-wrapper">Using NDS.Live</span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></h2><!----><h2 _ngcontent-ng-c700126013="" class="ng-star-inserted"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator mat-flat-button mat-button-base"><span class="mat-button-wrapper"> Schema </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></h2><!----><mat-tree _ngcontent-ng-c700126013="" role="tree" class="mat-tree cdk-tree"><mat-tree-node _ngcontent-ng-c700126013="" mattreenodetoggle="" class="mat-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" class="mat-tree-node" data-route="/schema/release-notes"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Release Notes </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></div></mat-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/adas"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Adas </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/characteristics"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Characteristics </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/core"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Core </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/display"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Display </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/display-details"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Display Details </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/display-reference"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Display Reference </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/drivepath"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Drivepath </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/instructions"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Instructions </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/lane"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Lane </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/lane-reference"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Lane Reference </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/localization"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Localization </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/name"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Name </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/poi"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Poi </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="true"><div _ngcontent-ng-c700126013="" data-route="/schema/poi-reference"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Poi Reference </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> expand_more </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><ul _ngcontent-ng-c700126013="" class="ng-star-inserted"><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="2" aria-expanded="true"><div _ngcontent-ng-c700126013="" data-route="/schema/poi-reference/2025.09"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> 2025.09 </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> expand_more </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><ul _ngcontent-ng-c700126013="" class="ng-star-inserted"><mat-tree-node _ngcontent-ng-c700126013="" mattreenodetoggle="" class="mat-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="3" aria-expanded="false"><div _ngcontent-ng-c700126013="" class="mat-tree-node" data-route="/schema/poi-reference/2025.09/_module"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> _module </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></div></mat-tree-node><mat-tree-node _ngcontent-ng-c700126013="" mattreenodetoggle="" class="mat-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="3" aria-expanded="true"><div _ngcontent-ng-c700126013="" class="mat-tree-node highlight" data-route="/schema/poi-reference/2025.09/types"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base highlight"><span class="mat-button-wrapper"><!----> types </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></div></mat-tree-node><!----></ul><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="2" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/poi-reference/2024.09"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> 2024.09 </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="2" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/poi-reference/2024.07"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> 2024.07 </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="2" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/poi-reference/2024.03"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> 2024.03 </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="2" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/poi-reference/2023.12"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> 2023.12 </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="2" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/poi-reference/2022.03"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> 2022.03 </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><!----></ul><!----></div><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator expandButton mat-flat-button mat-button-base ng-star-inserted"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate material-icons mat-ligature-font mat-icon-inline mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> add </mat-icon>  Show more </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/registry"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Registry </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/road"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Road </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/road-reference"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Road Reference </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/routing"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Routing </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/routingdata"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Routingdata </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/rules"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Rules </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/search"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Search </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/signs"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Signs </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/smart"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Smart </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/system"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> System </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/traffic"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Traffic </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/vehicle"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Vehicle </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/vehicle-reference"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Vehicle Reference </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/venue"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Venue </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/venue-details"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Venue Details </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><mat-nested-tree-node _ngcontent-ng-c700126013="" class="mat-nested-tree-node cdk-nested-tree-node cdk-tree-node ng-star-inserted" role="treeitem" aria-level="1" aria-expanded="false"><div _ngcontent-ng-c700126013="" data-route="/schema/venue-reference"><div _ngcontent-ng-c700126013="" class="mat-tree-node"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator nav-tree-button mat-flat-button mat-button-base"><span class="mat-button-wrapper"><!----> Venue Reference </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button><button _ngcontent-ng-c700126013="" mat-icon-button="" mattreenodetoggle="" class="mat-focus-indicator tree-arrow mat-icon-button mat-button-base"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c700126013="" role="img" class="mat-icon notranslate mat-icon-rtl-mirror material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font"> chevron_right </mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button></div><!----></div><!----></mat-nested-tree-node><!----></mat-tree><h2 _ngcontent-ng-c700126013="" class="hidden ng-star-inserted"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator mat-flat-button mat-button-base"><span class="mat-button-wrapper">Tools</span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></h2><h2 _ngcontent-ng-c700126013="" class="hidden ng-star-inserted"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator mat-flat-button mat-button-base"><span class="mat-button-wrapper">Python SDK</span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></h2><h2 _ngcontent-ng-c700126013="" class="hidden ng-star-inserted"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator mat-flat-button mat-button-base"><span class="mat-button-wrapper">Maps</span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></h2><h2 _ngcontent-ng-c700126013="" class="hidden ng-star-inserted"><button _ngcontent-ng-c700126013="" mat-flat-button="" class="mat-focus-indicator mat-flat-button mat-button-base"><span class="mat-button-wrapper">Certification and Validation</span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></h2><!----></mat-card></div></div><!----><div _ngcontent-ng-c2705203438="" class="content"><router-outlet _ngcontent-ng-c2705203438=""></router-outlet><doc-view _nghost-ng-c3493644815="" class="ng-star-inserted"><mat-card _ngcontent-ng-c3493644815="" id="docViewCard" class="mat-card mat-focus-indicator"><div _ngcontent-ng-c3493644815="" id="permalinkBox" class="hidden"><div _ngcontent-ng-c3493644815="" class="flex-spacer"></div><mat-card _ngcontent-ng-c3493644815="" class="mat-card mat-focus-indicator"><button _ngcontent-ng-c3493644815="" mat-raised-button="" class="mat-focus-indicator mat-raised-button mat-button-base click-me"><span class="mat-button-wrapper"> Copy link for selection 📋 </span><span matripple="" class="mat-ripple mat-button-ripple"></span><span class="mat-button-focus-overlay"></span></button></mat-card><div _ngcontent-ng-c3493644815="" class="flex-spacer"></div></div><!----><div _ngcontent-ng-c3493644815="" id="docScrollView" class="thin-scroll"><div _ngcontent-ng-c3493644815="" id="docView" class="zserio"><h1 class="anchor-md" id="poi-reference-types">POI Reference Types</h1>
+<div class="doc">
+<p>This package defines identifiers and references for the POI module.</p>
+<p><strong>Dependencies</strong></p>
+</div>
+<div class="code table-responsive"><div class="code-background" style="position: relative;"><table>
+<tbody>
+<tr><td>
+                package <a class="package-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Package-nds-poi-reference-v2025_09-types" title="Package nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">nds.poi.reference.types</a>;
+              </td></tr>
+</tbody>
+</table><button type="button" class="code-copy-btn" title="Copy code">⎘</button></div></div>
+<div class="code table-responsive"><div class="code-background" style="position: relative;"><table>
+<tbody>
+<tr><td>
+                import <a class="package-token" href="https://developer.nds.live/schema/core/2026.03/geometry#Package-nds-core-v2026_03-geometry" title="Package nds.core.v2026_03.geometry" data-doc-element-fixed="y">nds.core.geometry</a>.*;
+              </td></tr>
+<tr><td>
+                import <a class="package-token" href="https://developer.nds.live/schema/core/2026.03/location#Package-nds-core-v2026_03-location" title="Package nds.core.v2026_03.location" data-doc-element-fixed="y">nds.core.location</a>.*;
+              </td></tr>
+</tbody>
+</table><button type="button" class="code-copy-btn" title="Copy code">⎘</button></div></div>
+<strong class="anchor" id="RuleGroup-PoiIdentifierRules" title="RuleGroup PoiIdentifierRules">
+<span>Rules</span>
+</strong>
+<div class="rule_group table table-responsive"><table><tbody>
+<tr>
+<th scope="row">
+<span class="anchor-group" id="poi.reference-z0bsw4"><a class="rule-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#poi.reference-z0bsw4" title="Rule defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">poi.reference-z0bsw4</a></span>
+</th>
+<td>
+<div class="doc">
+<p>Unique POI IDs:</p>
+<p>POI IDs shall be unique per tile or object defined by the smart layer service.</p>
+</div>
+</td>
+</tr>
+</tbody></table></div>
+<h3 class="anchor" id="Subtype-PoiId">
+<span>Subtype PoiId</span>
+</h3>
+<div class="code table-responsive with-used-by"><div class="code-background" style="position: relative;"><table>
+<tbody>
+<tr class="doc"><td>
+<div class="doc">
+                  /**
+                  <div>
+                    A tile unique identifier of a POI.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr><td>
+                subtype <span class="varinteger-token" title="VarInteger">varuint32</span> <a class="subtype-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types/poiid" title="Subtype defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">PoiId</a>;
+              </td></tr>
+</tbody>
+</table><button type="button" class="code-copy-btn" title="Copy code">⎘</button></div></div><div class="collapsible-details"><input class="toggle" id="Subtype-PoiId_collapsible" type="checkbox" data-change-handler-added="true"><label class="lbl-toggle" for="Subtype-PoiId_collapsible" data-click-handler-added="true">Used By</label><div class="collapsible-content"><div class="content-inner"><table><tbody><tr><td><span class="instantiatetype-token">name.instantiations.NamePoiAttributeMap</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2025.09/instantiations/namepoiattributemap" title="InstantiateType defined in nds.name.v2025_09.instantiations" data-doc-element-fixed="y">2025.09</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2024.11/instantiations/namepoiattributemap" title="InstantiateType defined in nds.name.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2024.09/instantiations/namepoiattributemap" title="InstantiateType defined in nds.name.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">name.instantiations.NamePoiAttributeMapList</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2025.09/instantiations/namepoiattributemaplist" title="InstantiateType defined in nds.name.v2025_09.instantiations" data-doc-element-fixed="y">2025.09</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2024.11/instantiations/namepoiattributemaplist" title="InstantiateType defined in nds.name.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2024.09/instantiations/namepoiattributemaplist" title="InstantiateType defined in nds.name.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">name.instantiations.NamePoiAttributeSetList</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2025.09/instantiations/namepoiattributesetlist" title="InstantiateType defined in nds.name.v2025_09.instantiations" data-doc-element-fixed="y">2025.09</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2024.11/instantiations/namepoiattributesetlist" title="InstantiateType defined in nds.name.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2024.09/instantiations/namepoiattributesetlist" title="InstantiateType defined in nds.name.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">name.instantiations.NamePoiAttributeSetMap</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2025.09/instantiations/namepoiattributesetmap" title="InstantiateType defined in nds.name.v2025_09.instantiations" data-doc-element-fixed="y">2025.09</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2024.11/instantiations/namepoiattributesetmap" title="InstantiateType defined in nds.name.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/name/2024.09/instantiations/namepoiattributesetmap" title="InstantiateType defined in nds.name.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">venue.instantiations.ParkingPoiRelationMap</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/venue/2024.09/instantiations/parkingpoirelationmap" title="InstantiateType defined in nds.venue.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">venue.instantiations.ParkingPoiRelationMapList</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/venue/2024.09/instantiations/parkingpoirelationmaplist" title="InstantiateType defined in nds.venue.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="structure-token">poi.poi.Poi</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.11/poi/poi" title="Structure defined in nds.poi.v2024_11.poi" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.09/poi/poi" title="Structure defined in nds.poi.v2024_09.poi" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="subtype-token">poi.reference.types.PoiReference</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="subtype-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types/poireference" title="Subtype defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">2025.09</a></mat-chip></div></td></tr><tr><td><span class="structure-token">rules.layer.RegionPoiRelationList</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/rules/2025.11/layer/regionpoirelationlist" title="Structure defined in nds.rules.v2025_11.layer" data-doc-element-fixed="y">2025.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/rules/2025.09/layer/regionpoirelationlist" title="Structure defined in nds.rules.v2025_09.layer" data-doc-element-fixed="y">2025.09</a></mat-chip></div></td></tr></tbody></table></div></div></div>
+<h3 class="anchor" id="Subtype-PoiCategoryId">
+<span>Subtype PoiCategoryId</span>
+</h3>
+<div class="code table-responsive with-used-by"><div class="code-background" style="position: relative;"><table>
+<tbody>
+<tr class="doc"><td>
+<div class="doc">
+                  /**
+                  <div>
+                    Id of a Poi category.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr><td>
+                subtype <span class="varinteger-token" title="VarInteger">varuint32</span> <a class="subtype-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types/poicategoryid" title="Subtype defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">PoiCategoryId</a>;
+              </td></tr>
+</tbody>
+</table><button type="button" class="code-copy-btn" title="Copy code">⎘</button></div></div><div class="collapsible-details"><input class="toggle" id="Subtype-PoiCategoryId_collapsible" type="checkbox" data-change-handler-added="true"><label class="lbl-toggle" for="Subtype-PoiCategoryId_collapsible" data-click-handler-added="true">Used By</label><div class="collapsible-content"><div class="content-inner"><table><tbody><tr><td><span class="structure-token">poi.poi.Poi</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.11/poi/poi" title="Structure defined in nds.poi.v2024_11.poi" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.09/poi/poi" title="Structure defined in nds.poi.v2024_09.poi" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="structure-token">poi.metadata.PoiCategory</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.11/metadata/poicategory" title="Structure defined in nds.poi.v2024_11.metadata" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.09/metadata/poicategory" title="Structure defined in nds.poi.v2024_09.metadata" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="structure-token">poi.metadata.PoiSearchFilter</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.11/metadata/poisearchfilter" title="Structure defined in nds.poi.v2024_11.metadata" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.09/metadata/poisearchfilter" title="Structure defined in nds.poi.v2024_09.metadata" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="structure-token">poi.metadata.PoiSearchResultDetails</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.11/metadata/poisearchresultdetails" title="Structure defined in nds.poi.v2024_11.metadata" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.09/metadata/poisearchresultdetails" title="Structure defined in nds.poi.v2024_09.metadata" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr></tbody></table></div></div></div>
+<h3 class="anchor" id="Subtype-PoiReference">
+<span>Subtype PoiReference</span>
+</h3>
+<div class="code table-responsive with-used-by"><div class="code-background" style="position: relative;"><table>
+<tbody>
+<tr class="doc"><td>
+<div class="doc">
+                  /**
+                  <span>
+                    Direct reference to a POI within the same tile.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr><td>
+                subtype <a class="subtype-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types/poiid" title="Subtype defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">PoiId</a> <a class="subtype-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types/poireference" title="Subtype defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">PoiReference</a>;
+              </td></tr>
+</tbody>
+</table><button type="button" class="code-copy-btn" title="Copy code">⎘</button></div></div><div class="collapsible-details"><input class="toggle" id="Subtype-PoiReference_collapsible" type="checkbox" data-change-handler-added="true"><label class="lbl-toggle" for="Subtype-PoiReference_collapsible" data-click-handler-added="true">Used By</label><div class="collapsible-content"><div class="content-inner"><table><tbody><tr><td><span class="instantiatetype-token">poi.instantiations.PoiAttributeMap</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.11/instantiations/poiattributemap" title="InstantiateType defined in nds.poi.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.09/instantiations/poiattributemap" title="InstantiateType defined in nds.poi.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">poi.instantiations.PoiAttributeMapList</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.11/instantiations/poiattributemaplist" title="InstantiateType defined in nds.poi.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.09/instantiations/poiattributemaplist" title="InstantiateType defined in nds.poi.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">poi.instantiations.PoiAttributeSetList</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.11/instantiations/poiattributesetlist" title="InstantiateType defined in nds.poi.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.09/instantiations/poiattributesetlist" title="InstantiateType defined in nds.poi.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">poi.instantiations.PoiAttributeSetMap</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.11/instantiations/poiattributesetmap" title="InstantiateType defined in nds.poi.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.09/instantiations/poiattributesetmap" title="InstantiateType defined in nds.poi.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="choice-token">poi.poi.PoiDisplayAreaRelationValue</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="choice-token" href="https://developer.nds.live/schema/poi/2024.11/poi/poidisplayarearelationvalue" title="Choice defined in nds.poi.v2024_11.poi" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="choice-token" href="https://developer.nds.live/schema/poi/2024.09/poi/poidisplayarearelationvalue" title="Choice defined in nds.poi.v2024_09.poi" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="choice-token">poi.poi.PoiDisplayMesh3DRelationValue</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="choice-token" href="https://developer.nds.live/schema/poi/2024.11/poi/poidisplaymesh3drelationvalue" title="Choice defined in nds.poi.v2024_11.poi" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="choice-token" href="https://developer.nds.live/schema/poi/2024.09/poi/poidisplaymesh3drelationvalue" title="Choice defined in nds.poi.v2024_09.poi" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="subtype-token">poi.poi.PoiEntranceAndExitReference</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="subtype-token" href="https://developer.nds.live/schema/poi/2024.11/poi/poientranceandexitreference" title="Subtype defined in nds.poi.v2024_11.poi" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="subtype-token" href="https://developer.nds.live/schema/poi/2024.09/poi/poientranceandexitreference" title="Subtype defined in nds.poi.v2024_09.poi" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="subtype-token">poi.poi.PoiEntranceReference</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="subtype-token" href="https://developer.nds.live/schema/poi/2024.11/poi/poientrancereference" title="Subtype defined in nds.poi.v2024_11.poi" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="subtype-token" href="https://developer.nds.live/schema/poi/2024.09/poi/poientrancereference" title="Subtype defined in nds.poi.v2024_09.poi" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="subtype-token">poi.poi.PoiExitReference</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="subtype-token" href="https://developer.nds.live/schema/poi/2024.11/poi/poiexitreference" title="Subtype defined in nds.poi.v2024_11.poi" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="subtype-token" href="https://developer.nds.live/schema/poi/2024.09/poi/poiexitreference" title="Subtype defined in nds.poi.v2024_09.poi" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="structure-token">poi.types.PoiRelation</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.11/types/poirelation" title="Structure defined in nds.poi.v2024_11.types" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.09/types/poirelation" title="Structure defined in nds.poi.v2024_09.types" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr></tbody></table></div></div></div>
+<h3 class="anchor" id="Enum-PoiStandardCategory">
+<span>Enumeration PoiStandardCategory</span>
+</h3>
+<div class="code table-responsive with-used-by"><div class="code-background" style="position: relative;"><table>
+<thead>
+<tr class="doc"><td colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Standard POI categories. POIs are (indirectly) associated with at least
+                    one standard category.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr><td colspan="2">
+                enum <span class="varinteger-token" title="VarInteger">varuint16</span> <a class="enum-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types/poistandardcategory" title="Enum defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">PoiStandardCategory</a>
+<button class="btn shadow-none" onclick="toggleDoc(this);">
+</button>
+</td></tr>
+<tr><td colspan="2">{</td></tr>
+</thead>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_ACCESS_POINT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Access point to another POI.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_ACCESS_POINT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_ACCESS_POINT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_ACTIVATION_POINT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Activation point, located near an activated POI.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_ACTIVATION_POINT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_ACTIVATION_POINT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_LOGICAL_ACCESS_POINT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Logical access point to another POI.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_LOGICAL_ACCESS_POINT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_LOGICAL_ACCESS_POINT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_GUIDANCE_POINT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Guidance point, which can be used to give intuitive route guidance.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_GUIDANCE_POINT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_GUIDANCE_POINT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_NDSGENERAL">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Default standard category for custom POI categories if no other standard
+                    POI category applies.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_NDSGENERAL" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_NDSGENERAL</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_VEHICLE_REPAIR">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Vehicle repair facility.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_VEHICLE_REPAIR" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_VEHICLE_REPAIR</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_FILLING_STATION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Filling station, also known as gas station or petrol station.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_FILLING_STATION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_FILLING_STATION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_RENT_A_CAR">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Car rental.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_RENT_A_CAR" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_RENT_A_CAR</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CAR_WASH">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Car wash.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CAR_WASH" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CAR_WASH</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CAR_DEALERSHIP">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Car dealership.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CAR_DEALERSHIP" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CAR_DEALERSHIP</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_MOTORCYCLE_DEALERSHIP">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Motorcycle dealership.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_MOTORCYCLE_DEALERSHIP" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_MOTORCYCLE_DEALERSHIP</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_TRUCK_DEALERSHIP">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Truck dealership.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_TRUCK_DEALERSHIP" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_TRUCK_DEALERSHIP</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PARKING_GARAGE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Parking garage.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PARKING_GARAGE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PARKING_GARAGE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PARKING_ROW">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Parking row.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PARKING_ROW" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PARKING_ROW</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PARKING_SPOT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Parking spot.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PARKING_SPOT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PARKING_SPOT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_OPEN_PARKING">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Open parking.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_OPEN_PARKING" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_OPEN_PARKING</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_REST_AREA">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Rest area located along motorways offering one or more recreational
+                    facilities or service functions to drivers.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_REST_AREA" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_REST_AREA</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_ROAD_ASSISTANCE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Road assistance.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_ROAD_ASSISTANCE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_ROAD_ASSISTANCE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CAMPING">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Camping.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CAMPING" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CAMPING</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CARAVAN_SITE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Caravan site.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CARAVAN_SITE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CARAVAN_SITE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_BUS_AND_TRUCK_PARKING">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Parking for buses and trucks.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_BUS_AND_TRUCK_PARKING" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_BUS_AND_TRUCK_PARKING</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_MOTORING_ORG_OFFICE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Motoring organization office. A national club or subscription-based
+                    organization offering services and facilities for motorists.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_MOTORING_ORG_OFFICE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_MOTORING_ORG_OFFICE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CAR_SHIPPING_TERMINAL">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Car shipping terminal where cars are loaded onto ferries.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CAR_SHIPPING_TERMINAL" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CAR_SHIPPING_TERMINAL</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_HOTEL_MOTEL">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Hotel or motel.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_HOTEL_MOTEL" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_HOTEL_MOTEL</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_RESTAURANT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Restaurant offering meals for payment, including seating facilities and
+                    take-away meals. Hotels or pubs can be included in this POI category.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_RESTAURANT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_RESTAURANT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_FAST_FOOD">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Fast-food establishment offering take-away meals for payment.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_FAST_FOOD" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_FAST_FOOD</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_COFFEE_SHOP">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Coffee shop, which mainly serves coffee or tea.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_COFFEE_SHOP" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_COFFEE_SHOP</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_BAR_OR_PUB">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Bar or pub that serves alcoholic beverages, provides seating, and can be
+                    serving food.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_BAR_OR_PUB" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_BAR_OR_PUB</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CINEMA">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Cinema or movie theater.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CINEMA" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CINEMA</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_MUSEUM">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Museum.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_MUSEUM" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_MUSEUM</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_THEATER">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Theater.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_THEATER" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_THEATER</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_LIBRARY">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Library.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_LIBRARY" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_LIBRARY</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_HOSPITAL">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Hospital or polyclinic.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_HOSPITAL" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_HOSPITAL</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PHYSICIAN">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Physician. A licensed medical practitioner who provides services
+                    related to restoring human health.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PHYSICIAN" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PHYSICIAN</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_DENTIST">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Dentist. A licensed medical practitioner who provides dental treatment.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_DENTIST" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_DENTIST</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PHARMACY">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Pharmacy.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PHARMACY" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PHARMACY</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_VETERINARIAN_SERVICE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Veterinarian. A licensed medical practitioner who provides services
+                    related to the medical treatment of animals.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_VETERINARIAN_SERVICE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_VETERINARIAN_SERVICE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_POLICE_STATION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Police station.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_POLICE_STATION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_POLICE_STATION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_POST_OFFICE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Post office.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_POST_OFFICE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_POST_OFFICE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CITY_HALL">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    City hall.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CITY_HALL" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CITY_HALL</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_EMBASSY">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Embassy.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_EMBASSY" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_EMBASSY</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_COURT_HOUSE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Court house.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_COURT_HOUSE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_COURT_HOUSE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_GOVERNMENT_OFFICE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Government office for local, regional, or national government activities.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_GOVERNMENT_OFFICE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_GOVERNMENT_OFFICE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_COMMUNITY_CENTER">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Community center. Facilities and activities for the benefit of the local
+                    community only. Community centers typically cater to special interest
+                    groups, for example, children and teenagers, elderly persons, or people
+                    with disabilities.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_COMMUNITY_CENTER" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_COMMUNITY_CENTER</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_SHOPPING_CENTER">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Shopping center.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_SHOPPING_CENTER" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_SHOPPING_CENTER</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_STORE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Retail store selling goods, for example, book stores,
+                    grocery stores, convenience stores, or clothing stores.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_STORE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_STORE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_BANK">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Bank.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_BANK" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_BANK</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_ATM">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Automated teller machine (ATM), also called cash dispenser.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_ATM" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_ATM</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CURRENCY_EXCHANGE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Currency exchange.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CURRENCY_EXCHANGE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CURRENCY_EXCHANGE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_TOURIST_OFFICE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Tourist office.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_TOURIST_OFFICE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_TOURIST_OFFICE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_TRAVEL_AGENCY">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Travel agency.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_TRAVEL_AGENCY" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_TRAVEL_AGENCY</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_TOURIST_ATTRACTION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Tourist attraction.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_TOURIST_ATTRACTION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_TOURIST_ATTRACTION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_HISTORICAL_MONUMENT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Historical monument.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_HISTORICAL_MONUMENT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_HISTORICAL_MONUMENT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_NATIONAL_PARK">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    National park. Usually related to an access point and an activation
+                    point.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_NATIONAL_PARK" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_NATIONAL_PARK</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CITY_CENTER">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    City center. Usually describes a central activity point of a
+                    settlement or administrative area. Typically corresponds to the town
+                    hall, the central train station, or other central activity center, for
+                    example, a church or pedestrian district.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CITY_CENTER" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CITY_CENTER</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_HAMLET">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Hamlet, a very small village, typically without a church. In some
+                    countries, hamlets are well-known locations and are used by
+                    inhabitants to refer to their home address.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_HAMLET" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_HAMLET</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_ZOO">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Zoological garden.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_ZOO" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_ZOO</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_AMUSEMENT_PARK">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Amusement park.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_AMUSEMENT_PARK" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_AMUSEMENT_PARK</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_GOINGOUT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Places that people visit for evening entertainment: clubs, shows, casinos,
+                    parties, etc.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_GOINGOUT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_GOINGOUT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_STADIUM">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Stadium or sports arena.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_STADIUM" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_STADIUM</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_SPORTS_CENTER">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Sports center. An indoor sports facility or an outdoor location used for
+                    any sport, for example, golf, riding, or sailing.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_SPORTS_CENTER" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_SPORTS_CENTER</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_RECREATION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Recreation facility.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_RECREATION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_RECREATION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_SKI_RESORT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Ski resort.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_SKI_RESORT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_SKI_RESORT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_SWIMMING_POOL">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Swimming pool.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_SWIMMING_POOL" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_SWIMMING_POOL</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_GOLF_COURSE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Golf course.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_GOLF_COURSE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_GOLF_COURSE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_FERRY_TERMINAL">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Ferry terminal.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_FERRY_TERMINAL" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_FERRY_TERMINAL</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_MARINA">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Marina. An area with docking and service facilities for yachts and small boats.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_MARINA" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_MARINA</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_HARBOR">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Harbor. A portion of a sea, a lake, or other large body of water, either
+                    land-locked or artificially protected that is a place of safety for
+                    vessels in stormy weather.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_HARBOR" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_HARBOR</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_BUSINESS_FACILITY">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Business facility where the main activities of a particular business
+                    activity are concentrated.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_BUSINESS_FACILITY" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_BUSINESS_FACILITY</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_EXHIBITION_CONFERENCE_CENTER">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Exhibition or conference center.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_EXHIBITION_CONFERENCE_CENTER" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_EXHIBITION_CONFERENCE_CENTER</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_RAILWAY_STATION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Railway station.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_RAILWAY_STATION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_RAILWAY_STATION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PUBLIC_TRANSIT_STOP">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Public transit stop where passengers can board or exit a public
+                    transport vehicle.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PUBLIC_TRANSIT_STOP" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PUBLIC_TRANSIT_STOP</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PARK_AND_RIDE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Park and ride facility where people switch between their vehicles and
+                    public transport.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PARK_AND_RIDE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PARK_AND_RIDE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_AIRPORT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Airport.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_AIRPORT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_AIRPORT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_AIRLINE_ACCESS">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Airline access. An airline's check-in area at the airport, if there is
+                    more than one terminal.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_AIRLINE_ACCESS" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_AIRLINE_ACCESS</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_TAXI_STAND">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Taxi stand. A designated queuing, loading, and unloading area for taxis,
+                    usually in city centers and buildings with a high volume of pedestrians.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_TAXI_STAND" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_TAXI_STAND</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_EMERGENCY_CALL_STATION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Emergency call station.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_EMERGENCY_CALL_STATION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_EMERGENCY_CALL_STATION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_EMERGENCY_MEDICAL_SERVICE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Emergency medical service.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_EMERGENCY_MEDICAL_SERVICE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_EMERGENCY_MEDICAL_SERVICE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_FIRST_AID_POST">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    First aid station.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_FIRST_AID_POST" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_FIRST_AID_POST</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_FIRE_DEPARTMENT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Fire department, also called fire brigade.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_FIRE_DEPARTMENT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_FIRE_DEPARTMENT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PLACE_OF_WORSHIP">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Place of worship.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PLACE_OF_WORSHIP" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PLACE_OF_WORSHIP</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_EDUCATION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Place of education.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_EDUCATION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_EDUCATION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CUSTOMS">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Customs.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CUSTOMS" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CUSTOMS</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_FRONTIER_CROSSING">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Frontier crossing.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_FRONTIER_CROSSING" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_FRONTIER_CROSSING</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_TOLL_LOCATION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Toll location.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_TOLL_LOCATION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_TOLL_LOCATION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PUBLIC_RESTROOM">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Public restroom equipped with toilets and lavatories for public use.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PUBLIC_RESTROOM" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PUBLIC_RESTROOM</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PUBLIC_PHONE">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Public phone, which may be within a building or on the street.
+                    A public phone can be coin-operated or card-operated.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PUBLIC_PHONE" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PUBLIC_PHONE</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_KINDERGARTEN">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Kindergarten.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_KINDERGARTEN" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_KINDERGARTEN</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_MOUNTAIN_PASS_SUMMIT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Mountain pass summit.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_MOUNTAIN_PASS_SUMMIT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_MOUNTAIN_PASS_SUMMIT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_EV_CHARGING_STATION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Electric vehicle charging station.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_EV_CHARGING_STATION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_EV_CHARGING_STATION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CONTROLLED_ACCESS_INTERSECTION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Intersection on a controlled-access road.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CONTROLLED_ACCESS_INTERSECTION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CONTROLLED_ACCESS_INTERSECTION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CONTROLLED_ACCESS_SMART_IC">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <div>
+                    Smart IC. Controlled-access roads where no cash payments are available.
+                    Only electronic (ETC) payments are available.
+                    Such roads are typically found in Japan or Korea.
+                  </div>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CONTROLLED_ACCESS_SMART_IC" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CONTROLLED_ACCESS_SMART_IC</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CONTROLLED_ACCESS_ENTRY">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Entry to a controlled-access road that is not a motorway.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CONTROLLED_ACCESS_ENTRY" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CONTROLLED_ACCESS_ENTRY</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_CONTROLLED_ACCESS_EXIT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Exit of a controlled-access road that is not a motorway.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_CONTROLLED_ACCESS_EXIT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_CONTROLLED_ACCESS_EXIT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_MOTORWAY_ENTRY">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Motorway entry.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_MOTORWAY_ENTRY" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_MOTORWAY_ENTRY</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_MOTORWAY_EXIT">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Motorway exit.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_MOTORWAY_EXIT" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_MOTORWAY_EXIT</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PARKING_SECTION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Parking section.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PARKING_SECTION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PARKING_SECTION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_PARKING_VENUE_SECTION">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Parking venue section.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_PARKING_VENUE_SECTION" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_PARKING_VENUE_SECTION</a>,</td><td></td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Enum-PoiStandardCategory-EnumItem-POICAT_EV_CHARGING_PARK">
+<tr class="doc"><td class="indent" colspan="2">
+<div class="doc">
+                  /**
+                  <span>
+                    Electric vehicle charging park, consisting of multiple EV charging stations.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td class="indent"><a class="enumitem-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory-EnumItem-POICAT_EV_CHARGING_PARK" title="EnumItem defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">POICAT_EV_CHARGING_PARK</a></td><td></td>
+</tr>
+</tbody>
+<tfoot>
+<tr><td colspan="2">};</td></tr>
+</tfoot>
+</table><button type="button" class="code-copy-btn" title="Copy code">⎘</button></div></div><div class="collapsible-details"><input class="toggle" id="Enum-PoiStandardCategory_collapsible" type="checkbox" data-change-handler-added="true"><label class="lbl-toggle" for="Enum-PoiStandardCategory_collapsible" data-click-handler-added="true">Used By</label><div class="collapsible-content"><div class="content-inner"><table><tbody><tr><td><span class="structure-token">poi.metadata.PoiCategory</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.11/metadata/poicategory" title="Structure defined in nds.poi.v2024_11.metadata" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.09/metadata/poicategory" title="Structure defined in nds.poi.v2024_09.metadata" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="structure-token">poi.reference.types.PoiReferenceIndirect</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types/poireferenceindirect" title="Structure defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">2025.09</a></mat-chip></div></td></tr></tbody></table></div></div></div>
+<h3 class="anchor" id="Structure-PoiReferenceIndirect">
+<span>
+              Structure PoiReferenceIndirect
+            </span>
+</h3>
+<div class="code table-responsive with-used-by"><div class="code-background" style="position: relative;"><table>
+<thead>
+<tr class="doc"><td colspan="3">
+<div class="doc">
+                  /**
+                  <span>
+                    Indirect reference to a POI.
+                  </span>
+                  */
+                </div>
+</td></tr>
+<tr>
+<td colspan="3">
+                  struct <a class="structure-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types/poireferenceindirect" title="Structure defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">PoiReferenceIndirect</a>
+<button class="btn shadow-none" onclick="toggleDoc(this);">
+</button>
+</td>
+</tr>
+<tr><td colspan="3">{</td></tr>
+</thead>
+<tbody class="anchor-group" id="Structure-PoiReferenceIndirect-Field-standardCategory">
+<tr class="doc">
+<td class="indent empty"></td>
+<td colspan="2">
+<div class="doc">
+                    /**
+                    <span>
+                      Standard category of the referenced POI.
+                    </span>
+                    */
+                  </div>
+</td>
+</tr>
+<tr>
+<td class="indent empty"></td>
+<td>
+<a class="enum-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types/poistandardcategory" title="Enum defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">PoiStandardCategory</a>
+</td>
+<td>
+<a class="field-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Structure-PoiReferenceIndirect-Field-standardCategory" title="Field defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">standardCategory</a>;
+                </td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Structure-PoiReferenceIndirect-Field-position">
+<tr class="doc">
+<td class="indent empty"></td>
+<td colspan="2">
+<div class="doc">
+                    /**
+                    <span>
+                      Position of the referenced POI.
+                    </span>
+                    */
+                  </div>
+</td>
+</tr>
+<tr>
+<td class="indent empty"></td>
+<td>
+<a class="structure-token" href="https://developer.nds.live/schema/core/2026.03/geometry/position2d" title="Structure defined in nds.core.v2026_03.geometry" data-doc-element-fixed="y">Position2D</a>(0)
+                </td>
+<td>
+<a class="field-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Structure-PoiReferenceIndirect-Field-position" title="Field defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">position</a>;
+                </td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Structure-PoiReferenceIndirect-Field-roadLocationPath">
+<tr class="doc">
+<td class="indent empty"></td>
+<td colspan="2">
+<div class="doc">
+                    /**
+                    <span>
+                      Optional road location path that is used for map matching.
+                    </span>
+                    */
+                  </div>
+</td>
+</tr>
+<tr>
+<td class="indent empty"></td>
+<td>
+                  optional <a class="structure-token" href="https://developer.nds.live/schema/core/2026.03/location/roadlocationpath" title="Structure defined in nds.core.v2026_03.location" data-doc-element-fixed="y">RoadLocationPath</a>
+</td>
+<td>
+<a class="field-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Structure-PoiReferenceIndirect-Field-roadLocationPath" title="Field defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">roadLocationPath</a>;
+                </td>
+</tr>
+</tbody>
+<tbody class="anchor-group" id="Structure-PoiReferenceIndirect-Field-name">
+<tr class="doc">
+<td class="indent empty"></td>
+<td colspan="2">
+<div class="doc">
+                    /**
+                    <span>
+                      Optional name of a POI, usable for similarity checks.
+                    </span>
+                    */
+                  </div>
+</td>
+</tr>
+<tr>
+<td class="indent empty"></td>
+<td>
+                  optional <span class="string-token" title="String">string</span>
+</td>
+<td>
+<a class="field-token" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Structure-PoiReferenceIndirect-Field-name" title="Field defined in nds.poi.reference.v2025_09.types" data-doc-element-fixed="y">name</a>;
+                </td>
+</tr>
+</tbody>
+<tfoot>
+<tr><td colspan="3">};</td></tr>
+</tfoot>
+</table><button type="button" class="code-copy-btn" title="Copy code">⎘</button></div></div><div class="collapsible-details"><input class="toggle" id="Structure-PoiReferenceIndirect_collapsible" type="checkbox" data-change-handler-added="true"><label class="lbl-toggle" for="Structure-PoiReferenceIndirect_collapsible" data-click-handler-added="true">Used By</label><div class="collapsible-content"><div class="content-inner"><table><tbody><tr><td><span class="instantiatetype-token">poi.instantiations.PoiIndirectAttributeMap</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.11/instantiations/poiindirectattributemap" title="InstantiateType defined in nds.poi.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.09/instantiations/poiindirectattributemap" title="InstantiateType defined in nds.poi.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">poi.instantiations.PoiIndirectAttributeMapList</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.11/instantiations/poiindirectattributemaplist" title="InstantiateType defined in nds.poi.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.09/instantiations/poiindirectattributemaplist" title="InstantiateType defined in nds.poi.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">poi.instantiations.PoiIndirectAttributeSetList</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.11/instantiations/poiindirectattributesetlist" title="InstantiateType defined in nds.poi.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.09/instantiations/poiindirectattributesetlist" title="InstantiateType defined in nds.poi.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="instantiatetype-token">poi.instantiations.PoiIndirectAttributeSetMap</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.11/instantiations/poiindirectattributesetmap" title="InstantiateType defined in nds.poi.v2024_11.instantiations" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="instantiatetype-token" href="https://developer.nds.live/schema/poi/2024.09/instantiations/poiindirectattributesetmap" title="InstantiateType defined in nds.poi.v2024_09.instantiations" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr><tr><td><span class="structure-token">poi.types.PoiRelation</span><div class="ver-chip-list"><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.11/types/poirelation" title="Structure defined in nds.poi.v2024_11.types" data-doc-element-fixed="y">2024.11</a></mat-chip><mat-chip class="ver-chip" color="primary"><a class="structure-token" href="https://developer.nds.live/schema/poi/2024.09/types/poirelation" title="Structure defined in nds.poi.v2024_09.types" data-doc-element-fixed="y">2024.09</a></mat-chip></div></td></tr></tbody></table></div></div></div>
+</div><!----></div><button _ngcontent-ng-c3493644815="" mat-mini-fab="" id="contentToolsCloseButton" class="mat-focus-indicator mat-mini-fab mat-button-base mat-accent ng-star-inserted"><span class="mat-button-wrapper"><mat-icon _ngcontent-ng-c3493644815="" role="img" class="mat-icon notranslate material-icons mat-ligature-font mat-icon-no-color" aria-hidden="true" data-mat-icon-type="font">chevron_right</mat-icon></span><span matripple="" class="mat-ripple mat-button-ripple mat-button-ripple-round"></span><span class="mat-button-focus-overlay"></span></button><!----><!----><mat-menu _ngcontent-ng-c3493644815="" ngskiphydration="" class="ng-tns-c219749906-1 ng-star-inserted"><!----></mat-menu></mat-card><div _ngcontent-ng-c3493644815="" id="fullContentToolsBar" class="ng-star-inserted"><!----><mat-card _ngcontent-ng-c3493644815="" id="tocContainer" class="mat-card mat-focus-indicator thin-scroll"><table-of-contents _ngcontent-ng-c3493644815="" container="#docScrollView" _nghost-ng-c4167337354=""><div _ngcontent-ng-c4167337354="" class="docs-toc-container ng-star-inserted"><div _ngcontent-ng-c4167337354="" class="docs-toc-heading">types</div><nav _ngcontent-ng-c4167337354="" aria-label="types Table of Contents"><a _ngcontent-ng-c4167337354="" class="docs-level-h3 docs-link docs-active ng-star-inserted" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Subtype-PoiId"> Subtype PoiId </a><a _ngcontent-ng-c4167337354="" class="docs-level-h3 docs-link ng-star-inserted" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Subtype-PoiCategoryId"> Subtype PoiCategoryId </a><a _ngcontent-ng-c4167337354="" class="docs-level-h3 docs-link ng-star-inserted" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Subtype-PoiReference"> Subtype PoiReference </a><a _ngcontent-ng-c4167337354="" class="docs-level-h3 docs-link ng-star-inserted" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Enum-PoiStandardCategory"> Enumeration PoiStandardCategory </a><a _ngcontent-ng-c4167337354="" class="docs-level-h3 docs-link ng-star-inserted" href="https://developer.nds.live/schema/poi-reference/2025.09/types#Structure-PoiReferenceIndirect"> Structure PoiReferenceIndirect </a><!----></nav></div><!----></table-of-contents></mat-card><mat-card _ngcontent-ng-c3493644815="" class="mat-card mat-focus-indicator no-scroll ng-star-inserted"><a _ngcontent-ng-c3493644815="" id="sideSlackLink" class="sideLink" style="display: block; height: auto;"><img _ngcontent-ng-c3493644815="" alt="Compare-Logo" src="./types_files/diff.png"> Compare module versions </a><a _ngcontent-ng-c3493644815="" id="sideSlackLink" class="sideLink" style="display: block; height: auto;"><img _ngcontent-ng-c3493644815="" alt="Compare-Logo" src="./types_files/diff.png"> Page diff </a></mat-card><!----><mat-card _ngcontent-ng-c3493644815="" class="mat-card mat-focus-indicator no-scroll ng-star-inserted"><a _ngcontent-ng-c3493644815="" id="sideChatLink" class="sideLink"><img _ngcontent-ng-c3493644815="" alt="Chat-Logo" src="./types_files/chat.png"> Chat with AI Assistant </a></mat-card><!----><mat-card _ngcontent-ng-c3493644815="" class="mat-card mat-focus-indicator no-scroll ng-star-inserted"><a _ngcontent-ng-c3493644815="" id="sideSlackLink" class="sideLink"><img _ngcontent-ng-c3493644815="" alt="Slack-Logo" src="./types_files/slack.png"> Join Support Channels </a></mat-card><!----><!----><mat-card _ngcontent-ng-c3493644815="" class="mat-card mat-focus-indicator no-scroll ng-star-inserted"><div _ngcontent-ng-c3493644815="" class="license-hints"><div _ngcontent-ng-c3493644815="" class="license-heading">Legal Information</div><a _ngcontent-ng-c3493644815="" class="hints-link"> Terms and Conditions </a><a _ngcontent-ng-c3493644815="" class="hints-link"> Imprint </a></div></mat-card><!----><div _ngcontent-ng-c3493644815="" id="version-string"> Portal 2026.2.0 (unknown) </div></div><!----><div _ngcontent-ng-c3493644815="" class="smallContentToolsBar"><!----><!----><!----><!----></div><!----></doc-view><!----></div></div></body></html>
