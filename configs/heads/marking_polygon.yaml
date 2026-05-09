@@ -6,9 +6,11 @@
 decoder: decoder:polygon   # `d_model` and `num_points` are read from the decoder
 loss_weight: 1.0
 kwargs:
-  num_queries: 80          # ground-marking polygons are sparse; 80 covers worst-case scenes
+  num_queries: 30          # 3DHD train split: max GT polygons per sample is 33; 30 covers p95=24
   num_attn_heads: 4
   attn_dropout: 0.0
+  num_decoder_layers: 2  # depth of the multi-layer transformer decoder (default 3)
+  # ffn_hidden: null       # FFN hidden dim per decoder layer (default 4 * d_model)
   presence_threshold: 0.5
   classes:
     - pedestrian_crossing
@@ -21,3 +23,9 @@ kwargs:
     - arrow_deflection_left
     - arrow_deflection_right
     - arrow_left_right
+  dn:
+    enabled: true          # DN-DETR denoising training (training-only; +20-50% per-step cost)
+    groups: 1              # number of independent DN groups; each replicates the GT set with fresh noise
+    max_M: 20              # padded denoising slots per group; cap on GT elements per sample
+    noise_scale_pos: 0.05   # Gaussian std in normalized BEV space (≈1.3 m at 25.6 m half-extent); 0.4 caused decoder to fight matching path
+    loss_weight: 1.0       # multiplier on the DN reconstruction loss when summed with the matching loss

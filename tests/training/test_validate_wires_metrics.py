@@ -49,7 +49,7 @@ def _trainer_with_perfect_head(samples, ckpt_dir):
         predict_gt=True,
         output_element_types=(ElementType.MARKING_LINE, ElementType.RELATION),
     )
-    cfg = TrainerConfig(epochs=1, batch_size=1, device="cpu", ckpt_dir=ckpt_dir)
+    cfg = TrainerConfig(epochs=1, batch_size=1, device="cpu", runs_dir=ckpt_dir)
     return BranchTrainer(
         branch=branch,
         train_dataset=samples,

@@ -22,26 +22,29 @@ it pulls one sample from `train_dataset` and checks every field declared in `bra
 is populated (via `Sample.has_field`). If any are missing it raises `ValueError` before the
 first batch — refusing to silently train on empty data. The companion module-level helper
 `dataset_flags_from_requires(requires) -> dict[str, bool]` translates a branch's `requires`
-list into the matching `DatasetConfig.enable_*` flags; `scripts/train_ground.py` and
-`scripts/train_aerial.py` call it and overwrite the YAML dataset config so a branch that
-needs `bev_image` automatically forces `enable_bev=True`.
+list into the matching `DatasetConfig.enable_*` flags; `build_train_val_datasets` calls it
+and overwrites the dataset config so a branch that needs `bev_image` automatically forces
+`enable_bev=True`.
 
 ## Schedule (typical run)
 
 **Ground branch:**
 ```bash
-python scripts/train_ground.py --branch-config configs/branches/ground.yaml --phase mae
-python scripts/train_ground.py --branch-config configs/branches/ground.yaml --phase weakly_supervised
-python scripts/train_ground.py --branch-config configs/branches/ground.yaml --phase supervised
+python scripts/pretrain_ground.py --phase mae --max-iters 20000
+python scripts/pretrain_ground.py --phase weakly_supervised --max-iters 30000
+python scripts/train.py --branch ground --max-iters 50000
 ```
 
 **Aerial branch:**
 ```bash
-python scripts/train_aerial.py --branch-config configs/branches/aerial.yaml --phase teacher
-python scripts/train_aerial.py --branch-config configs/branches/aerial.yaml --phase distill
+python scripts/pretrain_aerial.py --phase distill --max-iters 30000
+python scripts/train.py --branch aerial --max-iters 50000
 ```
 
-Per-run knobs (`--max-iters`, `--dry-run`) override the YAML.
+Per-run knobs (`--max-iters`, `--dry-run`) override the YAML. `--phase <label>` /
+`--run-name <name>` / `--resume-from <latest|none|name>` (with `--no-resume` shorthand)
+control where this run lands under `<runs_dir>/<phase>/<run_name>/` and which prior run is
+copy-loaded as cold-start weights — see [Run organization & auto-resume](#run-organization--auto-resume).
 
 ## Configuration
 
@@ -51,12 +54,11 @@ Composed layout under `configs/`:
 |---|---|
 | [configs/training.yaml](../../configs/training.yaml) | Shared `trainer:` defaults + `augmentation:` block |
 | [configs/branches/ground.yaml](../../configs/branches/ground.yaml) / [aerial.yaml](../../configs/branches/aerial.yaml) | Branch arch (backbone variant, etc.) + `enabled_heads:` (list of `head:<element_type>:<class>` registry keys) |
-| [configs/heads/<head>.yaml](../../configs/heads/) | Per-head `loss_weight` + constructor `kwargs` |
+| [configs/heads/<head>.yaml](../../configs/heads/) | Per-head `loss_weight` + constructor `kwargs` (including the optional `kwargs.dn` block parsed into [`DNConfig`](dn_training.py) by `setup._instantiate_head`) |
 | [configs/datasets/<name>.yaml](../../configs/datasets/) | Intrinsic dataset properties; `split` set at runtime |
-| [configs/fusion/cross_attention.yaml](../../configs/fusion/cross_attention.yaml) | Cross-attention defaults — currently overridden per-head via `configs/heads/<head>.yaml > kwargs` |
 | [configs/decoders/{polyline,polygon,point_attrs,lane_graph}.yaml](../../configs/decoders/) | Stubs — fill in with the Phase 2 vector-decoder geometry work |
 
-`scripts/train_ground.py` / `train_aerial.py` compose `training.yaml` + the chosen `branches/<branch>.yaml` + `datasets/3dhd.yaml` + each per-head config. `core.config.load_config(path)` resolves transitive `includes:` blocks via `OmegaConf.merge` (see [core/README.md](../core/README.md)). `TrainerConfig.from_dict(training_cfg, max_iters_override=, dry_run_override=, loss_weights=)` is the canonical builder; it folds in the assembled per-head loss weights and CLI overrides.
+`scripts/train.py` (and the per-branch `pretrain_*.py` scripts) delegate to `training.setup.build_trainer(branch_cfg_path, ...)`, which composes `training.yaml` + the chosen `branches/<branch>.yaml` + `datasets/3dhd.yaml` + each per-head config. `core.config.load_config(path)` resolves transitive `includes:` blocks via `OmegaConf.merge` (see [core/README.md](../core/README.md)). `TrainerConfig.from_dict(training_cfg, max_iters_override=, dry_run_override=, loss_weights=, phase_override=, run_name_override=, resume_from_override=)` is the canonical builder; it folds in the assembled per-head loss weights and CLI overrides (including the run-organization flags from `--phase` / `--run-name` / `--resume-from`).
 
 ### `trainer.*` keys (`TrainerConfig` in [trainer_base.py](trainer_base.py))
 
@@ -69,7 +71,10 @@ Composed layout under `configs/`:
 | `learning_rate` | `2e-4` | Adam LR |
 | `weight_decay` | `0.0` | Adam weight decay |
 | `grad_clip` | `5.0` | Max gradient norm; `null` to disable |
-| `ckpt_dir` | `./checkpoints` | Categorized checkpoint root (see [Checkpoint conventions](#checkpoint-conventions)) |
+| `runs_dir` | `./logs` | Per-run root. Each run lands in `<runs_dir>/<phase>/<run_name>/{tb, checkpoints}/`. See [Run organization & auto-resume](#run-organization--auto-resume) |
+| `phase` | `current` | Roadmap-phase label that groups runs (e.g. `phase_a`, `phase_b_dn`). CLI: `--phase` (also reads `$HD_MAP_PHASE`) |
+| `run_name` | `null` | Per-run subfolder name; `null` → UTC timestamp (e.g. `20260509T184500`). CLI: `--run-name` |
+| `resume_from` | `latest` | `"latest"` (auto-resume from most recent prior run in same phase) / `"none"` (cold start) / `"<run_name>"` (explicit). CLI: `--resume-from` / `--no-resume` |
 | `save_every_n_steps` | `null` | Periodic latest-snapshot save (no val cost). `null` = end-of-epoch only |
 | `track_best_metric` | `val_f1/macro` | Scalar key from `validate()` that drives `.best.pt` updates |
 | `best_metric_mode` | `max` | `"max"` (higher = better) or `"min"` (e.g. for loss-tracking) |
@@ -79,7 +84,6 @@ Composed layout under `configs/`:
 | `val_every_n_steps_subset` | `null` | If set, run a cheap subset val every N steps; tagged under `val_subset/*` so it doesn't poison the canonical `val/*` series. Skipped on steps where step-based full val also fires |
 | `val_subset_size` | `64` | Sample cap for the subset val pass |
 | `dry_run` | `false` | Bail before model-forward (smoke-test plumbing only) |
-| `tensorboard_dir` | `null` | If set, writes per-step train scalars + per-validation `val/*` and `val_subset/*` scalars to a timestamped subdirectory. Watch live with `tensorboard --logdir <tensorboard_dir>` |
 | `device` | `"auto"` | `"cuda"` / `"cuda:N"` / `"cpu"` / `"auto"` (cuda if available, else cpu). Prints `[trainer] device=<...>` at startup so silent CPU fallback is visible |
 | `mixed_precision` | `true` | If `true` and `device` is cuda, wraps forward in `torch.amp.autocast(dtype=fp16)` + `GradScaler`. Halves activation memory — required to fit MiT-B2 + 6 ground heads on 8 GB |
 
@@ -97,6 +101,38 @@ The full-val + best-tracking recipe lives in `_run_full_val_and_track_best(val_l
 
 `max_iters` is the primary stop condition. `epochs` defaults to `10_000` (high sentinel) so it rarely fires first; per-run YAML or `--max-iters N` sets the real bound. The trainer flushes a final `_save_all_components` when `max_iters` is hit.
 
+## Run organization & auto-resume
+
+Per-run artifacts (TB events + every component checkpoint) land in one self-contained folder
+per training launch:
+
+```
+<runs_dir>/                       # ${HD_MAP_RUNS_DIR:-./logs}
+└── <phase>/                      # roadmap-phase label, e.g. phase_b_dn, current
+    └── <run_name>/               # default: UTC timestamp (20260509T184500); CLI: --run-name
+        ├── tb/                   # TensorBoard event files
+        └── checkpoints/          # categorized component .pt + .json siblings
+```
+
+The path resolver lives in [runs.py](runs.py) (`resolve_run_dir`, `resolve_resume_run`,
+`resolve_resume_checkpoint_dir`, `find_latest_run_with_checkpoints`, `find_run`,
+`default_run_name`). Constants `CHECKPOINTS_SUBDIR = "checkpoints"` and `TB_SUBDIR = "tb"`
+keep the subfolder names in one place.
+
+`BranchTrainer.__init__` resolves and caches `self.run_dir`, `self.tb_dir`, `self.ckpt_dir`,
+and `self.resume_from_dir` once. It also creates the run dir up front so the SummaryWriter
+has a place to write.
+
+**Auto-resume contract.** When `resume_from = "latest"` (the default), a fresh launch picks
+up the most recent prior run *with checkpoints* in the same phase, copy-loads its component
+weights as cold-start, then writes its own fresh checkpoints into the new run's
+`checkpoints/` subfolder — the prior run is never modified. `"none"` (or `--no-resume`)
+forces every component to cold-start. An explicit `<run_name>` resumes from that exact run.
+The current run's own dir is excluded from the search so its empty `checkpoints/` doesn't
+self-resolve as the latest. Same `runs.py` resolver is used by inference / evaluation — see
+[`pipeline.runner.build_runner_from_config`](../pipeline/runner.py) and
+[`scripts/evaluate.py`](../../scripts/evaluate.py).
+
 ## Checkpoint conventions
 
 Branches own their backbone via `Branch.named_components()` (yields `(category, name, module)` triples — defaults to `("backbones", branch.name, self.backbone)` when `self.backbone` exists). Heads / fusion / decoders are top-level and registered by the train script through the trainer's `top_level_components: dict[str, dict[str, nn.Module]]` argument. The free function `iter_trainable_components(branch, top_level_components)` (in [trainer_base.py](trainer_base.py)) is the shared walk for non-trainer callers.
@@ -110,10 +146,13 @@ Branches own their backbone via `Branch.named_components()` (yields `(category, 
 | `save_best(module, ckpt_dir, *, category, name, metric_value, metric_name, mode="max", metadata=None) -> bool` | `<ckpt_dir>/<category>/<name>.best.pt` + `.json` only when the metric improves on the previous best |
 | `_write_metadata(...)` | Internal — single source of truth for the `.json` metadata shape |
 
-Disk layout:
+`<ckpt_dir>` is always `<runs_dir>/<phase>/<run_name>/checkpoints/` — the trainer passes
+`self.ckpt_dir` (resolved at init via `runs.resolve_run_dir`).
+
+Disk layout under one run's `checkpoints/`:
 
 ```
-checkpoints/
+<runs_dir>/<phase>/<run_name>/checkpoints/
 ├── backbones/
 │   ├── ground_2_5d.pt          # latest snapshot
 │   ├── ground_2_5d.best.pt     # best on tracked metric
@@ -124,14 +163,17 @@ checkpoints/
 │   ├── curbs.best.pt
 │   ├── marking_line.pt
 │   ├── marking_polygon.pt
-│   └── ...
+│   └── marking_line_classifier/   # per-class classifier subcomponents
+│       ├── solid.pt
+│       ├── dashed.pt
+│       └── stop_line.pt
 ├── fusion/                     # cross-attention parameters when set up as a top-level component
 └── decoders/                   # PolylineDecoder / PolygonDecoder weights (one file per decoder)
 ```
 
 The `.json` metadata sibling carries `{step, epoch, metric_name, metric_value, saved_at, ...}`. Cold-start (missing `.pt`) is per-category — backbones fall back to HF-pretrained init from the branch's `__init__`; heads / fusion / decoders fall back to fresh init. The trainer logs `[trainer] <category>/<name>.pt missing — cold-starting from module init` so a missing checkpoint is never silent.
 
-`BranchTrainer` exposes the iteration / save helpers (`_iter_components`, `_load_all_components`, `_save_all_components`, `_save_best_components`); they all delegate to the free `iter_trainable_components` walker.
+`BranchTrainer` exposes the iteration / save helpers (`_iter_components`, `_load_all_components`, `_save_all_components`, `_save_best_components`); they all delegate to the free `iter_trainable_components` walker. On startup `_load_all_components` reads from `self.resume_from_dir / "checkpoints"` (the auto-resume source); every save then writes into `self.ckpt_dir` (this run's own folder).
 
 ## Losses
 
@@ -144,12 +186,28 @@ The `.json` metadata sibling carries `{step, epoch, metric_name, metric_value, s
 - `masked_per_class_bce` — mask-gated per-class BCE
 - `masked_heading_cosine_loss` — `1 - cos(angle)` masked & averaged over a binary mask
 
-[losses_set.py](losses_set.py) provides `set_prediction_loss(pred_presence_logits, pred_geometry, gt_geometry, matches, *, pred_class_logits=None, gt_class_per_sample=None, ...) -> dict[str, Tensor]` — the DETR-style loss every query-based head computes against [`fusion.hungarian_match_batch`](../fusion/hungarian.py)'s assignment. Returns `{"presence", "geometry", ["class"], "total"}` so callers can log per-component scalars. Each head's `_QueryHeadScaffold.compute_loss` runs:
+[losses_perm.py](losses_perm.py) provides MapTR sec 3.3 permutation-equivariant primitives shared between the matcher and the loss:
 
-1. `_attend(features_per_branch)` → fused query tokens → `QueryDecoder` → `(presence_logits, geometry, [class_logits])`.
+- `min_l1_polyline(pred, gt)` / `min_l1_polygon(pred, gt)` — pairwise mean-L1 minimized over the equivalence class (forward/reverse for polylines; cyclic-rotation × reflection for polygons). `min_l1_perm_equivariant(..., geometry_kind=...)` dispatches between them.
+- `best_perm_gt_polyline` / `best_perm_gt_polygon` (and `best_perm_gt(..., geometry_kind=...)`) — return the GT vertices reordered to the L1-best permutation. Threading the same alignment through L1 and edge-direction prevents the two losses from fighting each other.
+- `edge_direction_loss(pred, gt_aligned, *, geometry_kind)` — `1 - mean(cos)` between consecutive edge vectors (closing edge included for polygons).
+- `polygon_permutation_indices(K)` — cached `(2K, K)` permutation table.
+
+[losses_set.py](losses_set.py) provides `set_prediction_loss(pred_presence_logits, pred_geometry, gt_geometry, matches, *, pred_class_logits=None, gt_class_per_sample=None, weight_edge_direction=0.5, geometry_kind="polyline", ...) -> dict[str, Tensor]` — the DETR-style loss every query-based head computes against [`fusion.hungarian_match_batch`](../fusion/hungarian.py)'s assignment. Returns `{"presence_matched", "presence_unmatched", "geometry", "edge_direction", ["class"], "total"}` so callers can log per-component scalars. The matched-pair geometry term aligns GT via `best_perm_gt(..., geometry_kind)`; the same aligned GT also feeds `edge_direction_loss` so the two terms agree on the parametrization. `geometry_kind` must match the kind passed to `hungarian_match_batch` (`"polyline"` for polyline heads; `"polygon"` for polygon heads). Each head's `_QueryHeadScaffold.compute_loss` runs:
+
+1. `_attend(features_per_branch)` → decoded query tokens → `QueryDecoder` → `(presence_logits, geometry, [class_logits])`.
 2. Per-sample `_build_targets(sample)` (`extract_polyline_targets` / `extract_polygon_targets` from [branches/ground/targets.py](../branches/ground/targets.py)) → `ElementTargets`.
-3. `hungarian_match_batch(pred_geometry, gt_geometry_per_sample, ...)` → one-to-one assignment.
-4. `set_prediction_loss(...)` → scalar.
+3. `hungarian_match_batch(pred_geometry, gt_geometry_per_sample, geometry_kind=...)` → one-to-one assignment.
+4. `set_prediction_loss(..., geometry_kind=...)` → scalar.
+
+[dn_training.py](dn_training.py) provides the DN-DETR opt-in denoising path used by `_QueryHeadScaffold.compute_loss` when `dn.enabled and self.training` is True:
+
+- `DNConfig` — dataclass bundling `enabled`, `groups` (`P`), `max_M`, `noise_scale_pos`, `loss_weight`. Defaults make DN a no-op. Constructed by `setup._instantiate_head` from the YAML `kwargs.dn` dict.
+- `DNBatch` + `build_dn_queries(gt_geometry_per_sample, *, num_groups, max_M, noise_scale_pos, bev_half_extent_m, device, dtype)` — per-sample noised-GT centroid anchors padded to `(B, P*max_M)` plus the original (un-noised) GT vertices as the reconstruction target.
+- `build_dn_attn_mask(num_matching, num_dn, *, device)` — static `(W, W)` self-attention mask blocking matching → denoising attention so denoising queries (which encode noised GT positions) can't leak the answer to the matching path.
+- `dn_reconstruction_loss(...)` — perm-equivariant L1 on geometry + presence BCE (every valid DN slot is a real GT, by construction). Padded slots contribute nothing.
+
+DN is purely training-time auxiliary supervision; `forward_inference` always strips it. Total loss = `matching_loss + dn.loss_weight * dn_reconstruction_loss["dn_total"]`.
 
 `RoadTopologyHead` adds a deterministic post-decode endpoint-pairing pass for `RELATION` edges; only the polyline head is supervised. Aerial heads are planned to use `focal + smooth_L1` per 3DHDNet §IV-C.
 
@@ -183,7 +241,7 @@ same matching on a trained checkpoint and prints the aggregated table.
 `TrainerConfig.dry_run = True` short-circuits before model-forward — used by training smoke tests so the surrounding plumbing (DataLoader, optimizer, ckpt path setup) can be exercised without instantiating heavy backbones or hitting the aerial branch's `NotImplementedError`.
 
 ```bash
-python scripts/train_ground.py --config <cfg> --max-iters 1 --dry-run
+python scripts/train.py --branch ground --max-iters 1 --dry-run
 ```
 
 ## Roadmap Tasks
@@ -234,7 +292,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 ## What's wired today
 
 - `BranchTrainer` loop (DataLoader, optimizer, grad-clip).
-- Trainable-component contract: `Branch.named_components()` (yields backbone) + trainer's `top_level_components: dict[str, dict[str, nn.Module]]` (heads / fusion / decoders). Categorized save/load via `save_component` / `load_component` / `save_best` under `<ckpt_dir>/<category>/<name>.{pt,best.pt,json}`. Cold-start fallback per category (backbone → HF init, heads / fusion / decoders → fresh init).
+- Trainable-component contract: `Branch.named_components()` (yields backbone) + trainer's `top_level_components: dict[str, dict[str, nn.Module]]` (heads / fusion / decoders). Categorized save/load via `save_component` / `load_component` / `save_best` under `<runs_dir>/<phase>/<run_name>/checkpoints/<category>/<name>.{pt,best.pt,json}`. Cold-start fallback per category (backbone → HF init, heads / fusion / decoders → fresh init). Auto-resume copy-loads from the latest prior run in the same phase via [`runs.resolve_resume_run`](runs.py).
 - Iter-based termination: `max_iters` is the primary stop; `epochs` defaults to a high sentinel (`10_000`).
 - Tiered validation: `val_every_n_steps_subset` runs cheap subset val tagged under `val_subset/*`; `val_every_n_steps_full` and `val_every_n_epochs` run the canonical full val tagged under `val/*` and drive `.best.pt` via `track_best_metric` + `best_metric_mode` (shared `_run_full_val_and_track_best` helper). Subset val is skipped on steps where step-based full val also fires.
 - Periodic snapshot save: `save_every_n_steps` writes the latest `.pt` for every component without running val.
@@ -247,7 +305,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 - `_set_train_mode(train: bool)` syncs `train()` / `eval()` across the branch and every top-level component.
 - `BranchTrainer.validate()` builds per-sample predictions through `_predict_one_sample(sample)` — same feature-centric dispatch shape as training, so val and train share the same forward path.
 - Device + precision: `__init__` resolves `config.device` via `_resolve_device()` (`"auto"` → cuda when available else cpu) and calls `branch.to(self.device)` (plus every `top_level_components` module) so the model lives where the data will arrive. Prints `[trainer] device=<...>` at startup. When `mixed_precision=True` and the device is cuda, `fit()` wraps the forward pass in `torch.amp.autocast("cuda", dtype=fp16)` and uses `GradScaler` for the backward — prints `[trainer] mixed_precision=fp16 (autocast on)` once.
-- TensorBoard: when `tensorboard_dir` is set, `__init__` builds a `SummaryWriter` under a timestamped subdirectory (prints `[tensorboard] writing to <path>`). `_log_train_step()` writes per-step `train/loss/total`, `train/loss/<head>`, and `train/lr`; stdout cadence stays gated by `log_every_n_steps`. Validation metrics forward to TensorBoard once per validation pass under either `val/*` or `val_subset/*`.
+- TensorBoard: `__init__` builds a `SummaryWriter` rooted at `self.tb_dir` (i.e. `<run_dir>/tb/`) and prints `[tensorboard] writing to <path>`. `_log_train_step()` writes per-step `train/loss/total`, `train/loss/<head>`, and `train/lr`; stdout cadence stays gated by `log_every_n_steps`. Validation metrics forward to TensorBoard once per validation pass under either `val/*` or `val_subset/*`.
 - `BranchTrainer.validate()` accepts `subset_size: int | None` and uses `metrics.compute_per_sample_metrics()` (the helper that combines per-class + topology-edge matching with the `topology_<relation_type>` namespacing) so `evaluate.py` and the trainer's val loop share the exact same logic. Returns per-head val loss + per-`kind` precision/recall/F1 + per-`relation_type` topology edge metrics.
 - MAE / weakly-supervised pre-training inner loops still raise `NotImplementedError` (Phase 1 tasks — slot in once the `forward_features` contract is stable).
 - Aerial branch `compute_loss` is `NotImplementedError` (Phase 3 task).

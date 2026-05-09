@@ -50,7 +50,7 @@ def test_compute_batch_losses_calls_forward_features_batch_exactly_once(monkeypa
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"head_a": head_a, "head_b": head_b}},
     )
     losses = trainer.compute_batch_losses([_bare_sample(), _bare_sample()])
@@ -67,7 +67,7 @@ def test_compute_batch_losses_keys_by_head_name(tmp_path):
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"head_a": head_a, "head_b": head_b}},
     )
     losses = trainer.compute_batch_losses([_bare_sample()])
@@ -94,7 +94,7 @@ def test_compute_batch_losses_passes_features_keyed_by_branch_modality(monkeypat
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"recorder": head}},
     )
     trainer.compute_batch_losses([_bare_sample()])
@@ -117,7 +117,7 @@ def test_compute_batch_losses_with_no_heads_returns_empty_dict(monkeypatch, tmp_
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {}},
     )
     losses = trainer.compute_batch_losses([_bare_sample()])
@@ -134,7 +134,7 @@ def test_compute_batch_losses_with_empty_samples_returns_empty_dict(tmp_path):
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"stub_head": head}},
     )
     losses = trainer.compute_batch_losses([])

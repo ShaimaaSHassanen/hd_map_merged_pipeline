@@ -48,7 +48,7 @@ def _perfect_trainer(samples, ckpt_dir):
         branch=branch,
         train_dataset=samples,
         val_dataset=samples,
-        config=TrainerConfig(device="cpu", ckpt_dir=ckpt_dir),
+        config=TrainerConfig(device="cpu", runs_dir=ckpt_dir),
         top_level_components={"heads": {"stub_head": head}},
     )
 

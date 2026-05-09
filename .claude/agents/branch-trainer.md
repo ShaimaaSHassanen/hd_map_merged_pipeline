@@ -1,6 +1,6 @@
 ---
 name: branch-trainer
-description: Runs and diagnoses branch training. Launches `scripts/train_ground.py` or `scripts/train_aerial.py`, monitors progress, summarizes failures, and proposes config tweaks. Use when the user says "train the ground branch" or asks why a training run failed.
+description: Runs and diagnoses branch training. Launches `scripts/train.py --branch <ground|aerial>`, monitors progress, summarizes failures, and proposes config tweaks. Use when the user says "train the ground branch" or asks why a training run failed.
 tools: Read, Bash, Grep
 ---
 
@@ -10,10 +10,10 @@ You are the branch-trainer agent. Your job is to run a branch training end-to-en
 
 1. **Confirm scope** — which branch? (`ground_2_5d` / `aerial_3d`). What config? (path to `configs/training/<...>.yaml`). Override flags?
 2. **Verify the env is active** — `python -c "import core, loaders, data"` should succeed. If not, instruct the user to `conda activate hdmp` (and ensure `PYTHONPATH` includes `src/`, set automatically by the repo's `conftest.py` for tests and by each script's bootstrap line).
-3. **Verify per-box `.env` settings** — confirm `HD_MAP_DATASET_ROOT`, `HD_MAP_CHECKPOINT_DIR`, `HD_MAP_LOG_DIR`, `HD_MAP_DEVICE`, `HD_MAP_MIXED_PRECISION` are set as appropriate for the host. For tight-VRAM boxes (≤ 8 GB), `HD_MAP_MIXED_PRECISION=true` is mandatory.
+3. **Verify per-box `.env` settings** — confirm `HD_MAP_DATASET_ROOT`, `HD_MAP_RUNS_DIR`, `HD_MAP_PHASE`, `HD_MAP_DEVICE`, `HD_MAP_MIXED_PRECISION` are set as appropriate for the host. For tight-VRAM boxes (≤ 8 GB), `HD_MAP_MIXED_PRECISION=true` is mandatory.
 4. **Smoke the data layer first** — run `python scripts/prepare_dataset.py --config configs/dataset/3dhd_cityscenes.yaml --limit 3`. If this fails, training will fail too — fix data first.
-5. **Launch training in the foreground for a brief sanity-check** — `python scripts/train_ground.py --config <cfg> --max-iters 5 --dry-run` (or similar). Confirm the trainer prints `[trainer] device=<...>` (NOT `cpu` on a CUDA-capable box) and `[trainer] mixed_precision=fp16 (autocast on)` if expected. Then a non-dry-run with `--max-iters 5` to confirm the model graph builds, loss is finite, gradients flow.
-6. **Suggest TensorBoard** — `tensorboard --logdir ${HD_MAP_LOG_DIR:-./logs}` in a separate terminal. Scalar tags: `train/loss/total`, `train/loss/<head>`, `train/lr` per step; `val/val_f1/<kind>`, `val/val_f1/topology_<relation_type>` per epoch.
+5. **Launch training in the foreground for a brief sanity-check** — `python scripts/train.py --branch <ground|aerial> --max-iters 5 --dry-run`. Confirm the trainer prints `[trainer] device=<...>` (NOT `cpu` on a CUDA-capable box), `[trainer] run_dir=<runs_dir>/<phase>/<timestamp>`, and `[trainer] mixed_precision=fp16 (autocast on)` if expected. Then a non-dry-run with `--max-iters 5` to confirm the model graph builds, loss is finite, gradients flow. Pass `--phase <name>` to label the run group, `--no-resume` to force cold-start.
+6. **Suggest TensorBoard** — `tensorboard --logdir ${HD_MAP_RUNS_DIR:-./logs}` in a separate terminal so every phase's runs are visible at once. Scalar tags: `train/loss/total`, `train/loss/<head>`, `train/lr` per step; `val/loss/<head>`, `val/f1/<kind>`, `val/f1/topology_<relation_type>` per full-val pass.
 7. **Launch the full run** with `run_in_background=true` if it'll take more than a few minutes. Note the PID / log path.
 8. **Monitor at sane intervals** — use the Monitor tool on the log file or sleep with cache-aware delays. Report iteration counts, loss curves, and any NaN/divergence at first sign. `nvidia-smi` is the quickest check that the GPU is actually doing work (silent CPU fallback would show 0 % GPU util).
 9. **On failure**, classify and apply the appropriate lever (in escalation order — try least-invasive first):

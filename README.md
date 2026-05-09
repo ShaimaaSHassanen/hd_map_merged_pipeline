@@ -104,7 +104,7 @@ The data layer abstracts both modes behind a single `Sample` schema — branches
 | GPU | NVIDIA, ≥ 8 GB VRAM, sm_61+ (GTX 10-series and newer) | ≥ 16 GB VRAM, Ampere (RTX 30-series) or newer |
 | CUDA driver | 12.x (any minor — torch wheels are minor-version forward-compatible) | ≥ 12.4 |
 | RAM | 16 GB (3DHD point clouds are 100M+ points per tile and load fully into RAM today) | 32 GB+ |
-| Disk | 30 GB for the 3DHD CityScenes dataset, plus ~10 GB for checkpoints / logs | SSD strongly recommended |
+| Disk | 30 GB for the 3DHD CityScenes dataset, plus ~10 GB per training run under `runs/` | SSD strongly recommended |
 
 ### Tested setup
 
@@ -152,7 +152,7 @@ Three stages: **Setup** (one-time), **Training** (iterate per branch), **Inferen
 conda env create -f environment.yml
 conda activate hdmp
 
-# 2. Configure paths via .env (HD_MAP_DATASET_ROOT, HD_MAP_CHECKPOINT_DIR, HD_MAP_LOG_DIR, etc.)
+# 2. Configure paths via .env (HD_MAP_DATASET_ROOT, HD_MAP_RUNS_DIR, HD_MAP_PHASE, etc.)
 cp .env.example .env
 $EDITOR .env
 
@@ -175,43 +175,51 @@ python scripts/pretrain_ground.py --phase mae --max-iters 20000
 python scripts/pretrain_ground.py --phase weakly_supervised --max-iters 30000
 python scripts/pretrain_aerial.py --phase distill --max-iters 30000
 
-# Supervised training, ground branch. Runs until trainer.max_iters (set per-run via CLI or
-# configs/training.yaml). epochs defaults to a high sentinel (10 000) so iter-based
-# termination dominates.
-python scripts/train.py --branch ground --max-iters 50000
+# Supervised training, ground branch. Lands in <runs_dir>/<phase>/<run_name>/ — phase groups
+# runs that share an experiment label, run_name defaults to a UTC timestamp. Auto-resume
+# picks up the most recent prior run in the same phase as cold-start weights, then writes
+# fresh checkpoints into this run's own folder.
+python scripts/train.py --branch ground --phase phase_b_dn --max-iters 50000
 
 # Supervised training, aerial branch — Phase 3 wires up forward_features; today this is a
 # smoke-only path.
 python scripts/train.py --branch aerial --dry-run
 
-# Resume training: rerun the same command. `_load_all_components` auto-loads what's
-# already in $HD_MAP_CHECKPOINT_DIR; missing components cold-start from module init.
-python scripts/train.py --branch ground --max-iters 50000
+# Override resume behaviour: `--no-resume` cold-starts every component;
+# `--resume-from <run_name>` pins to a specific prior run.
+python scripts/train.py --branch ground --phase phase_b_dn --no-resume
 
 # Watch live in TensorBoard (separate terminal). See §"TensorBoard logging" for the scalar tags.
-tensorboard --logdir ${HD_MAP_LOG_DIR:-./logs}
+tensorboard --logdir ${HD_MAP_RUNS_DIR:-./logs}
 ```
 
-**Checkpoint layout** (lands under `$HD_MAP_CHECKPOINT_DIR`, default `./checkpoints`):
+**Run / checkpoint layout** (lands under `${HD_MAP_RUNS_DIR:-./logs}`):
 
 ```
-checkpoints/
-├── backbones/
-│   ├── ground_2_5d.pt          ← latest snapshot (overwritten on save)
-│   ├── ground_2_5d.best.pt     ← snapshot from the best val/f1/macro so far
-│   └── ground_2_5d.json        ← metadata sibling: {step, epoch, saved_at, ...}
-└── heads/
-    ├── curbs.pt                ← single-class head: flat layout
-    ├── road_topology.pt
-    ├── marking_line_detector.pt
-    ├── marking_line_classifier/   ← per-class classifier head: subdirectory per class
-    │   ├── solid.pt
-    │   ├── dashed.pt
-    │   └── stop_line.pt
-    └── marking_polygon_classifier/
-        ├── pedestrian_crossing.pt
-        ├── chevron.pt
-        └── ...
+runs/
+└── <phase>/                          ← e.g. phase_a, phase_b_dn, current (default)
+    └── <run_name>/                   ← UTC timestamp by default; --run-name overrides
+        ├── tb/
+        │   └── events.out.tfevents.… ← TensorBoard event files for this run
+        └── checkpoints/
+            ├── backbones/
+            │   ├── ground_2_5d.pt          ← latest snapshot
+            │   ├── ground_2_5d.best.pt     ← best on tracked metric
+            │   └── ground_2_5d.json        ← metadata sibling
+            ├── heads/
+            │   ├── curbs.pt
+            │   ├── road_topology.pt
+            │   ├── marking_line_detector.pt
+            │   ├── marking_line_classifier/   ← per-class subdirectory
+            │   │   ├── solid.pt
+            │   │   ├── dashed.pt
+            │   │   └── stop_line.pt
+            │   └── marking_polygon_classifier/
+            │       ├── pedestrian_crossing.pt
+            │       └── ...
+            └── decoders/
+                ├── polyline.pt
+                └── polygon.pt
 ```
 
 Per-class subdirectories are the key seam for the active-learning loop: re-train one class on review-fed data, ship just that single `.pt` file, leave the rest untouched.
@@ -219,14 +227,15 @@ Per-class subdirectories are the key seam for the active-learning loop: re-train
 ### Inference
 
 ```bash
-# Default: load checkpoints from $HD_MAP_CHECKPOINT_DIR (or ./checkpoints), 3DHD test split,
-# emit Lanelet2 + NDS to outputs/run_001 + a review queue for low-confidence elements.
+# Default: auto-load the latest checkpointed run under <runs_dir>/<phase>/ (phase falls
+# back to $HD_MAP_PHASE, then to "current"), 3DHD test split, emit Lanelet2 + NDS to
+# outputs/run_001 + a review queue for low-confidence elements.
 python scripts/run_inference.py --config configs/pipeline.yaml --out outputs/run_001
 
-# Pick a specific training run's checkpoints.
+# Pick a specific phase + run.
 python scripts/run_inference.py \
     --config configs/pipeline.yaml \
-    --checkpoint-dir outputs/run_2026-05-07/checkpoints \
+    --phase phase_b_dn --from-run 20260509T184500 \
     --out outputs/run_002
 
 # Production data (no GT, just predictions).
@@ -235,14 +244,15 @@ python scripts/run_inference.py \
     --out outputs/run_003
 
 # Mix-and-match per-class checkpoints (active-learning workflow): assemble a checkpoint
-# directory by hand, point inference at it. Missing files cold-start.
+# directory by hand, point inference at it via the explicit `--checkpoint-dir` override
+# (bypasses --phase / --from-run). Missing files cold-start.
 mkdir -p inference_ckpts/{backbones,heads/marking_line_classifier}
-cp last_week/backbones/ground_2_5d.pt                         inference_ckpts/backbones/
-cp last_week/heads/curbs.pt                                   inference_ckpts/heads/
-cp last_week/heads/marking_line_detector.pt                   inference_ckpts/heads/
-cp run_A/heads/marking_line_classifier/solid.pt               inference_ckpts/heads/marking_line_classifier/
-cp today/heads/marking_line_classifier/dashed.pt              inference_ckpts/heads/marking_line_classifier/
-cp today/heads/marking_line_classifier/stop_line.pt           inference_ckpts/heads/marking_line_classifier/
+cp runs/phase_a/20260501T120000/checkpoints/backbones/ground_2_5d.pt   inference_ckpts/backbones/
+cp runs/phase_a/20260501T120000/checkpoints/heads/curbs.pt             inference_ckpts/heads/
+cp runs/phase_a/20260501T120000/checkpoints/heads/marking_line_detector.pt   inference_ckpts/heads/
+cp runs/phase_a/20260501T120000/checkpoints/heads/marking_line_classifier/solid.pt    inference_ckpts/heads/marking_line_classifier/
+cp runs/phase_b/20260509T184500/checkpoints/heads/marking_line_classifier/dashed.pt   inference_ckpts/heads/marking_line_classifier/
+cp runs/phase_b/20260509T184500/checkpoints/heads/marking_line_classifier/stop_line.pt   inference_ckpts/heads/marking_line_classifier/
 python scripts/run_inference.py --config configs/pipeline.yaml --checkpoint-dir inference_ckpts/
 
 # Smoke run: cap at 5 samples (no real exports written).
@@ -255,13 +265,28 @@ python scripts/run_inference.py --config configs/pipeline.yaml --max-samples 5
 python scripts/ingest_review.py --reviewed outputs/run_001/review/reviewed.jsonl
 ```
 
-## TensorBoard logging
+### Visualizing inference outputs
 
-Every training run writes scalars to a timestamped subdirectory under
-`${HD_MAP_LOG_DIR:-./logs}/<branch_name>/<YYYYMMDD-HHMMSS>/`. Watch live:
+`scripts/visualize_inference.py` renders queue + exported elements over the BEV intensity image, color-coded by element type and alpha-weighted by confidence. The per-sample title carries `max_ext=<m>` — the largest VRF distance any vertex is from ego — so a degenerate head (sub-metre extents) is visible at a glance.
 
 ```bash
-tensorboard --logdir ${HD_MAP_LOG_DIR:-./logs}
+# Grid of 4 samples with BEV underlay, save to PNG.
+python scripts/visualize_inference.py outputs/run_001 --grid 4 --out outputs/run_001/viz_grid.png
+
+# A specific sample by id (the source.sample_id field on a queued element).
+python scripts/visualize_inference.py outputs/run_001 --sample-id OP_1/001542 --out viz.png
+
+# UTM-only global scatter, no dataset required (handy when data root isn't on the machine).
+python scripts/visualize_inference.py outputs/run_001 --no-bev --out viz_global.png
+```
+
+## TensorBoard logging
+
+Every training run writes scalars to `${HD_MAP_RUNS_DIR:-./logs}/<phase>/<run_name>/tb/`,
+co-located with that run's `checkpoints/` subfolder. Watch live:
+
+```bash
+tensorboard --logdir ${HD_MAP_RUNS_DIR:-./logs}
 ```
 
 Scalar tags emitted per run:
@@ -281,12 +306,14 @@ Scalar tags emitted per run:
 
 Full val runs every `val_every_n_epochs` epochs **or** every `val_every_n_steps_full` steps (use the step cadence when an epoch is too long for end-of-epoch to be the only canonical signal); both paths drive `.best.pt` updates via `track_best_metric`. Subset val (`val_subset/*`) is the live-monitoring tier and is skipped on steps where step-based full val also fires. See [training/README.md#tiered-validation](src/training/README.md#tiered-validation).
 
-Override the log directory per-box via `HD_MAP_LOG_DIR` in `.env`, or per-run via the
-`trainer.tensorboard_dir` knob in [configs/training.yaml](configs/training.yaml). Set
-`tensorboard_dir: null` (or unset `HD_MAP_LOG_DIR`) to disable logging entirely.
+Override the runs root per-box via `HD_MAP_RUNS_DIR` in `.env`, or per-run via the
+`trainer.runs_dir` / `trainer.phase` / `trainer.run_name` knobs in
+[configs/training.yaml](configs/training.yaml). TB events are always co-located with the
+run's `checkpoints/` subfolder — no separate `tensorboard_dir` knob.
 
-The trainer also prints `[tensorboard] writing to <path>` at startup so you can copy the path
-straight into the `--logdir` argument if you have multiple branches running concurrently.
+The trainer also prints `[trainer] run_dir=<path>` and `[tensorboard] writing to <path>`
+at startup so you can copy the path straight into `--logdir` if you have multiple branches
+running concurrently.
 
 ## Section deep-dives
 
@@ -299,7 +326,7 @@ The root README is intentionally brief. Each subsystem has its own README with t
 | Data | [src/data/README.md](src/data/README.md) | `Sample` schema; 3DHD vs production dataset; **plug in your own data** |
 | Branches | [src/branches/README.md](src/branches/README.md) | Branch / Head ABCs (`Branch`, `Head`, `QueryHead`); **how to add a new head** |
 | Heads (top-level) | [src/heads/README.md](src/heads/README.md) | Cross-modal head package (sibling to `branches/`) — `QueryHead` subclasses + shared BEV scaffolds + per-class classifier. |
-| Decoders (top-level) | [src/decoders/README.md](src/decoders/README.md) | Per-shape geometry decoders shared across heads (`PolylineDecoder`, `PolygonDecoder`); checkpointed independently under `<ckpt_dir>/decoders/<name>.pt`. |
+| Decoders (top-level) | [src/decoders/README.md](src/decoders/README.md) | Per-shape geometry decoders shared across heads (`PolylineDecoder`, `PolygonDecoder`); checkpointed independently under `<run_dir>/checkpoints/decoders/<name>.pt`. |
 | 2.5D ground branch | [src/branches/ground/README.md](src/branches/ground/README.md) | SegFormer + MAE + weakly-supervised; **Phases 0, 2 land here** (ground polish + vector outputs). Phase 1's `forward_features` refactor lands on this branch; Phase 4's BEV-channel / backbone experiments revisit it. |
 | 3D aerial branch | [src/branches/aerial/README.md](src/branches/aerial/README.md) | Voxel encoder + 3D U-Net + KD; **lands under Phase 3** |
 | 2D camera branch | [src/branches/camera/README.md](src/branches/camera/README.md) | Perspective RGB + 2D image backbone; **lands under Phase 3** |
@@ -335,7 +362,7 @@ Skim this once and the section deep-dives read more easily. Concepts are grouped
 
 ### Training cadence
 
-- **Trainable component** — any parameter-bearing module the trainer manages: a branch's backbone, a head, a fusion module, a decoder. Each is identified by `(category, name)` and round-trips through `<ckpt_dir>/<category>/<name>.{pt,best.pt,json}`. Branches own their backbone via `Branch.named_components()`; heads / fusion / decoders are top-level and registered through the trainer's `top_level_components` dict. See [training/README.md#checkpoint-conventions](src/training/README.md#checkpoint-conventions).
+- **Trainable component** — any parameter-bearing module the trainer manages: a branch's backbone, a head, a fusion module, a decoder. Each is identified by `(category, name)` and round-trips through `<run_dir>/checkpoints/<category>/<name>.{pt,best.pt,json}`. Branches own their backbone via `Branch.named_components()`; heads / fusion / decoders are top-level and registered through the trainer's `top_level_components` dict. See [training/README.md#checkpoint-conventions](src/training/README.md#checkpoint-conventions).
 - **Iter-based termination** — `max_iters` is the primary stop condition; `epochs` defaults to a high sentinel (`10_000`) so per-run YAML or `--max-iters N` is what actually bounds the run.
 - **Tiered validation** — full val (canonical `val/*` metrics, drives `.best.pt`) runs every `val_every_n_epochs` epochs; cheap subset val (`val_subset/*`, capped at `val_subset_size`) runs every `val_every_n_steps_subset` steps for live monitoring on long epochs.
 
@@ -372,6 +399,21 @@ Skim this once and the section deep-dives read more easily. Concepts are grouped
 ## Data flow in one paragraph
 
 A `Sample` (BEV + voxel + camera frames, plus pose) lands in each branch in parallel; each branch's backbone produces a feature tensor for its modality. Every head's queries cross-attend to the subset of modality features that head needs and absorb their context. Each head's per-decoder converts those fused queries into structured `MapElement`s (polylines / polygons / points-with-attributes / graph edges). Fusion concatenates every head's `MapElement`s into one descriptor and does a final geometric dedup. Per-class confidence routes high-confidence elements through HD map export (Lanelet2 / NDS / OpenDRIVE — optionally as `NEW` / `MODIFIED` / `UNCHANGED` / `REMOVED` diffs against an existing map) and low-confidence ones to a human-review queue. Reviewed labels feed a per-head fine-tune that doesn't touch other classes' weights — closing the active-learning loop.
+
+## References
+
+Primary papers cited in the codebase / used as architectural reference. Each `docs/papers/<name>/` directory contains the original PDF + a `summary.md` that focuses on what's directly relevant to this project (algorithm specifics, defaults, where it fits / diverges from our design).
+
+| Reference | Role for this project |
+|---|---|
+| [3DHD CityScenes](docs/papers/3dhd_cityscenes/summary.md) (Plachetka et al., ITSC 2022) | **Training + validation dataset.** Hamburg HD map in dense LiDAR. Drives every loader under `src/loaders/three_dhd/` and the dataset config at `configs/datasets/3dhd.yaml`. PDF paywalled. |
+| [THMA](docs/papers/thma/summary.md) (Liu et al., AAAI 2023) | **System-level inspiration** — pre-training recipe (MAE + weakly-supervised), active-learning loop, SegFormer backbone choice. **Not** the head-architecture reference: THMA uses segmentation-then-vectorize, this project uses query-based DETR-style heads. |
+| [MapTR](docs/papers/maptr/summary.md) (Liao et al., ICLR 2023) | **Foundational reference for query-based HD-map vectorization.** Permutation-equivariant point loss + edge-direction loss are wired into [`src/training/losses_perm.py`](src/training/losses_perm.py) and threaded through `fusion.hungarian` + `training.losses_set` via `geometry_kind`. Hierarchical point-level queries remain a possible refinement. |
+| [VectorMapNet](docs/papers/vectormapnet/summary.md) (Liu et al., ICML 2023) | MapTR's predecessor — auto-regressive polyline generator. Reference only (don't build on it: auto-regressive decoders are slower to train and infer than MapTR's parallel approach). |
+| [GlobalMapNet](docs/papers/globalmapnet/summary.md) (Shi et al., 2024) | **Multi-pass HD-map aggregation framework.** Stitches per-frame predictions (from MapTR-class backbones) into a globally-consistent map across multiple traversals. Phase-X extension for offline batch processing. |
+| [DAB-DETR](docs/papers/dab_detr/summary.md) (Liu et al., ICLR 2022) | **Anchor-query reformulation** — queries as `(anchor, content)` pairs with sinusoidal positional encoding from anchor coordinates. Wired into `_QueryHeadScaffold` (`anchor_xy` + `content_query` + `pos_query_mlp`) and the multi-layer `fusion.DecoderLayer` stack. |
+| [DN-DETR](docs/papers/dn_detr/summary.md) (Li et al., CVPR 2022) | **Denoising training** — feed noised GT as auxiliary queries, train the decoder to reconstruct. Implemented as the opt-in DN path in [`src/training/dn_training.py`](src/training/dn_training.py) (`DNConfig` per head; matching-only at inference). |
+| [DINO](docs/papers/dino/summary.md) (Zhang et al., ICLR 2023) | **SOTA query-based detector aggregator** — DAB + DN + Deformable DETR + 3 new tricks (contrastive DN, mixed query selection, look-forward-twice). Long-term target if marginal gains over MapTR justify deformable-attention infrastructure. |
 
 ## Abbreviations
 

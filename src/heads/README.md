@@ -6,16 +6,26 @@ This package's location (sibling to `branches/`, not nested under it) is dictate
 
 ## Head shape
 
-Every concrete head is a `QueryHead` subclass with three building blocks (see [_bev_bases.py](_bev_bases.py)):
+Every concrete head is a `QueryHead` subclass with the following building blocks (see [_bev_bases.py](_bev_bases.py)):
 
-1. **Learnable query bank** — `nn.Parameter` of shape `(num_queries, d_model)`. Each query is a detection slot that learns to specialize on a distinct instance of the head's element type during training.
-2. **Cross-attention** ([fusion.CrossAttentionBlock](../fusion/cross_attention.py)) — queries attend to per-modality position-encoded backbone tokens listed in `attend_to`. Per-modality input projections (`nn.Linear` per modality in `attend_to`) map each backbone's channel count onto the head's shared `d_model`.
-3. **Geometry decoder** ([decoders.QueryGeometryDecoder](../decoders/_query_geometry.py)) — supplied at head construction time, NOT owned by the head (held via `_decoder` non-submodule reference so its parameters check-point under `decoders/<name>.pt`, not under the head). Maps each fused query token to `{"presence": (B, N), "geometry": (B, N, num_points, 3)}`.
-4. **Optional per-class classifier** ([_classifier.py](_classifier.py) `PerClassClassifier`) — head-local. With-classes variants own one `nn.Linear(d_model, 1)` per class; independent classifiers, no softmax coupling. Owned by the head (not the decoder) so the active-learning fine-tuning loop can update a single class's weights without touching the shared decoder.
+1. **DAB-style queries** — split into a per-query learnable 2D anchor `anchor_xy: nn.Parameter(N, 2)` in normalized BEV space (grid-initialized over `[-0.9, 0.9]` so queries start spatially diverse from step 0) plus a learnable content embedding `content_query: nn.Parameter(N, D)`. The anchor passes through `pos_query_mlp(sin_pos_embedding_anchor_xy(anchor_xy, D))` to produce the positional query consumed by the decoder layers (DAB-DETR eq. 1-2).
+2. **Per-modality input projections** — `nn.Linear` per modality in `attend_to` maps each backbone's channel count onto the head's shared `d_model`. Projected tokens get 2D sinusoidal positional encoding before cross-attention.
+3. **Multi-layer transformer decoder** — `nn.ModuleList[DecoderLayer]` of length `num_decoder_layers` (default `3`). Each [`DecoderLayer`](../fusion/decoder_layer.py) runs self-attention → cross-attention → FFN with residual + LayerNorm; queries carry `query_pos` through both attention sub-layers (DAB formulation `Q = K = C + P, V = C`).
+4. **Geometry decoder** ([decoders.QueryGeometryDecoder](../decoders/_query_geometry.py)) — supplied at head construction time, NOT owned by the head (held via `_decoder` non-submodule reference so its parameters check-point under `decoders/<name>.pt`, not under the head). Maps each decoded query token to `{"presence": (B, N), "geometry": (B, N, num_points, 3)}`.
+5. **Optional per-class classifier** ([_classifier.py](_classifier.py) `PerClassClassifier`) — head-local. With-classes variants own one `nn.Linear(d_model, 1)` per class; independent classifiers, no softmax coupling. Owned by the head (not the decoder) so the active-learning fine-tuning loop can update a single class's weights without touching the shared decoder.
 
-**Loss path** — query predictions match GT elements via Hungarian assignment ([fusion.hungarian_match_batch](../fusion/hungarian.py)); matched queries are supervised with [training.losses_set.set_prediction_loss](../training/losses_set.py) (presence BCE + geometry L1 on matched pairs + per-class BCE on matched pairs). Unmatched queries learn presence=0.
+**Loss path** — query predictions match GT elements via Hungarian assignment ([fusion.hungarian_match_batch](../fusion/hungarian.py)) using a permutation-equivariant L1 cost (forward/reverse for polylines; cyclic-rotation × reflection for polygons — selected by `geometry_kind`). Matched queries are supervised with [training.losses_set.set_prediction_loss](../training/losses_set.py) (presence BCE + perm-equivariant geometry L1 + cosine edge-direction loss against the L1-best-aligned GT + per-class BCE). The same `geometry_kind` threads through the matcher and the loss so both score the same parametrization. Unmatched queries learn presence=0.
 
-**Inference path** — for each query whose `presence_logit > presence_threshold`, the decoder's vehicle-frame points are back-projected to UTM via [core.vrf.vrf_to_utm](../core/vrf.py) and emitted as a `MapElement(geometry=Polyline3D|Polygon3D, ...)`. With-classes heads pick the highest-probability class via `_argmax_class`.
+### DN training (opt-in)
+
+Each head accepts a `DNConfig` (default `enabled=False`). When `dn.enabled and self.training` is True, `compute_loss` runs a single decoder forward over `[matching; denoising]` queries:
+
+- Denoising queries are derived from noised GT centroids via [`training.dn_training.build_dn_queries`](../training/dn_training.py) (per-sample padded to `dn.max_M`; `dn.groups` noised copies per GT). Anchors get the same `pos_query_mlp(PE(·))` treatment; content is the broadcast `dn_content_embedding` parameter.
+- A static self-attention mask from `build_dn_attn_mask` blocks matching → denoising attention to prevent GT leakage; padded denoising slots are suppressed via `key_padding_mask`.
+- The matching path computes the standard set-prediction loss; the DN path computes `dn_reconstruction_loss` (perm-equivariant L1 + presence BCE on un-noised GT). Total = `matching_loss + dn.loss_weight * dn_total`.
+- DN is purely training-time auxiliary supervision. `forward_inference` always runs the matching-only path.
+
+**Inference path** — `forward_inference` runs `_attend(features_per_branch)` (matching-only stack of decoder layers) and feeds the output to the geometry decoder. For each query whose `presence_logit > presence_threshold`, the decoder's vehicle-frame points are back-projected to UTM via [core.vrf.vrf_to_utm](../core/vrf.py) and emitted as a `MapElement(geometry=Polyline3D|Polygon3D, ...)`. With-classes heads pick the highest-probability class via `_argmax_class`.
 
 ## Shared helpers
 
@@ -35,7 +45,7 @@ Every concrete head is a `QueryHead` subclass with three building blocks (see [_
 | [marking_polygon.py](marking_polygon.py) | `MarkingPolygonHead` | `head:marking_polygon` | `MARKING_POLYGON` (with `attributes.kind`) | `["ground"]` |
 | [road_topology.py](road_topology.py) | `RoadTopologyHead` | `head:road_topology` | `LANE`, `RELATION` | `["ground"]` |
 
-Every concrete head's `forward_inference` runs cross-attention via `_attend(features_per_branch)` then dispatches to the externally-supplied `QueryGeometryDecoder`. `RoadTopologyHead` adds a post-decode endpoint-pairing pass to emit `RELATION` edges. `attend_to` lists stay `["ground"]` until Phase 3 plugs in aerial + camera.
+Every concrete head's `forward_inference` runs the multi-layer decoder via `_attend(features_per_branch)` then dispatches to the externally-supplied `QueryGeometryDecoder`. `RoadTopologyHead` adds a post-decode endpoint-pairing pass to emit `RELATION` edges. `attend_to` lists stay `["ground"]` until Phase 3 plugs in aerial + camera.
 
 The package `__init__.py` imports all four concrete head modules to trigger their `@register_head` side-effects; `src/branches/__init__.py` imports `heads` so the registry is populated whenever the runtime touches branches.
 
@@ -49,9 +59,12 @@ Each `configs/heads/<key>.yaml` declares:
 | `loss_weight` | Multiplier on the head's set-prediction loss inside the trainer's per-batch sum |
 | `kwargs.in_channels` | Channel count of the modality features the head's projection layer receives |
 | `kwargs.num_queries` | Detection-slot count (upper bound on instances per scene) |
-| `kwargs.num_attn_heads` | Multi-head-attention head count inside `CrossAttentionBlock` |
-| `kwargs.attn_dropout` | Cross-attention dropout |
+| `kwargs.num_attn_heads` | Multi-head-attention head count inside each `DecoderLayer`'s self- and cross-attention |
+| `kwargs.attn_dropout` | Dropout shared across self-attn / cross-attn / FFN inside every `DecoderLayer` |
+| `kwargs.num_decoder_layers` (optional) | Stacked `DecoderLayer` count (default `3`) |
+| `kwargs.ffn_hidden` (optional) | Per-layer FFN hidden dim (default `4 * d_model`) |
 | `kwargs.presence_threshold` | Inference-time cutoff on the query presence logit |
 | `kwargs.classes` (optional) | Per-class binary classifier names for with-classes heads |
+| `kwargs.dn` (optional) | DN-DETR denoising-training settings (dict marshalled into [`DNConfig`](../training/dn_training.py)). Keys: `enabled`, `groups`, `max_M`, `noise_scale_pos`, `loss_weight`. Defaults make DN a no-op |
 
 The decoder is held as a non-submodule reference (`object.__setattr__(self, "_decoder", decoder)` inside `_QueryHeadScaffold.__init__`) so the decoder's parameters do **not** appear in the head's `state_dict`. Decoder weights checkpoint independently under `<ckpt_dir>/decoders/<short_name>.pt`; per-class classifier weights checkpoint under `<ckpt_dir>/heads/<head_name>/<class>.pt` via `named_subcomponents`.

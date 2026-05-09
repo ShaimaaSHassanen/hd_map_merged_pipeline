@@ -58,7 +58,7 @@ def _perfect_trainer(samples, ckpt_dir, *, config_overrides: dict | None = None)
         predict_gt=True,
         output_element_types=(ElementType.MARKING_LINE,),
     )
-    base = {"device": "cpu", "ckpt_dir": ckpt_dir, "mixed_precision": False}
+    base = {"device": "cpu", "runs_dir": ckpt_dir, "mixed_precision": False}
     base.update(config_overrides or {})
     return BranchTrainer(
         branch=branch,
@@ -134,10 +134,9 @@ def test_val_every_n_steps_full_writes_best_pt_on_each_firing(tmp_path):
     """
     samples = [_line_sample() for _ in range(4)]
     n = 2
-    ckpt_dir = tmp_path / "ckpt"
     trainer = _perfect_trainer(
         samples,
-        ckpt_dir,
+        tmp_path,
         config_overrides={
             "epochs": 1,
             "batch_size": 1,
@@ -152,7 +151,9 @@ def test_val_every_n_steps_full_writes_best_pt_on_each_firing(tmp_path):
     trainer.fit()
 
     # Stub branch yields no backbone components (it has no `named_components` content),
-    # so the only ``.best.pt`` is the head's. That's the file the test pins.
+    # so the only ``.best.pt`` is the head's. That's the file the test pins. The trainer
+    # resolves ``ckpt_dir`` lazily under ``run_dir/checkpoints``; query it on the trainer.
+    ckpt_dir = trainer.ckpt_dir
     best_files = list((ckpt_dir / "heads").glob("*.best.pt"))
     assert best_files, (
         f"expected at least one heads/*.best.pt under {ckpt_dir / 'heads'}; "

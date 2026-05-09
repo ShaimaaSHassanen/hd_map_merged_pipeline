@@ -59,14 +59,44 @@ def main() -> int:
     )
     parser.add_argument("--max-iters", type=int, default=None)
     parser.add_argument("--dry-run", action="store_true", help="Build everything but bail before model-forward (smoke)")
+    parser.add_argument(
+        "--phase",
+        default=None,
+        help="Roadmap phase label for run grouping (e.g. 'phase_a', 'phase_b_dn'). "
+             "Falls back to $HD_MAP_PHASE, then to the YAML's `phase` (default 'current'). "
+             "Determines the runs/<phase>/ subfolder.",
+    )
+    parser.add_argument(
+        "--run-name",
+        default=None,
+        help="Override the default run name (UTC timestamp). Useful for named experiments.",
+    )
+    parser.add_argument(
+        "--resume-from",
+        default=None,
+        help="'latest' (default) auto-resumes from the most recent prior run in the same phase, "
+             "'none' forces a cold start, or a specific <run_name> resumes from that exact run.",
+    )
+    parser.add_argument(
+        "--no-resume", action="store_true",
+        help="Cold-start every component (equivalent to --resume-from none).",
+    )
     args = parser.parse_args()
 
     setup_logging()
     branch_cfg_path = args.branch_config or (_CONFIGS_DIR / "branches" / f"{args.branch}.yaml")
+
+    import os
+    phase_override = args.phase or os.environ.get("HD_MAP_PHASE") or None
+    resume_override = "none" if args.no_resume else args.resume_from
+
     trainer = build_trainer(
         branch_cfg_path,
         max_iters_override=args.max_iters,
         dry_run_override=args.dry_run,
+        phase_override=phase_override,
+        run_name_override=args.run_name,
+        resume_from_override=resume_override,
     )
     trainer.run_phase(_BRANCH_TO_SUPERVISED_PHASE[args.branch])
     return 0

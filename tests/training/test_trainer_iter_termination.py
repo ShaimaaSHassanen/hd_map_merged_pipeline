@@ -41,7 +41,7 @@ def test_max_iters_terminates_before_epoch_boundary(tmp_path):
         max_iters=3,
         device="cpu",
         mixed_precision=False,
-        ckpt_dir=tmp_path / "ckpt",
+        runs_dir=tmp_path,
         log_every_n_steps=100,
     )
     trainer = BranchTrainer(
@@ -54,7 +54,7 @@ def test_max_iters_terminates_before_epoch_boundary(tmp_path):
     trainer.fit()  # must return — not hang on epochs=10_000
 
     # Final-snapshot save is part of the iter-termination contract.
-    assert (tmp_path / "ckpt" / "heads" / "stub_head.pt").exists()
+    assert (trainer.ckpt_dir / "heads" / "stub_head.pt").exists()
 
 
 def test_save_every_n_steps_invokes_save_at_each_boundary(tmp_path, monkeypatch):
@@ -75,7 +75,7 @@ def test_save_every_n_steps_invokes_save_at_each_boundary(tmp_path, monkeypatch)
         learning_rate=1e-1,
         device="cpu",
         mixed_precision=False,
-        ckpt_dir=tmp_path / "ckpt",
+        runs_dir=tmp_path,
         log_every_n_steps=100,
     )
     trainer = BranchTrainer(
@@ -102,4 +102,4 @@ def test_save_every_n_steps_invokes_save_at_each_boundary(tmp_path, monkeypatch)
     # iter-termination branch).
     assert 2 in save_steps
     assert 4 in save_steps
-    assert (tmp_path / "ckpt" / "heads" / "stub_head.pt").exists()
+    assert (trainer.ckpt_dir / "heads" / "stub_head.pt").exists()

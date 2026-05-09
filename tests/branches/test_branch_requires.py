@@ -109,7 +109,7 @@ def _trainer_with(branch: Branch, dataset: _ListDataset) -> BranchTrainer:
         branch=branch,
         train_dataset=dataset,  # type: ignore[arg-type]
         val_dataset=None,
-        config=TrainerConfig(device="cpu", mixed_precision=False, ckpt_dir=Path("/tmp/_unused")),
+        config=TrainerConfig(device="cpu", mixed_precision=False, runs_dir=Path("/tmp/_unused")),
     )
 
 
@@ -209,7 +209,7 @@ def test_fit_invokes_validation_and_aborts_before_first_batch(tmp_path):
         max_iters=1,
         device="cpu",
         mixed_precision=False,
-        ckpt_dir=tmp_path / "ckpt",
+        runs_dir=tmp_path,
         log_every_n_steps=1,
     )
     trainer = BranchTrainer(

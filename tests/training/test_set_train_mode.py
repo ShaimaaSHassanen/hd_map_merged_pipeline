@@ -18,7 +18,7 @@ def _trainer(tmp_path):
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"h": head}},
     ), branch, head
 

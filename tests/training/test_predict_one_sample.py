@@ -51,7 +51,7 @@ def test_predict_one_sample_stamps_empty_branch_with_owning_branch_name(tmp_path
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"h": head}},
     )
     elements = trainer._predict_one_sample(_sample())
@@ -69,7 +69,7 @@ def test_predict_one_sample_preserves_explicit_non_empty_branch(tmp_path):
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"h": head}},
     )
     elements = trainer._predict_one_sample(_sample())

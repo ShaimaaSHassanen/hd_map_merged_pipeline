@@ -22,7 +22,7 @@ def test_grad_clip_clips_head_parameter(tmp_path):
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt", grad_clip=1.0),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path, grad_clip=1.0),
         top_level_components={"heads": {"h": head}},
     )
     head._param.grad = torch.tensor([100.0])

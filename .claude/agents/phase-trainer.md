@@ -28,8 +28,8 @@ Your job is to bridge stage (1) and stage (2): figure out what to run, run it, t
 2. **Verify implementation is done** — grep the relevant sub-folder README's `## Roadmap Tasks` for the phase. Every non-training task should be ✅. If any are ⬜ or 🟡, **stop and tell the user** — training a half-built phase produces meaningless numbers. Defer to the `roadmap-tracker` agent for a fresh audit if status looks stale.
 3. **Verify environment** — confirm `conda activate hdmp` is the active env (`python -c "import torch, transformers"` should not error). Confirm `.env` exists and the dataset root resolves to a real directory. Surface any missing prerequisite to the user before launching.
 4. **Print the commands** — show the exact bash to run, with absolute paths, so the user can vet before execution. Two commands minimum:
-   - The training run, e.g. `python scripts/train_ground.py --config configs/training/train_ground.yaml --phase supervised`.
-   - The evaluation run, e.g. `python scripts/evaluate.py --config configs/training/train_ground.yaml --split val`.
+   - The training run, e.g. `python scripts/train.py --branch ground --phase phase_<N> --max-iters <target>`.
+   - The evaluation run, e.g. `python scripts/evaluate.py --config configs/training.yaml --split val --phase phase_<N> --from-run latest`.
    Tell the user what wall-time to expect (rough order — minutes for smoke, hours-to-days for full).
 5. **Smoke first** — before the long run, do a `--max-iters 5 --dry-run` (or the equivalent flag for the script) to confirm the model graph builds, gradients flow, and the checkpoint dir is writable. If smoke fails, **defer to the `branch-trainer` agent** for diagnosis instead of guessing.
 6. **Launch the full run** — for runs > 5 minutes, use `run_in_background=true` on the Bash tool and capture the log path. Otherwise foreground. Give the user the PID / log path either way.

@@ -1,8 +1,8 @@
-"""``BranchTrainer`` TensorBoard wiring — ``_build_writer`` + per-step / per-epoch scalars.
+"""``BranchTrainer`` TensorBoard wiring — writer always lives under ``run_dir/tb/``.
 
-When ``tensorboard_dir`` is set, ``fit()`` should create a timestamped subdir under it and
-write at least one event file. We don't parse the file — its existence is enough to verify
-the writer was constructed and flushed.
+Every training launch produces TB events under ``<runs_dir>/<phase>/<run_name>/tb/``.
+``fit()`` writes at least one event file there. We don't parse the file — its existence
+is enough to verify the writer was constructed and flushed.
 """
 
 from __future__ import annotations
@@ -27,34 +27,14 @@ def _bare_sample() -> Sample:
     )
 
 
-def test_writer_is_none_without_tensorboard_dir_and_writes_event_file_with_one(
-    tmp_path,
-):
-    """``tensorboard_dir=None`` → no writer. Setting it makes ``fit()`` write an event file.
-
-    Two paths in one test: the negative branch is a one-line invariant; the positive branch
-    runs ``fit()`` for one step and asserts a tfevents file lands in a timestamped subdir.
+def test_writer_lives_under_run_dir_and_writes_event_file(tmp_path):
+    """``BranchTrainer`` always builds a SummaryWriter under ``run_dir / "tb"`` and
+    ``fit()`` flushes at least one tfevents file there.
     """
-    no_tb_trainer = BranchTrainer(
-        branch=make_stub_branch(),
-        train_dataset=[],
-        val_dataset=None,
-        config=TrainerConfig(
-            device="cpu", tensorboard_dir=None, ckpt_dir=tmp_path / "ckpt0"
-        ),
-    )
-    assert no_tb_trainer._writer is None
-
     samples = [_bare_sample()]
     cfg = TrainerConfig(
-        epochs=1,
-        batch_size=1,
-        max_iters=2,
-        device="cpu",
-        tensorboard_dir=tmp_path / "tb",
-        ckpt_dir=tmp_path / "ckpt",
-        log_every_n_steps=1,
-        mixed_precision=False,
+        epochs=1, batch_size=1, max_iters=2, device="cpu",
+        runs_dir=tmp_path, log_every_n_steps=1, mixed_precision=False,
     )
     trainer = BranchTrainer(
         branch=make_stub_branch(),
@@ -64,10 +44,8 @@ def test_writer_is_none_without_tensorboard_dir_and_writes_event_file_with_one(
         top_level_components={"heads": {"stub_head": make_stub_query_head(name="stub_head", loss_value=1.0)}},
     )
     assert trainer._writer is not None
+    assert trainer.tb_dir == trainer.run_dir / "tb"
     trainer.fit()
 
-    tb_root = tmp_path / "tb"
-    subdirs = [p for p in tb_root.iterdir() if p.is_dir()]
-    assert len(subdirs) == 1, f"expected one timestamped subdir, got {subdirs}"
-    events = list(subdirs[0].glob("events.out.tfevents.*"))
-    assert events, f"no tfevents file in {subdirs[0]}"
+    events = list(trainer.tb_dir.glob("events.out.tfevents.*"))
+    assert events, f"no tfevents file in {trainer.tb_dir}"

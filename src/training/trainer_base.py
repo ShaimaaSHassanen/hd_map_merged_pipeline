@@ -166,12 +166,26 @@ class TrainerConfig:
     # ─── Optimizer / batching ────────────────────────────────────────────────
     batch_size: int = 2
     num_workers: int = 0
-    learning_rate: float = 2e-4
+    learning_rate: float = 1e-4
     weight_decay: float = 0.0
     grad_clip: float | None = 5.0
+    # Linear warmup over the first ``lr_warmup_steps`` from ``learning_rate * lr_warmup_start_factor``
+    # to ``learning_rate``. After warmup the LR stays at ``learning_rate`` (no decay schedule
+    # for now). ``lr_warmup_steps=0`` disables warmup. DETR-family training hits
+    # bipartite-matching instability without warmup — early gradients are huge and the
+    # optimizer overshoots the basin.
+    lr_warmup_steps: int = 1000
+    lr_warmup_start_factor: float = 0.01
 
-    # ─── Checkpointing (PR-4 categorized layout) ─────────────────────────────
-    ckpt_dir: Path = field(default_factory=lambda: Path("checkpoints"))
+    # ─── Run organization (TB logs + checkpoints under one folder per run) ───
+    # Both TB events and component checkpoints land under
+    # ``<runs_dir>/<phase>/<run_name>/{tb, checkpoints}/`` — one self-contained directory
+    # per training launch. Auto-resume picks up the latest prior run in the same phase.
+    # See :mod:`training.runs` for the path resolver.
+    runs_dir: Path = field(default_factory=lambda: Path("runs"))
+    phase: str = "current"
+    run_name: str | None = None       # None → default_run_name() (UTC timestamp)
+    resume_from: str = "latest"       # "latest" | "none" | "<run_name>"
     save_every_n_steps: int | None = None  # periodic latest snapshot; None = end-of-epoch only
     track_best_metric: str = "val_f1/macro"  # which scalar drives ``.best.pt``
     best_metric_mode: str = "max"  # "max" or "min"
@@ -191,7 +205,6 @@ class TrainerConfig:
 
     # ─── Logging ─────────────────────────────────────────────────────────────
     log_every_n_steps: int = 50
-    tensorboard_dir: Path | None = None  # None = no SummaryWriter
 
     # ─── Misc ────────────────────────────────────────────────────────────────
     loss_weights: dict[str, float] = field(default_factory=dict)
@@ -207,6 +220,9 @@ class TrainerConfig:
         max_iters_override: int | None = None,
         dry_run_override: bool = False,
         loss_weights: dict[str, float] | None = None,
+        phase_override: str | None = None,
+        run_name_override: str | None = None,
+        resume_from_override: str | None = None,
     ) -> "TrainerConfig":
         """Build a ``TrainerConfig`` from the ``training_cfg`` block of a parsed YAML.
 
@@ -217,16 +233,20 @@ class TrainerConfig:
         """
         from core.config import as_bool
 
-        tb_dir = training_cfg.get("tensorboard_dir")
         return cls(
             epochs=int(training_cfg.get("epochs", 10_000)),
             max_iters=max_iters_override or training_cfg.get("max_iters"),
             batch_size=int(training_cfg.get("batch_size", 1)),
             num_workers=int(training_cfg.get("num_workers", 0)),
-            learning_rate=float(training_cfg.get("learning_rate", 2e-4)),
+            learning_rate=float(training_cfg.get("learning_rate", 1e-4)),
             weight_decay=float(training_cfg.get("weight_decay", 0.0)),
             grad_clip=training_cfg.get("grad_clip"),
-            ckpt_dir=Path(training_cfg.get("ckpt_dir", "checkpoints")),
+            lr_warmup_steps=int(training_cfg.get("lr_warmup_steps", 1000)),
+            lr_warmup_start_factor=float(training_cfg.get("lr_warmup_start_factor", 0.01)),
+            runs_dir=Path(training_cfg.get("runs_dir", "runs")),
+            phase=str(phase_override or training_cfg.get("phase", "current")),
+            run_name=run_name_override or training_cfg.get("run_name"),
+            resume_from=str(resume_from_override or training_cfg.get("resume_from", "latest")),
             save_every_n_steps=training_cfg.get("save_every_n_steps"),
             track_best_metric=str(training_cfg.get("track_best_metric", "val_f1/macro")),
             best_metric_mode=str(training_cfg.get("best_metric_mode", "max")),
@@ -237,7 +257,6 @@ class TrainerConfig:
             val_subset_size=int(training_cfg.get("val_subset_size", 64)),
             dry_run=dry_run_override or bool(training_cfg.get("dry_run", False)),
             loss_weights=loss_weights or {},
-            tensorboard_dir=Path(tb_dir) if tb_dir else None,
             device=str(training_cfg.get("device", "auto")),
             mixed_precision=as_bool(training_cfg.get("mixed_precision", False)),
         )
@@ -279,7 +298,29 @@ class BranchTrainer:
             for module in cat.values():
                 module.to(self.device)
         print(f"[trainer] device={self.device}", flush=True)
+        # Resolve the per-run directory layout once at init: <runs_dir>/<phase>/<run_name>/
+        # with `tb/` and `checkpoints/` subfolders. Auto-resume looks at the latest prior
+        # run in the same phase (excluding this one's freshly-created empty dir).
+        from training.runs import (
+            CHECKPOINTS_SUBDIR,
+            TB_SUBDIR,
+            resolve_resume_run,
+            resolve_run_dir,
+        )
+        self.run_dir = resolve_run_dir(
+            self.config.runs_dir, self.config.phase, self.config.run_name, create=True,
+        )
+        self.tb_dir = self.run_dir / TB_SUBDIR
+        self.ckpt_dir = self.run_dir / CHECKPOINTS_SUBDIR
+        self.resume_from_dir = resolve_resume_run(
+            self.config.runs_dir, self.config.phase, self.config.resume_from,
+            exclude=self.run_dir,
+        )
+        print(f"[trainer] run_dir={self.run_dir}", flush=True)
+        if self.resume_from_dir is not None:
+            print(f"[trainer] resuming from {self.resume_from_dir}", flush=True)
         self.optimizer: optim.Optimizer | None = None
+        self.lr_scheduler: optim.lr_scheduler.LRScheduler | None = None
         self._writer = self._build_writer()
 
     def _resolve_device(self) -> torch.device:
@@ -289,16 +330,10 @@ class BranchTrainer:
         return torch.device(spec)
 
     def _build_writer(self):
-        if self.config.tensorboard_dir is None:
-            return None
-        import datetime as _dt
-
         from torch.utils.tensorboard import SummaryWriter
 
-        run_dir = Path(self.config.tensorboard_dir) / _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-        run_dir.mkdir(parents=True, exist_ok=True)
-        print(f"[tensorboard] writing to {run_dir}", flush=True)
-        return SummaryWriter(log_dir=str(run_dir))
+        print(f"[tensorboard] writing to {self.tb_dir}", flush=True)
+        return SummaryWriter(log_dir=str(self.tb_dir))
 
     def build_loaders(self) -> tuple[DataLoader, DataLoader | None]:
         train_loader = DataLoader(
@@ -345,6 +380,22 @@ class BranchTrainer:
             lr=self.config.learning_rate,
             weight_decay=self.config.weight_decay,
         )
+        # Linear warmup over the first ``lr_warmup_steps`` from
+        # ``learning_rate * lr_warmup_start_factor`` to ``learning_rate``. After warmup the
+        # scheduler keeps the LR at ``learning_rate`` (LinearLR's end_factor=1.0 sticks
+        # past total_iters). Stepped once per optimizer.step() in the train loop.
+        if self.config.lr_warmup_steps > 0:
+            self.lr_scheduler = optim.lr_scheduler.LinearLR(
+                self.optimizer,
+                start_factor=self.config.lr_warmup_start_factor,
+                end_factor=1.0,
+                total_iters=self.config.lr_warmup_steps,
+            )
+            print(
+                f"[trainer] lr warmup: {self.config.learning_rate * self.config.lr_warmup_start_factor:.2e} "
+                f"→ {self.config.learning_rate:.2e} over {self.config.lr_warmup_steps} steps",
+                flush=True,
+            )
 
     def _set_train_mode(self, train: bool) -> None:
         """Toggle ``train()`` / ``eval()`` on the branch and every top-level component.
@@ -455,19 +506,23 @@ class BranchTrainer:
     def _load_all_components(self) -> None:
         """Cold-start fallback per category: missing ``.pt`` is fine, just log it.
 
-        Loaded categories: backbones (cold-start = HF-pretrained init from the branch's
-        ``__init__``), heads / fusion / decoders (cold-start = fresh init). The trainer
-        doesn't need to know which init each module wants — modules are responsible for
-        their own ``__init__``-time defaults; ``load_component`` either loads the saved
-        weights or returns False.
+        Loads from ``self.resume_from_dir / "checkpoints"`` when auto-resume found a prior
+        run in the same phase; otherwise cold-starts (every module relies on its
+        ``__init__``-time default). ``load_component`` returns ``False`` when the file is
+        missing — that's the cold-start signal.
         """
+        if self.resume_from_dir is None:
+            print("[trainer] no prior run to resume from — cold-starting all components", flush=True)
+            return
+        from training.runs import CHECKPOINTS_SUBDIR
+        load_root = self.resume_from_dir / CHECKPOINTS_SUBDIR
         for category, name, module in self._iter_components():
-            loaded = load_component(module, self.config.ckpt_dir, category=category, name=name)
+            loaded = load_component(module, load_root, category=category, name=name)
             if loaded:
                 print(f"[trainer] loaded {category}/{name}.pt", flush=True)
             else:
                 print(
-                    f"[trainer] {category}/{name}.pt missing — cold-starting from module init",
+                    f"[trainer] {category}/{name}.pt missing in resume run — cold-starting",
                     flush=True,
                 )
 
@@ -476,7 +531,7 @@ class BranchTrainer:
         for category, name, module in self._iter_components():
             save_component(
                 module,
-                self.config.ckpt_dir,
+                self.ckpt_dir,
                 category=category,
                 name=name,
                 metadata={"epoch": epoch, "step": step},
@@ -487,7 +542,7 @@ class BranchTrainer:
         for category, name, module in self._iter_components():
             save_best(
                 module,
-                self.config.ckpt_dir,
+                self.ckpt_dir,
                 category=category,
                 name=name,
                 metric_value=metric_value,
@@ -558,6 +613,8 @@ class BranchTrainer:
                         )
                     scaler.step(self.optimizer)
                     scaler.update()
+                    if self.lr_scheduler is not None:
+                        self.lr_scheduler.step()
 
                     global_step += 1
                     progress.set_postfix(loss=f"{loss.item():.4f}", step=global_step)

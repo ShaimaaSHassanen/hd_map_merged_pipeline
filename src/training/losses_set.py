@@ -23,6 +23,7 @@ import torch
 from torch.nn import functional as F
 
 from fusion.hungarian import Match
+from training.losses_perm import best_perm_gt, edge_direction_loss
 
 
 def _binary_cross_entropy(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
@@ -39,9 +40,11 @@ def set_prediction_loss(
     weight_presence_matched: float = 1.0,
     weight_presence_unmatched: float = 0.1,
     weight_geometry: float = 5.0,
+    weight_edge_direction: float = 0.5,
     pred_class_logits: dict[str, torch.Tensor] | None = None,
     gt_class_per_sample: list[list[dict[str, float]]] | None = None,
     weight_class: float = 1.0,
+    geometry_kind: str = "polyline",
 ) -> dict[str, torch.Tensor]:
     """Per-batch set-prediction loss with named per-term breakdown.
 
@@ -63,6 +66,7 @@ def set_prediction_loss(
     presence_pos_terms: list[torch.Tensor] = []
     presence_neg_terms: list[torch.Tensor] = []
     geometry_terms: list[torch.Tensor] = []
+    edge_direction_terms: list[torch.Tensor] = []
     class_terms: list[torch.Tensor] = []
 
     for b in range(B):
@@ -81,7 +85,14 @@ def set_prediction_loss(
 
             gt_geom = gt_geometry_per_sample[b].to(device=device, dtype=dtype)[gt_idx]  # (M_b, K, 3)
             pred_geom = pred_geometry[b, pred_idx]                                       # (M_b, K, 3)
-            geometry_terms.append(F.l1_loss(pred_geom, gt_geom, reduction="mean"))
+            # Permutation-equivariant losses: align GT to the L1-best perm, then compute
+            # both L1 and edge-direction against that aligned GT. Threading the SAME perm
+            # through both losses prevents them from fighting each other (MapTR sec 3.3).
+            gt_aligned = best_perm_gt(pred_geom, gt_geom, geometry_kind=geometry_kind)
+            geometry_terms.append((pred_geom - gt_aligned).abs().mean())
+            edge_direction_terms.append(
+                edge_direction_loss(pred_geom, gt_aligned, geometry_kind=geometry_kind).mean()
+            )
 
             if pred_class_logits is not None and gt_class_per_sample is not None:
                 gt_classes_b = gt_class_per_sample[b]
@@ -119,6 +130,11 @@ def set_prediction_loss(
         if geometry_terms
         else torch.zeros((), device=device, dtype=dtype)
     )
+    out["edge_direction"] = (
+        torch.stack(edge_direction_terms).mean()
+        if edge_direction_terms
+        else torch.zeros((), device=device, dtype=dtype)
+    )
     if pred_class_logits is not None:
         out["class"] = (
             torch.stack(class_terms).mean()
@@ -130,6 +146,7 @@ def set_prediction_loss(
         weight_presence_matched * out["presence_matched"]
         + weight_presence_unmatched * out["presence_unmatched"]
         + weight_geometry * out["geometry"]
+        + weight_edge_direction * out["edge_direction"]
         + (weight_class * out["class"] if "class" in out else 0.0)
     )
     return out

@@ -80,7 +80,7 @@ def test_compute_batch_losses_skips_head_with_empty_intersection(tmp_path):
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"ground_head": ground_head, "aerial_only": aerial_head}},
     )
     losses = trainer.compute_batch_losses([_bev_sample()])
@@ -96,7 +96,7 @@ def test_compute_batch_losses_returns_empty_when_branch_skipped(tmp_path):
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"h": head}},
     )
     losses = trainer.compute_batch_losses([_no_bev_sample()])
@@ -113,7 +113,7 @@ def test_predict_one_sample_skips_head_with_no_attended_modality(tmp_path):
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"aerial_only": aerial_head}},
     )
     elements = trainer._predict_one_sample(_bev_sample())

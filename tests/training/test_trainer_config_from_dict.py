@@ -22,7 +22,10 @@ def test_from_dict_happy_path_passes_through_known_keys():
         "learning_rate": 1e-3,
         "weight_decay": 1e-2,
         "grad_clip": 1.0,
-        "ckpt_dir": "ckpts/run0",
+        "runs_dir": "runs/exp0",
+        "phase": "phase_a",
+        "run_name": "20260509T180000",
+        "resume_from": "none",
         "save_every_n_steps": 50,
         "track_best_metric": "val_loss/macro",
         "best_metric_mode": "min",
@@ -31,7 +34,6 @@ def test_from_dict_happy_path_passes_through_known_keys():
         "val_every_n_steps_subset": 100,
         "val_every_n_steps_full": 250,
         "val_subset_size": 16,
-        "tensorboard_dir": "tb/run0",
         "device": "cpu",
         "mixed_precision": True,
     }
@@ -43,7 +45,10 @@ def test_from_dict_happy_path_passes_through_known_keys():
     assert cfg.learning_rate == 1e-3
     assert cfg.weight_decay == 1e-2
     assert cfg.grad_clip == 1.0
-    assert cfg.ckpt_dir == Path("ckpts/run0")
+    assert cfg.runs_dir == Path("runs/exp0")
+    assert cfg.phase == "phase_a"
+    assert cfg.run_name == "20260509T180000"
+    assert cfg.resume_from == "none"
     assert cfg.save_every_n_steps == 50
     assert cfg.track_best_metric == "val_loss/macro"
     assert cfg.best_metric_mode == "min"
@@ -52,7 +57,6 @@ def test_from_dict_happy_path_passes_through_known_keys():
     assert cfg.val_every_n_steps_subset == 100
     assert cfg.val_every_n_steps_full == 250
     assert cfg.val_subset_size == 16
-    assert cfg.tensorboard_dir == Path("tb/run0")
     assert cfg.device == "cpu"
     assert cfg.mixed_precision is True
 
@@ -60,9 +64,12 @@ def test_from_dict_happy_path_passes_through_known_keys():
 def test_from_dict_defaults_when_block_is_empty():
     """All keys default sensibly when the YAML block is ``{}``."""
     cfg = TrainerConfig.from_dict({})
-    assert cfg.epochs == 10_000  # PR-4 high sentinel — iter-based termination is primary
+    assert cfg.epochs == 10_000  # high sentinel — iter-based termination is primary
     assert cfg.max_iters is None
-    assert cfg.tensorboard_dir is None
+    assert cfg.runs_dir == Path("runs")
+    assert cfg.phase == "current"
+    assert cfg.run_name is None
+    assert cfg.resume_from == "latest"
     assert cfg.loss_weights == {}
     assert cfg.dry_run is False
     # Both step-based val cadences default to disabled (None) so trainers without an

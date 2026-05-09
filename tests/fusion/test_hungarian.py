@@ -12,6 +12,41 @@ import torch
 from fusion.hungarian import Match, hungarian_match_batch
 
 
+def test_polyline_kind_matches_predictions_to_reverse_oriented_gt():
+    """Pred matching a reverse-oriented GT polyline must still get matched (zero cost path).
+
+    Without permutation-equivariant cost, the matcher would see a large L1 distance and
+    potentially reject the match in favor of a worse-but-aligned candidate. With it, the
+    match is exact (cost ≈ 0).
+    """
+    pred_geom = torch.tensor([[
+        [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]],   # forward
+        [[5.0, 5.0, 5.0], [6.0, 6.0, 6.0], [7.0, 7.0, 7.0]],   # far away
+    ]])
+    pred_pres = torch.zeros(1, 2)
+    gt_reverse = torch.tensor([[[2.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]]])
+    matches = hungarian_match_batch(pred_geom, pred_pres, [gt_reverse], geometry_kind="polyline")
+    assert int(matches[0].pred_indices.item()) == 0, \
+        "matcher must pick query 0 (matches reverse-oriented GT) over query 1 (far away)"
+
+
+def test_polygon_kind_matches_predictions_to_rotated_gt():
+    """Pred matching a cyclically-rotated GT polygon must still get matched."""
+    pred_geom = torch.tensor([[[
+        [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0],
+    ]]])
+    pred_pres = torch.zeros(1, 1)
+    gt_rotated = torch.tensor([[
+        [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
+    ]])  # gt rotated by 2 vs pred
+    matches = hungarian_match_batch(pred_geom, pred_pres, [gt_rotated], geometry_kind="polygon")
+    assert len(matches[0]) == 1
+    # Confirm cost was actually zero by re-computing
+    from fusion.hungarian import _l1_geometry_cost
+    cost = _l1_geometry_cost(pred_geom[0], gt_rotated, geometry_kind="polygon")
+    assert cost.min().item() == pytest.approx(0.0, abs=1e-6)
+
+
 def test_empty_gt_yields_empty_match():
     """Sample with zero GT elements returns a zero-length ``Match``."""
     pred_geom = torch.zeros(1, 4, 3, 3)

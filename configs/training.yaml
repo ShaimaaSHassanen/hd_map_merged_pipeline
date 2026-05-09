@@ -17,13 +17,26 @@ trainer:
   # (~2.4 GB at default tile_cache_size=24), so RAM cost scales linearly. Bump on machines
   # with ≥64 GB RAM.
   num_workers: 2
-  learning_rate: 4e-4
+  learning_rate: 1e-4               # DETR-family standard; 4e-4 with multi-layer + DN caused oscillation
   weight_decay: 0.0
   grad_clip: 5.0
+  # Linear warmup: LR ramps from `learning_rate * lr_warmup_start_factor` up to
+  # `learning_rate` over the first `lr_warmup_steps` steps, then stays constant.
+  # Without warmup the early-step gradients overshoot the optimization basin and the
+  # model diverges (loss oscillates instead of converging).
+  lr_warmup_steps: 1000
+  lr_warmup_start_factor: 0.01
 
-  # Categorized checkpointing (PR-4) — see `src/training/checkpoints.py`.
-  ckpt_dir: ${oc.env:HD_MAP_CHECKPOINT_DIR,./checkpoints}
-  save_every_n_steps: 1000     # periodic latest snapshot, no val cost
+  # Per-run organization — TB logs + checkpoints land under ONE folder per training launch:
+  #   <runs_dir>/<phase>/<run_name>/{tb, checkpoints}/
+  # See `src/training/runs.py`. Phase is the roadmap-phase label (group runs together for
+  # comparison); run_name defaults to a UTC timestamp; resume_from picks up the most recent
+  # prior run in the same phase (cold-start when no prior run exists).
+  runs_dir: ${oc.env:HD_MAP_RUNS_DIR,./logs}
+  phase: ${oc.env:HD_MAP_PHASE,current}
+  run_name: null              # null → UTC timestamp (e.g. 20260509T184500). CLI: --run-name <name>.
+  resume_from: latest         # "latest" | "none" | "<run_name>". CLI: --resume-from / --no-resume.
+  save_every_n_steps: 100     # periodic latest snapshot, no val cost
   track_best_metric: val_f1/macro
   best_metric_mode: max         # "max" (higher = better) or "min" (e.g. for loss-tracking)
 
@@ -38,11 +51,12 @@ trainer:
   val_every_n_epochs: 1
   val_every_n_steps_full: 1000
   val_every_n_steps_subset: 100
-  val_subset_size: 256
+  val_subset_size: 512
 
   # Logging
   log_every_n_steps: 5
-  tensorboard_dir: ${oc.env:HD_MAP_LOG_DIR,./logs}
+  # TensorBoard event files land under <runs_dir>/<phase>/<run_name>/tb/ — see the runs/
+  # block above. No separate tensorboard_dir knob; co-located with checkpoints by design.
 
   # Device + precision
   device: ${oc.env:HD_MAP_DEVICE,auto}

@@ -21,7 +21,7 @@ def test_iter_unique_parameters_dedups_shared_param(tmp_path):
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"h": head}},
     )
     params = list(trainer._iter_unique_parameters())
@@ -37,7 +37,7 @@ def test_iter_unique_parameters_yields_branch_and_head_params_when_distinct(tmp_
         branch=branch,
         train_dataset=[],
         val_dataset=None,
-        config=TrainerConfig(device="cpu", ckpt_dir=tmp_path / "ckpt"),
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
         top_level_components={"heads": {"h": head}},
     )
     params = list(trainer._iter_unique_parameters())

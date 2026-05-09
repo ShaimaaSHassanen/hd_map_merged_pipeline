@@ -45,7 +45,7 @@ Per-stage timing is captured in `SampleResult.timings` (`features:<branch>` + `h
 | `confidence.thresholds` | (see [confidence/README.md](../confidence/README.md)) | Per-`ElementType` threshold overrides |
 | `fusion.distance_threshold_m` | `0.5` | Spatial dedup radius across branches |
 | `out_dir` | `outputs/run_001` | Where exports + review queue land |
-| `skip_branch_inference` | `false` | If `true`, branches aren't invoked — used by the foundation smoke test before model code lands |
+| `skip_branch_inference` | `false` | Set `true` to bypass branch inference entirely — useful for smoke runs when branches are stubbed or unavailable. Default keeps branches in the loop. |
 
 Example:
 
@@ -87,7 +87,7 @@ fusion:
   distance_threshold_m: 0.5
 
 out_dir: outputs/run_001
-skip_branch_inference: true   # flip to false once branches are implemented
+skip_branch_inference: false  # set true to bypass branch inference (smoke runs on stubbed branches)
 ```
 
 ## What's wired today
@@ -97,12 +97,16 @@ skip_branch_inference: true   # flip to false once branches are implemented
 - Fusion + confidence routing.
 - Review-queue append.
 - Per-exporter output to `<out_dir>/export/<exporter_name>{.osm | /<bundle>}`.
-- `build_runner_from_config(cfg)` factory that constructs the runner from a parsed YAML dict; reads `branches:` and the top-level `heads:` registry keys. Each branch is built via `training.setup.build_branch_from_name(<registry_name>)`, which resolves the matching `configs/branches/*.yaml` (by inner `name:` field, not file stem) and forwards every architecture kwarg (`backbone_variant`, `bev_crop_size_px`, `backbone_pretrained`, …) to the constructor — so the inference architecture is bit-for-bit identical to whatever `build_trainer` produced from the same YAML.
-- `skip_branch_inference: true` lets the foundation smoke test produce empty exports without hitting `NotImplementedError`.
+- `build_runner_from_config(cfg, *, ckpt_dir=None, phase=None, from_run=None)` factory that constructs the runner from a parsed YAML dict; reads `branches:` and the top-level `heads:` registry keys. Each branch is built via `training.setup.build_branch_from_name(<registry_name>)`, which resolves the matching `configs/branches/*.yaml` (by inner `name:` field, not file stem) and forwards every architecture kwarg (`backbone_variant`, `bev_crop_size_px`, `backbone_pretrained`, …) to the constructor — so the inference architecture is bit-for-bit identical to whatever `build_trainer` produced from the same YAML. Checkpoint resolution: explicit `ckpt_dir` wins; otherwise `phase` + `from_run` (each falling back to the YAML's `phase` / `from_run` then to `"current"` / `"latest"`) flow through [`training.runs.resolve_resume_checkpoint_dir`](../training/runs.py) to locate `<runs_dir>/<phase>/<run_name>/checkpoints/`. No matching prior run → every component cold-starts.
+- `skip_branch_inference: true` short-circuits the per-branch / per-head dispatch so smoke runs with stubbed branches produce empty exports without hitting `NotImplementedError`.
 
 ## What's left
 
 The aerial branch's `forward_features` still raises `NotImplementedError` — it gets logged + skipped today; once it lands, sign / pole / construction heads (currently `NotImplementedError` skeletons under `branches/aerial/heads/` until Phase 3 migrates them to `QueryHead`s in `src/heads/`) will register under the top-level `heads:` list and receive `features_per_branch["aerial"]`.
+
+## Visualizing inference outputs
+
+[`scripts/visualize_inference.py`](../../scripts/visualize_inference.py) renders `<run_dir>/review/queue.jsonl` over the dataset's BEV image. Modes: `--sample-id <id>` for a specific sample, `--grid N` for a multi-sample grid, `--no-bev` for a UTM-only scatter when the dataset isn't on the box. Reads the `dataset:` block from `--pipeline-config` (default `configs/pipeline.yaml`) to look up samples by id; writes PNG with `--out`, otherwise calls `plt.show()`.
 
 ## Roadmap Tasks
 
@@ -112,7 +116,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 ### Phase 1 — Query-based fusion integration
 
-Phase 1 replaces the per-branch `branch.forward(sample) -> list[MapElement]` contract with `branch.forward_features(sample) -> Tensor`, then runs cross-modal `QueryHead`s against those features through `fusion.cross_attention`. The runner drives this new flow. At Phase 1, only ground exists; aerial and camera branches plug in under Phase 3 without runner-level changes.
+Phase 1 replaces the per-branch `branch.forward(sample) -> list[MapElement]` contract with `branch.forward_features(sample) -> Tensor`, then runs cross-modal `QueryHead`s against those features through the multi-layer transformer decoder in [fusion.decoder_layer](../fusion/decoder_layer.py). The runner drives this new flow. At Phase 1, only ground exists; aerial and camera branches plug in under Phase 3 without runner-level changes.
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|

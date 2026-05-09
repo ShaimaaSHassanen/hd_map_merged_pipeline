@@ -29,14 +29,26 @@ def main() -> int:
     parser.add_argument("--out", type=Path, help="Override out_dir in the config")
     parser.add_argument("--max-samples", type=int, help="Cap the number of samples processed (smoke runs)")
     parser.add_argument(
+        "--phase",
+        default=None,
+        help="Roadmap phase to load checkpoints from. Falls back to $HD_MAP_PHASE, then to "
+             "the pipeline YAML's `phase` (default 'current'). Determines which "
+             "<runs_dir>/<phase>/ subfolder is searched for prior runs.",
+    )
+    parser.add_argument(
+        "--from-run",
+        default=None,
+        help="Specific <run_name> under the resolved phase to load checkpoints from. "
+             "Defaults to the latest run with .pt files in the phase. Use 'none' to "
+             "cold-start every component.",
+    )
+    parser.add_argument(
         "--checkpoint-dir",
         type=Path,
         default=None,
-        help=(
-            "Directory holding categorized checkpoints (backbones/<branch>.pt, "
-            "heads/<head>.pt, heads/<head>/<class>.pt for per-class classifiers). "
-            "Defaults to $HD_MAP_CHECKPOINT_DIR if set, else cold-start (fresh-init weights)."
-        ),
+        help="Direct path to a checkpoint directory (the legacy <runs_dir>/<phase>/<run>/checkpoints/ "
+             "shape). Overrides --phase / --from-run when set. Useful for ad-hoc experiments "
+             "with manually-assembled per-class checkpoint dirs.",
     )
     args = parser.parse_args()
 
@@ -52,7 +64,13 @@ def main() -> int:
     if args.out:
         raw["out_dir"] = str(args.out)
 
-    runner = build_runner_from_config(raw, ckpt_dir=args.checkpoint_dir)
+    import os
+    runner = build_runner_from_config(
+        raw,
+        ckpt_dir=args.checkpoint_dir,
+        phase=args.phase or os.environ.get("HD_MAP_PHASE"),
+        from_run=args.from_run,
+    )
     results = runner.run(max_samples=args.max_samples)
     print(f"Processed {len(results)} samples → {raw['out_dir']}")
     return 0

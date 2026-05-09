@@ -8,8 +8,16 @@
 decoder: decoder:polyline   # `d_model` and `num_points` are read from the decoder
 loss_weight: 1.0
 kwargs:
-  num_queries: 100         # higher than curbs because line markings are more numerous per scene
+  num_queries: 200         # higher than curbs because line markings are more numerous per scene
   num_attn_heads: 4
   attn_dropout: 0.0
+  num_decoder_layers: 2  # depth of the multi-layer transformer decoder (default 3)
+  # ffn_hidden: null       # FFN hidden dim per decoder layer (default 4 * d_model)
   presence_threshold: 0.5
   classes: [solid, dashed, stop_line]
+  dn:
+    enabled: true          # DN-DETR denoising training (training-only; +20-50% per-step cost)
+    groups: 1              # number of independent DN groups; each replicates the GT set with fresh noise
+    max_M: 50              # 3DHD train split: line markings are dense (mean 119, p50 74); 50 covers ~half of typical scenes — bump to 100+ once convergence stable
+    noise_scale_pos: 0.05   # Gaussian std in normalized BEV space (≈1.3 m at 25.6 m half-extent); 0.4 caused decoder to fight matching path
+    loss_weight: 1.0       # multiplier on the DN reconstruction loss when summed with the matching loss

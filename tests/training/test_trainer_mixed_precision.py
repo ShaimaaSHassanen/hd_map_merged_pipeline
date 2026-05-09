@@ -38,7 +38,7 @@ def test_mixed_precision_true_on_cpu_bypasses_autocast(tmp_path):
         max_iters=1,
         device="cpu",
         mixed_precision=True,
-        ckpt_dir=tmp_path / "ckpt",
+        runs_dir=tmp_path,
         log_every_n_steps=1,
     )
     trainer = BranchTrainer(
@@ -49,4 +49,4 @@ def test_mixed_precision_true_on_cpu_bypasses_autocast(tmp_path):
         top_level_components={"heads": {"stub_head": head}},
     )
     trainer.fit()  # must not raise
-    assert (tmp_path / "ckpt" / "heads" / "stub_head.pt").exists()
+    assert (trainer.ckpt_dir / "heads" / "stub_head.pt").exists()

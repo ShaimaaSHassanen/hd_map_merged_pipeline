@@ -6,6 +6,7 @@ pin the term breakdown + gradient flow without going through any head.
 """
 from __future__ import annotations
 
+import pytest
 import torch
 
 from fusion.hungarian import Match
@@ -26,7 +27,9 @@ def test_returns_named_term_dict():
     gt = [torch.zeros(2, 3, 3)]
     matches = [Match(pred_indices=torch.tensor([0, 1]), gt_indices=torch.tensor([0, 1]))]
     out = set_prediction_loss(pred_pres, pred_geom, gt, matches)
-    assert set(out.keys()) == {"presence_matched", "presence_unmatched", "geometry", "total"}
+    assert set(out.keys()) == {
+        "presence_matched", "presence_unmatched", "geometry", "edge_direction", "total",
+    }
 
     pred_class = {"a": torch.zeros(1, 4, requires_grad=True)}
     gt_classes = [[{"a": 1.0}, {"a": 0.0}]]
@@ -69,6 +72,63 @@ def test_geometry_term_scales_with_l1_distance():
     out_far = set_prediction_loss(pred_pres, pred_far, gt, matches)
     assert float(out_close["geometry"]) > 0
     assert abs(float(out_far["geometry"]) - 2.0 * float(out_close["geometry"])) < 1e-6
+
+
+def test_geometry_term_invariant_under_polyline_reversal():
+    """Reversing the GT polyline must not change the geometry loss term (perm-equivariant)."""
+    pred_pres = torch.zeros(1, 1)
+    pred_geom = torch.tensor([[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]]])
+    gt_forward = torch.tensor([[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]])
+    gt_reverse = gt_forward.flip(-2)
+    matches = [Match(pred_indices=torch.tensor([0]), gt_indices=torch.tensor([0]))]
+    out_fwd = set_prediction_loss(pred_pres, pred_geom, [gt_forward], matches, geometry_kind="polyline")
+    out_rev = set_prediction_loss(pred_pres, pred_geom, [gt_reverse], matches, geometry_kind="polyline")
+    assert float(out_fwd["geometry"]) == pytest.approx(float(out_rev["geometry"]), abs=1e-6)
+    assert float(out_fwd["geometry"]) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_geometry_term_invariant_under_polygon_rotation():
+    """Cyclically rotating the GT polygon must not change the loss (perm-equivariant)."""
+    pred_pres = torch.zeros(1, 1)
+    pred_geom = torch.tensor([[[
+        [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0],
+    ]]])
+    gt_base = pred_geom[0]  # shape (1, 4, 3)
+    gt_rotated = torch.cat([gt_base[:, 2:], gt_base[:, :2]], dim=1)  # cyclic rotation by 2
+    matches = [Match(pred_indices=torch.tensor([0]), gt_indices=torch.tensor([0]))]
+    out_base = set_prediction_loss(pred_pres, pred_geom, [gt_base], matches, geometry_kind="polygon")
+    out_rot = set_prediction_loss(pred_pres, pred_geom, [gt_rotated], matches, geometry_kind="polygon")
+    assert float(out_base["geometry"]) == pytest.approx(float(out_rot["geometry"]), abs=1e-6)
+    assert float(out_base["geometry"]) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_edge_direction_term_present_and_zero_when_pred_equals_gt():
+    """``edge_direction`` is a top-level term and is zero when pred edges == GT edges.
+
+    Pins the per-batch loss-dict contract: the term key exists (so trainer logging doesn't
+    KeyError) AND it is exactly zero when pred matches GT — i.e., the term measures an
+    actual edge-direction discrepancy and isn't accidentally a constant.
+    """
+    pred_pres = torch.zeros(1, 1)
+    pred_geom = torch.tensor([[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]]])
+    gt = pred_geom[0]  # (1, 3, 3) — same as pred so edges match
+    matches = [Match(pred_indices=torch.tensor([0]), gt_indices=torch.tensor([0]))]
+    out = set_prediction_loss(pred_pres, pred_geom, [gt], matches, geometry_kind="polyline")
+    assert "edge_direction" in out
+    assert float(out["edge_direction"]) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_edge_direction_term_nonzero_when_pred_perpendicular_to_gt():
+    """When pred edges are perpendicular to GT edges, the edge-direction term is positive
+    even though Hungarian-aligned L1 might be smaller — pin that the term actually penalizes
+    direction mismatch independently of L1.
+    """
+    pred_pres = torch.zeros(1, 1)
+    pred_geom = torch.tensor([[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]]])  # +x edge
+    gt = torch.tensor([[[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]])           # +y edge
+    matches = [Match(pred_indices=torch.tensor([0]), gt_indices=torch.tensor([0]))]
+    out = set_prediction_loss(pred_pres, pred_geom, [gt], matches, geometry_kind="polyline")
+    assert float(out["edge_direction"]) > 0.5  # cos=0 → loss = 1
 
 
 def test_total_propagates_gradients_to_inputs():

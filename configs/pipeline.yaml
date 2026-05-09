@@ -8,6 +8,12 @@ includes:
 dataset:
   split: test
 
+# Checkpoint resolution — same runs/<phase>/<run>/checkpoints/ layout as training.
+# CLI `--phase` / `--from-run` / `--checkpoint-dir` override these; see scripts/run_inference.py.
+runs_dir: ${oc.env:HD_MAP_RUNS_DIR,./logs}
+phase: ${oc.env:HD_MAP_PHASE,current}
+from_run: latest         # "latest" | "<run_name>" | "none" (cold-start)
+
 # Branches the runner instantiates. Architecture params live in `branches/<branch>.yaml`;
 # the runner only needs the registry name here.
 branches:
@@ -28,36 +34,36 @@ exporters: [lanelet2, nds]
 #   1. thresholds[attributes.kind]    (per-class — preferred)
 #   2. thresholds[element_type]       (per-shape fallback)
 #   3. default
-# Per-class thresholds are placeholders to be tuned post-training.
+# Values tuned for recall on early-training checkpoints; revisit once F1 stabilises.
 confidence:
-  default: 0.7
+  default: 0.2
   thresholds:
     # Per-class line markings (head:marking_line outputs)
-    solid: 0.65
-    dashed: 0.65
-    stop_line: 0.7
+    solid: 0.2
+    dashed: 0.2
+    stop_line: 0.2
     # Per-class polygon markings (head:marking_polygon outputs)
-    pedestrian_crossing: 0.7
-    chevron: 0.7
-    arrow_left: 0.85
-    arrow_straight: 0.85
-    arrow_right: 0.85
-    arrow_straight_left: 0.85
-    arrow_straight_right: 0.85
-    arrow_deflection_left: 0.85
-    arrow_deflection_right: 0.85
-    arrow_left_right: 0.85
+    pedestrian_crossing: 0.2
+    chevron: 0.2
+    arrow_left: 0.2
+    arrow_straight: 0.2
+    arrow_right: 0.2
+    arrow_straight_left: 0.2
+    arrow_straight_right: 0.2
+    arrow_deflection_left: 0.2
+    arrow_deflection_right: 0.2
+    arrow_left_right: 0.2
     # Per-element-type (fallback for elements without a kind, or aerial heads)
-    curb: 0.7
-    marking_line: 0.65
-    marking_polygon: 0.7
-    lane: 0.75
-    relation: 0.8
-    traffic_sign: 0.85
-    traffic_light: 0.85
-    pole: 0.75
-    construction_obstacle: 0.6
-    construction_site: 0.6
+    curb: 0.2
+    marking_line: 0.2
+    marking_polygon: 0.2
+    lane: 0.25
+    relation: 0.2
+    traffic_sign: 0.2
+    traffic_light: 0.2
+    pole: 0.25
+    construction_obstacle: 0.2
+    construction_site: 0.2
 
 fusion:
   distance_threshold_m: 0.5

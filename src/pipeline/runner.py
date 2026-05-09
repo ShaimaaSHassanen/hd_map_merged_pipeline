@@ -236,17 +236,26 @@ def _load_inference_checkpoints(
             _try_load(head, category="heads", name=head_name)
 
 
-def build_runner_from_config(cfg: dict, *, ckpt_dir: Path | None = None) -> PipelineRunner:
+def build_runner_from_config(
+    cfg: dict,
+    *,
+    ckpt_dir: Path | None = None,
+    phase: str | None = None,
+    from_run: str | None = None,
+) -> PipelineRunner:
     """Construct a runner from a parsed YAML config dict — used by `scripts/run_inference.py`.
 
-    PR-4: when ``ckpt_dir`` is provided (or ``${HD_MAP_CHECKPOINT_DIR}`` is set in the env),
-    every constructed component (branch backbones + top-level heads, including per-class
-    classifier subcomponents) is loaded from ``<ckpt_dir>/<category>/<name>.pt``. Missing
-    files cold-start gracefully — Phase 5's mix-and-match deployment ("solid from yesterday,
-    stop_line from today") is just dropping the right ``.pt`` files into the directory.
-    """
-    import os
+    Checkpoint resolution order (first match wins):
 
+    1. ``ckpt_dir`` (explicit path, e.g. ``--checkpoint-dir`` on the CLI) — loads directly.
+    2. ``phase`` + ``from_run`` (or YAML's ``runs_dir`` + ``phase`` + ``from_run``) —
+       resolves ``<runs_dir>/<phase>/<run_name>/checkpoints/`` via :mod:`training.runs`.
+       ``from_run`` defaults to "latest" (most-recent run with ``.pt`` files in the phase).
+    3. No checkpoints → cold-start every component.
+
+    The same per-component layout is used everywhere: ``<ckpt_root>/<category>/<name>.pt``
+    + per-class subcomponents under ``<ckpt_root>/heads/<head_name>/<class>.pt``.
+    """
     from data.datasets.base import dataset_from_config
 
     # Trigger registry side-effects (branches and top-level heads).
@@ -288,13 +297,23 @@ def build_runner_from_config(cfg: dict, *, ckpt_dir: Path | None = None) -> Pipe
         )
         head_instances = list(heads_by_registry_key.values())
 
-    # Resolve checkpoint directory: explicit arg → env var → None (no-op cold-start).
-    resolved_ckpt_dir = ckpt_dir
+    # Resolve checkpoint directory by precedence: explicit ckpt_dir → runs/<phase>/<run>/checkpoints
+    # → no checkpoints (cold-start).
+    from training.runs import resolve_resume_checkpoint_dir
+
+    resolved_ckpt_dir: Path | None = ckpt_dir
     if resolved_ckpt_dir is None:
-        env_ckpt = os.environ.get("HD_MAP_CHECKPOINT_DIR")
-        resolved_ckpt_dir = Path(env_ckpt) if env_ckpt else None
+        resolved_ckpt_dir = resolve_resume_checkpoint_dir(
+            Path(cfg.get("runs_dir", "runs")),
+            phase or cfg.get("phase") or "current",
+            from_run or cfg.get("from_run") or "latest",
+        )
+
     if resolved_ckpt_dir is not None and resolved_ckpt_dir.exists():
+        log.info("inference loading checkpoints from %s", resolved_ckpt_dir)
         _load_inference_checkpoints(branch_instances, head_instances, resolved_ckpt_dir)
+    else:
+        log.warning("no checkpoint directory resolved — every component cold-starts")
 
     exporters = [registry.get_exporter(name)() for name in cfg.get("exporters", [])]
 
@@ -307,6 +326,21 @@ def build_runner_from_config(cfg: dict, *, ckpt_dir: Path | None = None) -> Pipe
         fusion_distance_m=float(cfg.get("fusion", {}).get("distance_threshold_m", 0.5)),
         skip_branch_inference=bool(cfg.get("skip_branch_inference", False)),
     )
+
+    # Snapshot the inference run's config + which checkpoint dir was loaded into the
+    # output dir (parallel to training's manifest, but rooted at out_dir not run_dir
+    # — inference doesn't write to runs/).
+    from training.runs import write_run_manifest
+    runner_cfg.out_dir.mkdir(parents=True, exist_ok=True)
+    write_run_manifest(
+        runner_cfg.out_dir,
+        configs={"pipeline": cfg},
+        extra={
+            "loaded_checkpoint_dir": str(resolved_ckpt_dir) if resolved_ckpt_dir else None,
+            "out_dir": str(runner_cfg.out_dir),
+        },
+    )
+
     return PipelineRunner(
         dataset=dataset,
         branches=branch_instances,

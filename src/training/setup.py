@@ -116,6 +116,11 @@ def _instantiate_head(
         kwargs["in_channels"] = in_channels
     if "decoder" in sig.parameters:
         kwargs["decoder"] = decoder
+    # ``kwargs.dn`` (when present in the head YAML) becomes a DNConfig dataclass — the
+    # head's __init__ takes ``dn: DNConfig | None`` not a dict, so we marshal here.
+    if "dn" in kwargs and isinstance(kwargs["dn"], dict):
+        from training.dn_training import DNConfig
+        kwargs["dn"] = DNConfig(**kwargs["dn"])
     return HeadCls(**kwargs)
 
 
@@ -223,6 +228,9 @@ def build_trainer(
     *,
     max_iters_override: int | None = None,
     dry_run_override: bool = False,
+    phase_override: str | None = None,
+    run_name_override: str | None = None,
+    resume_from_override: str | None = None,
 ) -> BranchTrainer:
     """Compose configs and construct the right ``BranchTrainer`` subclass for the branch.
 
@@ -237,7 +245,7 @@ def build_trainer(
     3. ``configs/datasets/3dhd.yaml`` — dataset properties.
     4. Per-head ``configs/heads/<head>.yaml`` (one per entry in ``enabled_heads``).
 
-    ``max_iters_override`` and ``dry_run_override`` are CLI passthroughs.
+    All ``*_override`` arguments are CLI passthroughs that win over the YAML value.
     """
     training = load_config(_CONFIGS_DIR / "training.yaml")
     branch_cfg = load_config(branch_cfg_path)
@@ -276,16 +284,40 @@ def build_trainer(
         max_iters_override=max_iters_override,
         dry_run_override=dry_run_override,
         loss_weights=head_loss_weights,
+        phase_override=phase_override,
+        run_name_override=run_name_override,
+        resume_from_override=resume_from_override,
     )
 
     TrainerCls = _resolve_trainer_class(branch_cfg["name"])
-    return TrainerCls(
+    trainer = TrainerCls(
         branch=branch,
         train_dataset=train_dataset,
         val_dataset=val_dataset,
         config=trainer_cfg,
         top_level_components={"heads": head_modules, "decoders": decoder_modules},
     )
+
+    # Snapshot every parsed config + runtime metadata to <run_dir>/manifest.json so the run
+    # is reproducible from the saved file alone (no dependency on the source YAML state at
+    # the time of replay). Written once at construction; never updated after.
+    from training.runs import write_run_manifest
+    write_run_manifest(
+        trainer.run_dir,
+        configs={
+            "trainer": training_cfg,
+            "augmentation": augmentation_cfg,
+            "branch": branch_cfg,
+            "dataset": dataset_cfg,
+            "heads": head_cfgs,
+        },
+        extra={
+            "run_dir": str(trainer.run_dir),
+            "resume_from_dir": str(trainer.resume_from_dir) if trainer.resume_from_dir else None,
+            "branch_cfg_path": str(branch_cfg_path),
+        },
+    )
+    return trainer
 
 
 __all__ = [

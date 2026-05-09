@@ -31,7 +31,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True, help="Training config (carries dataset + branch sections)")
     parser.add_argument("--split", choices=["val", "test"], default="val")
-    parser.add_argument("--ckpt-dir", type=Path, default=None, help="Override ckpt_dir from the config")
+    parser.add_argument("--phase", default=None, help="Roadmap phase to load checkpoints from (default: HD_MAP_PHASE / 'current').")
+    parser.add_argument("--from-run", default=None, help="Specific <run_name> under the phase (default: latest with .pt files).")
+    parser.add_argument("--ckpt-dir", type=Path, default=None, help="Direct path to a checkpoint dir; bypasses --phase / --from-run.")
     parser.add_argument("--limit", type=int, default=None, help="Cap the number of samples evaluated")
     args = parser.parse_args()
 
@@ -49,7 +51,24 @@ def main() -> int:
     branch = BranchCls(**branch_kwargs)
     branch.eval()
 
-    ckpt_dir = args.ckpt_dir or Path(raw["trainer"].get("ckpt_dir", "checkpoints"))
+    # Resolve ckpt dir via the same runs/<phase>/<run>/checkpoints/ layout as run_inference.
+    import os
+    if args.ckpt_dir is not None:
+        ckpt_dir = args.ckpt_dir
+    else:
+        from training.runs import CHECKPOINTS_SUBDIR, resolve_resume_run
+        runs_dir = Path(raw.get("trainer", {}).get("runs_dir", "runs"))
+        phase = args.phase or os.environ.get("HD_MAP_PHASE") or raw.get("trainer", {}).get("phase", "current")
+        run_dir = resolve_resume_run(runs_dir, phase, args.from_run or "latest")
+        if run_dir is None:
+            raise SystemExit(
+                f"no checkpointed run found under {runs_dir / phase}/. Train first or pass --ckpt-dir."
+            )
+        ckpt_dir = run_dir / CHECKPOINTS_SUBDIR
+    # NOTE: this script's per-component loading + per-sample inference are still on the
+    # pre-PR-3c API (`branch.load_weights`, `branch.forward(sample)`). Bringing it onto the
+    # current per-head dispatch path (load_component + features-per-branch + heads loop) is
+    # tracked separately; until then the loader call below will raise AttributeError.
     branch.load_weights(ckpt_dir)
 
     n = len(dataset) if args.limit is None else min(args.limit, len(dataset))

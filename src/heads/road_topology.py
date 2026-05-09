@@ -42,7 +42,10 @@ class RoadTopologyHead(BEVPolylineQueryHead):
         num_queries: int = 50,
         num_attn_heads: int = 4,
         attn_dropout: float = 0.0,
+        num_decoder_layers: int = 3,
+        ffn_hidden: int | None = None,
         presence_threshold: float | None = None,
+        dn=None,
         endpoint_proximity_m: float = 5.0,
         heading_alignment_cos_min: float = 0.5,
     ) -> None:
@@ -52,7 +55,10 @@ class RoadTopologyHead(BEVPolylineQueryHead):
             num_queries=num_queries,
             num_attn_heads=num_attn_heads,
             attn_dropout=attn_dropout,
+            num_decoder_layers=num_decoder_layers,
+            ffn_hidden=ffn_hidden,
             presence_threshold=presence_threshold,
+            dn=dn,
         )
         self.endpoint_proximity_m = float(endpoint_proximity_m)
         self.heading_alignment_cos_min = float(heading_alignment_cos_min)

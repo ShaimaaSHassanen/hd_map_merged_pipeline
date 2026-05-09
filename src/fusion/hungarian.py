@@ -45,12 +45,24 @@ class Match:
 
 
 def _l1_geometry_cost(
-    pred_geometry: torch.Tensor,  # (N, K, 3)
-    gt_geometry: torch.Tensor,    # (M, K, 3)
+    pred_geometry: torch.Tensor,           # (N, K, 3)
+    gt_geometry: torch.Tensor,             # (M, K, 3)
+    *,
+    geometry_kind: str = "polyline",
 ) -> torch.Tensor:
-    """Pairwise mean-absolute-error cost (N, M)."""
-    diff = pred_geometry.unsqueeze(1) - gt_geometry.unsqueeze(0)  # (N, M, K, 3)
-    return diff.abs().mean(dim=(-2, -1))
+    """Pairwise permutation-equivariant L1 cost ``(N, M)``.
+
+    For polylines, takes the minimum L1 over (forward, reverse) GT orderings; for polygons,
+    takes the minimum over every cyclic rotation × reflection. Without this, a polyline's
+    parametrization direction artificially perturbs Hungarian matching costs, causing
+    matching instability across iterations (the very pathology DN-DETR was designed to
+    address with denoising; this helper addresses one of its sources directly).
+    """
+    from training.losses_perm import min_l1_perm_equivariant
+
+    pred_e = pred_geometry.unsqueeze(1)    # (N, 1, K, 3)
+    gt_e = gt_geometry.unsqueeze(0)        # (1, M, K, 3)
+    return min_l1_perm_equivariant(pred_e, gt_e, geometry_kind=geometry_kind)  # (N, M)
 
 
 def hungarian_match_batch(
@@ -60,12 +72,18 @@ def hungarian_match_batch(
     *,
     weight_geometry: float = 1.0,
     weight_presence: float = 1.0,
+    geometry_kind: str = "polyline",
 ) -> list[Match]:
     """Batched Hungarian assignment of predicted queries to ground-truth elements.
 
     Returns one :class:`Match` per sample. Samples with no GT yield an empty match.
     Cost computation runs on the same device as the predictions; ``linear_sum_assignment``
     runs on CPU and the indices are placed back on the predictions' device.
+
+    ``geometry_kind`` controls the geometry-cost computation (polyline → forward / reverse
+    equivalence; polygon → all cyclic-rotation × reflection equivalences). Default
+    ``"polyline"`` matches the historical behavior for non-polygon heads; polygon heads
+    must pass ``"polygon"`` to get the right equivalence class.
     """
     if pred_geometry.shape[0] != pred_presence_logits.shape[0] != len(gt_geometry_per_sample):
         raise ValueError(
@@ -87,7 +105,7 @@ def hungarian_match_batch(
             continue
         pred_geom_b = pred_geometry[b]  # (N, K, 3)
         gt = gt.to(pred_geom_b.device, dtype=pred_geom_b.dtype)
-        cost_geom = _l1_geometry_cost(pred_geom_b, gt)              # (N, M)
+        cost_geom = _l1_geometry_cost(pred_geom_b, gt, geometry_kind=geometry_kind)  # (N, M)
         cost_pres = (1.0 - pred_presence[b]).unsqueeze(-1).expand_as(cost_geom)  # (N, M)
         cost = weight_geometry * cost_geom + weight_presence * cost_pres
         cost_np = cost.detach().cpu().numpy()

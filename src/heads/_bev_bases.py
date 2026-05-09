@@ -39,12 +39,31 @@ from core.geometry import Polygon3D, Polyline3D
 from core.vrf import vrf_to_utm
 from data.sample import Sample
 from decoders._query_geometry import QueryGeometryDecoder
-from fusion.cross_attention import CrossAttentionBlock
+from fusion.decoder_layer import DecoderLayer
 from fusion.hungarian import hungarian_match_batch
-from fusion.positional import sin_pos_embedding_2d
+from fusion.positional import sin_pos_embedding_2d, sin_pos_embedding_anchor_xy
 from heads._classifier import PerClassClassifier
 from heads._constants import GROUND_MODALITY
+from loaders.bev_image import BEV_HALF_EXTENT_M
+from training.dn_training import DNConfig
 from training.losses_set import set_prediction_loss
+
+
+def _init_anchors(num_queries: int) -> torch.Tensor:
+    """Initialize ``num_queries`` 2D anchors spread across normalized BEV space ``[-0.9, 0.9]``.
+
+    Anchors are placed on a roughly-square grid (size ``ceil(sqrt(num_queries))²``) with the
+    excess slots dropped from the end. Initialization on a grid (not random uniform) gives
+    queries a deterministic spatial diversity from step 0 — the most direct fix for the
+    DETR pathology where every query collapses to the same prediction.
+    """
+    side = int(num_queries ** 0.5) + (1 if num_queries ** 0.5 != int(num_queries ** 0.5) else 0)
+    if side * side < num_queries:
+        side += 1
+    coords = torch.linspace(-0.9, 0.9, steps=max(side, 2))
+    grid_y, grid_x = torch.meshgrid(coords, coords, indexing="ij")
+    anchors = torch.stack([grid_x.flatten(), grid_y.flatten()], dim=-1)[:num_queries]
+    return anchors.contiguous()
 
 
 class _QueryHeadScaffold(QueryHead):
@@ -72,7 +91,10 @@ class _QueryHeadScaffold(QueryHead):
         classes: list[str] | None = None,
         num_attn_heads: int = 4,
         attn_dropout: float = 0.0,
+        num_decoder_layers: int = 3,
+        ffn_hidden: int | None = None,
         presence_threshold: float | None = None,
+        dn: DNConfig | None = None,
     ) -> None:
         super().__init__()
         # ``d_model`` and ``num_points`` live on the decoder (single source of truth — the
@@ -81,15 +103,52 @@ class _QueryHeadScaffold(QueryHead):
         self.d_model = decoder.d_model
         self.num_points = decoder.num_points
         self.num_queries = int(num_queries)
+        self.num_decoder_layers = int(num_decoder_layers)
         self.classes = list(classes or [])
         if presence_threshold is not None:
             self.presence_threshold = float(presence_threshold)
-        self.queries = nn.Parameter(torch.randn(self.num_queries, self.d_model) * 0.02)
+
+        # DN-DETR denoising-training settings. ``dn.enabled=False`` (default) means
+        # compute_loss takes the plain matching path with no extra cost. When True,
+        # training-time forward passes append P × max_M noised-GT queries to the matching
+        # queries; the attention mask blocks matching → denoising self-attention to prevent
+        # GT leakage. At inference the dn part is always stripped (forward_inference uses
+        # the matching-only `_attend`).
+        self.dn = dn if dn is not None else DNConfig()
+
+        # DAB-DETR formulation: queries split into a learnable 2D anchor in normalized BEV
+        # space (used for sinusoidal positional encoding) + a learnable content embedding.
+        # Anchors initialized from a uniform spread across [-0.9, 0.9] so each query starts
+        # at a distinct spatial location, breaking the symmetry that causes vanilla DETR
+        # queries to collapse to identical predictions.
+        self.anchor_xy = nn.Parameter(_init_anchors(self.num_queries))
+        self.content_query = nn.Parameter(torch.randn(self.num_queries, self.d_model) * 0.02)
+        self.pos_query_mlp = nn.Sequential(
+            nn.Linear(self.d_model, self.d_model),
+            nn.ReLU(),
+            nn.Linear(self.d_model, self.d_model),
+        )
+
+        # DN content embedding — broadcast across every denoising query slot. Single
+        # embedding (not per-class) for the first cut; per-class label embeddings are an
+        # extension (DN-DETR sec 4.5 — used by their Multi-class variant). Always created
+        # so `dn_enabled` can be flipped on after a checkpoint loaded with it off; the
+        # parameter just sits unused when `dn_enabled=False`.
+        self.dn_content_embedding = nn.Parameter(torch.randn(self.d_model) * 0.02)
+
         self.modality_proj = nn.ModuleDict(
             {m: nn.Linear(int(c), self.d_model) for m, c in modality_in_channels.items()}
         )
-        self.attn = CrossAttentionBlock(
-            d_model=self.d_model, num_heads=num_attn_heads, dropout=attn_dropout
+        self.decoder_layers = nn.ModuleList(
+            [
+                DecoderLayer(
+                    d_model=self.d_model,
+                    num_heads=num_attn_heads,
+                    ffn_hidden=ffn_hidden,
+                    dropout=attn_dropout,
+                )
+                for _ in range(self.num_decoder_layers)
+            ]
         )
         self.classifier: PerClassClassifier | None = (
             PerClassClassifier(d_model=self.d_model, class_names=self.classes)
@@ -108,17 +167,16 @@ class _QueryHeadScaffold(QueryHead):
         """Read-only access to the externally-owned decoder."""
         return self._decoder
 
-    def _attend(self, features_per_branch: dict[str, torch.Tensor]) -> torch.Tensor:
-        """Run cross-attention over the available subset of ``self.attend_to``.
+    def _build_kv_per_modality(
+        self,
+        features_per_branch: dict[str, torch.Tensor],
+    ) -> tuple[dict[str, torch.Tensor], list[str], int]:
+        """Build cross-attention key/value tensors per modality + return ``(kv, attend_to, B)``.
 
         Each available modality's ``(B, C_m, H_m, W_m)`` feature map is projected to
-        ``d_model``, flattened to ``(B, H_m * W_m, d_model)``, augmented with a 2D
-        sinusoidal positional embedding, then concatenated along the sequence dimension by
-        :class:`CrossAttentionBlock`. Returns ``(B, num_queries, d_model)``.
-
-        Raises ``ValueError`` if **none** of ``self.attend_to`` are available — the head
-        has nothing to attend to. The trainer / runner pre-checks this and skips the head
-        outright; this raise is the safety net.
+        ``d_model``, flattened to ``(B, H_m * W_m, d_model)``, augmented with 2D sinusoidal
+        positional encoding. The ``attend_to`` list determines which modalities participate.
+        Raises ``ValueError`` when no requested modality is present.
         """
         attend_to = self.attended_modalities(features_per_branch)
         if not attend_to:
@@ -129,19 +187,123 @@ class _QueryHeadScaffold(QueryHead):
                 f"skipped this head."
             )
         any_feat = features_per_branch[attend_to[0]]
-        batch_size = any_feat.shape[0]
+        batch_size = int(any_feat.shape[0])
         kv_per_modality: dict[str, torch.Tensor] = {}
         for modality in attend_to:
             features = features_per_branch[modality]
-            B, C, H, W = features.shape
+            _, _, H, W = features.shape
             tokens = features.flatten(2).transpose(1, 2)
             tokens = self.modality_proj[modality](tokens)
             pos = sin_pos_embedding_2d(
                 H, W, self.d_model, device=tokens.device, dtype=tokens.dtype
             )
             kv_per_modality[modality] = tokens + pos.unsqueeze(0)
-        queries = self.queries.unsqueeze(0).expand(batch_size, -1, -1).contiguous()
-        return self.attn(queries, kv_per_modality, attend_to)
+        return kv_per_modality, attend_to, batch_size
+
+    def _project_anchors_to_query(
+        self,
+        anchor_xy: torch.Tensor,
+        content: torch.Tensor,
+        batch_size: int,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Build ``(queries, query_pos)`` from anchor coords + a content embedding.
+
+        Single source of truth for the DAB anchor → positional-query pipeline; used by both
+        the matching path (``self.anchor_xy`` + per-query ``self.content_query``) and the
+        DN path (noised-GT centroids + a single broadcast ``self.dn_content_embedding``).
+
+        Accepts:
+        - ``anchor_xy``: ``(N, 2)`` learned anchors OR ``(B, N, 2)`` per-sample anchors.
+        - ``content``: ``(N, D)`` per-query content OR ``(D,)`` single-vector content.
+
+        Returns ``(queries, query_pos)`` both shape ``(B, N, D)``.
+        """
+        if anchor_xy.dim() == 2:
+            anchor_pe = sin_pos_embedding_anchor_xy(anchor_xy, self.d_model)
+            query_pos = self.pos_query_mlp(anchor_pe).unsqueeze(0).expand(batch_size, -1, -1).contiguous()
+        else:
+            B, N, _ = anchor_xy.shape
+            anchor_pe = sin_pos_embedding_anchor_xy(anchor_xy.reshape(-1, 2), self.d_model).reshape(B, N, self.d_model)
+            query_pos = self.pos_query_mlp(anchor_pe)
+
+        if content.dim() == 1:
+            queries = content.unsqueeze(0).unsqueeze(0).expand(batch_size, query_pos.shape[1], self.d_model).contiguous()
+        elif content.dim() == 2:
+            queries = content.unsqueeze(0).expand(batch_size, -1, -1).contiguous()
+        else:
+            queries = content.contiguous()
+        return queries, query_pos
+
+    def _build_matching_queries(self, batch_size: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return ``(queries, query_pos)`` for the matching part — DAB-style anchor + content.
+
+        Both shape ``(B, num_queries, d_model)``. Thin wrapper around
+        :meth:`_project_anchors_to_query` with the matching-path's anchor + content tensors.
+        """
+        return self._project_anchors_to_query(self.anchor_xy, self.content_query, batch_size)
+
+    def _run_decoder_layers(
+        self,
+        queries: torch.Tensor,
+        query_pos: torch.Tensor,
+        kv_per_modality: dict[str, torch.Tensor],
+        attend_to: list[str],
+        *,
+        attn_mask: torch.Tensor | None = None,
+        key_padding_mask: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        """Run the multi-layer decoder stack with optional attention / padding masks."""
+        for layer in self.decoder_layers:
+            queries = layer(
+                queries, kv_per_modality, attend_to,
+                query_pos=query_pos,
+                attn_mask=attn_mask,
+                key_padding_mask=key_padding_mask,
+            )
+        return queries
+
+    def _attend(self, features_per_branch: dict[str, torch.Tensor]) -> torch.Tensor:
+        """Run the matching-only forward pass — used by ``forward_inference`` and the
+        non-DN ``compute_loss`` path.
+
+        Returns ``(B, num_queries, d_model)`` — the per-query content embeddings after the
+        full decoder stack. The DN training path uses :meth:`_build_kv_per_modality` +
+        :meth:`_build_matching_queries` + :meth:`_run_decoder_layers` directly so it can
+        concatenate denoising queries before the decoder.
+        """
+        kv_per_modality, attend_to, batch_size = self._build_kv_per_modality(features_per_branch)
+        queries, query_pos = self._build_matching_queries(batch_size)
+        return self._run_decoder_layers(queries, query_pos, kv_per_modality, attend_to)
+
+    def _add_anchor_offset(
+        self,
+        decoder_geometry: torch.Tensor,
+        anchor_xy_normalized: torch.Tensor,
+    ) -> torch.Tensor:
+        """Treat the geometry decoder's output as a per-vertex DELTA from the query's anchor
+        and return the absolute VRF vertex tensor (DAB-DETR convention, sec 3.2 — "queries
+        as anchor boxes; the network predicts offsets").
+
+        Without this, the geometry MLP must learn to output absolute VRF coordinates from
+        the query's content embedding alone — and at random init it outputs ≈ 0 for every
+        query, collapsing every prediction to ego (VRF origin). With the offset, the
+        anchor's grid initialization gives every query a different *starting* position;
+        the decoder only needs to learn the small refinement.
+
+        Inputs:
+        - ``decoder_geometry``: ``(B, N, K, 3)`` — raw decoder output (delta).
+        - ``anchor_xy_normalized``: ``(N, 2)`` (matching path) or ``(B, N, 2)`` (DN path) —
+          per-query anchor in normalized BEV space ``[-1, 1]``.
+
+        Returns ``(B, N, K, 3)`` — absolute VRF vertices.
+        """
+        anchor_metres = anchor_xy_normalized * BEV_HALF_EXTENT_M
+        if anchor_metres.dim() == 2:
+            anchor_metres = anchor_metres.unsqueeze(0)              # (1, N, 2) — broadcasts over batch
+        anchor_xyz = anchor_metres.unsqueeze(-2)                    # (..., N, 1, 2) — broadcasts over K vertices
+        out = decoder_geometry.clone()
+        out[..., :2] = out[..., :2] + anchor_xyz
+        return out
 
     def _build_targets(self, sample: Sample) -> ElementTargets:
         """Subclass hook returning ``ElementTargets`` for one sample."""
@@ -154,6 +316,8 @@ class _QueryHeadScaffold(QueryHead):
     ) -> list[MapElement]:
         queries = self._attend(features_per_branch)
         out = self.decoder(queries)
+        # Add the per-query anchor offset (DAB-DETR — decoder predicts delta-from-anchor).
+        out["geometry"] = self._add_anchor_offset(out["geometry"], self.anchor_xy)
         presence = torch.sigmoid(out["presence"])[0]
         geometry = out["geometry"][0].detach().cpu().numpy()
         class_probs = (
@@ -187,16 +351,147 @@ class _QueryHeadScaffold(QueryHead):
         features_per_branch: dict[str, torch.Tensor],
         samples: list[Sample],
     ) -> torch.Tensor:
+        """Per-batch training loss — matching path + (when enabled) DN denoising path.
+
+        When ``self.dn_enabled and self.training`` is True, the forward pass concatenates
+        ``[matching; denoising]`` queries and supervises the denoising part with a
+        reconstruction loss against the un-noised GT. The matching path is unchanged
+        (Hungarian + perm-equivariant L1 + edge-direction + class). DN is purely additive
+        auxiliary supervision. At inference time DN is stripped (``forward_inference`` calls
+        plain ``_attend``).
+        """
         self._require_gt_batch(samples)
-        queries = self._attend(features_per_branch)
-        out = self.decoder(queries)
-        class_logits = self.classifier(queries) if self.classifier is not None else None
         targets: list[ElementTargets] = [self._build_targets(s) for s in samples]
         gt_geometry_per_sample = [t.geometry for t in targets]
+        geometry_kind = "polygon" if self.geometry_cls is Polygon3D else "polyline"
+
+        if self.dn.enabled and self.training:
+            return self._compute_loss_with_dn(
+                features_per_branch, targets, gt_geometry_per_sample, geometry_kind,
+            )
+        # Matching-only path: plain forward through the decoder, then standard set loss.
+        queries = self._attend(features_per_branch)
+        return self._matching_loss_from_decoder_out(
+            queries, targets, gt_geometry_per_sample, geometry_kind,
+        )
+
+    def _run_matching_dn_concat(
+        self,
+        matching_queries: torch.Tensor,
+        matching_pos: torch.Tensor,
+        dn_queries: torch.Tensor,
+        dn_pos: torch.Tensor,
+        dn_valid_mask: torch.Tensor,
+        kv_per_modality: dict[str, torch.Tensor],
+        attend_to: list[str],
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Concat ``[matching; dn]``, run the decoder with the right masks, split the output.
+
+        Returns ``(matching_out, dn_out)``. The attention mask blocks matching → denoising
+        self-attention (preventing GT leakage); the key-padding mask suppresses padded
+        denoising slots (samples with fewer than ``dn_max_M`` GT).
+        """
+        from training.dn_training import build_dn_attn_mask
+
+        N = matching_queries.shape[1]
+        device = matching_queries.device
+        all_queries = torch.cat([matching_queries, dn_queries], dim=1)
+        all_pos = torch.cat([matching_pos, dn_pos], dim=1)
+        attn_mask = build_dn_attn_mask(N, dn_queries.shape[1], device=device)
+        matching_valid = torch.ones(matching_queries.shape[:2], dtype=torch.bool, device=device)
+        all_key_padding = ~torch.cat([matching_valid, dn_valid_mask], dim=1)
+        all_out = self._run_decoder_layers(
+            all_queries, all_pos, kv_per_modality, attend_to,
+            attn_mask=attn_mask, key_padding_mask=all_key_padding,
+        )
+        return all_out[:, :N], all_out[:, N:]
+
+    def _compute_loss_with_dn(
+        self,
+        features_per_branch: dict[str, torch.Tensor],
+        targets: list[ElementTargets],
+        gt_geometry_per_sample: list[torch.Tensor],
+        geometry_kind: str,
+    ) -> torch.Tensor:
+        """Joint matching + denoising forward pass; sums the two losses with ``dn.loss_weight``.
+
+        Single decoder forward over ``[matching; denoising]`` concat (via
+        :meth:`_run_matching_dn_concat`). Falls through to matching-only when no sample in
+        the batch has any GT (denoising payload would be empty).
+        """
+        from training.dn_training import build_dn_queries, dn_reconstruction_loss
+
+        kv_per_modality, attend_to, batch_size = self._build_kv_per_modality(features_per_branch)
+        matching_queries, matching_pos = self._build_matching_queries(batch_size)
+
+        if not any(g.shape[0] > 0 for g in gt_geometry_per_sample):
+            queries = self._run_decoder_layers(matching_queries, matching_pos, kv_per_modality, attend_to)
+            return self._matching_loss_from_decoder_out(
+                queries, targets, gt_geometry_per_sample, geometry_kind,
+            )
+
+        dn_batch = build_dn_queries(
+            gt_geometry_per_sample,
+            num_groups=self.dn.groups,
+            max_M=self.dn.max_M,
+            noise_scale_pos=self.dn.noise_scale_pos,
+            bev_half_extent_m=BEV_HALF_EXTENT_M,
+            device=matching_queries.device,
+            dtype=matching_queries.dtype,
+        )
+        # DN queries: noised anchors → positional encoding via the shared MLP; content
+        # is the single broadcast learnable embedding (DN-DETR sec 4.5 — single label
+        # embedding for class-agnostic heads; per-class extension is a later option).
+        dn_queries, dn_pos = self._project_anchors_to_query(
+            dn_batch.anchors_xy, self.dn_content_embedding, batch_size,
+        )
+
+        matching_out, dn_out = self._run_matching_dn_concat(
+            matching_queries, matching_pos,
+            dn_queries, dn_pos, dn_batch.valid_mask,
+            kv_per_modality, attend_to,
+        )
+
+        matching_loss = self._matching_loss_from_decoder_out(
+            matching_out, targets, gt_geometry_per_sample, geometry_kind,
+        )
+        dn_decoded = self.decoder(dn_out)
+        # DN reconstruction targets are in absolute VRF, so the dn predictions need the
+        # same anchor → absolute conversion as the matching path. dn_batch.anchors_xy is
+        # the noised GT centroid (per-sample, shape (B, num_dn, 2)).
+        dn_decoded["geometry"] = self._add_anchor_offset(
+            dn_decoded["geometry"], dn_batch.anchors_xy,
+        )
+        dn_terms = dn_reconstruction_loss(
+            dn_pred_presence_logits=dn_decoded["presence"],
+            dn_pred_geometry=dn_decoded["geometry"],
+            dn_target_geometry=dn_batch.target_geometry,
+            dn_valid_mask=dn_batch.valid_mask,
+            geometry_kind=geometry_kind,
+        )
+        return matching_loss + self.dn.loss_weight * dn_terms["dn_total"]
+
+    def _matching_loss_from_decoder_out(
+        self,
+        matching_out: torch.Tensor,
+        targets: list[ElementTargets],
+        gt_geometry_per_sample: list[torch.Tensor],
+        geometry_kind: str,
+    ) -> torch.Tensor:
+        """Compute the matching-path loss given the decoder's output for the matching slice.
+
+        Factored out so both ``_compute_loss_matching_only`` and ``_compute_loss_with_dn``
+        share the same matching-path code (Hungarian + perm-equivariant L1 + edge-direction
+        + per-class classification).
+        """
+        out = self.decoder(matching_out)
+        out["geometry"] = self._add_anchor_offset(out["geometry"], self.anchor_xy)
+        class_logits = self.classifier(matching_out) if self.classifier is not None else None
         matches = hungarian_match_batch(
             pred_geometry=out["geometry"],
             pred_presence_logits=out["presence"],
             gt_geometry_per_sample=gt_geometry_per_sample,
+            geometry_kind=geometry_kind,
         )
         loss_terms = set_prediction_loss(
             pred_presence_logits=out["presence"],
@@ -205,6 +500,7 @@ class _QueryHeadScaffold(QueryHead):
             matches=matches,
             pred_class_logits=class_logits,
             gt_class_per_sample=[t.classes for t in targets] if self.classes else None,
+            geometry_kind=geometry_kind,
         )
         return loss_terms["total"]
 
@@ -247,7 +543,10 @@ class BEVPolylineQueryHead(_QueryHeadScaffold):
         num_queries: int = 50,
         num_attn_heads: int = 4,
         attn_dropout: float = 0.0,
+        num_decoder_layers: int = 3,
+        ffn_hidden: int | None = None,
         presence_threshold: float | None = None,
+        dn: DNConfig | None = None,
     ) -> None:
         super().__init__(
             decoder=decoder,
@@ -256,7 +555,10 @@ class BEVPolylineQueryHead(_QueryHeadScaffold):
             classes=None,
             num_attn_heads=num_attn_heads,
             attn_dropout=attn_dropout,
+            num_decoder_layers=num_decoder_layers,
+            ffn_hidden=ffn_hidden,
             presence_threshold=presence_threshold,
+            dn=dn,
         )
         self.in_channels = int(in_channels)
 
@@ -294,7 +596,10 @@ class BEVPolylineWithClassesQueryHead(_QueryHeadScaffold):
         classes: list[str] | None = None,
         num_attn_heads: int = 4,
         attn_dropout: float = 0.0,
+        num_decoder_layers: int = 3,
+        ffn_hidden: int | None = None,
         presence_threshold: float | None = None,
+        dn: DNConfig | None = None,
     ) -> None:
         super().__init__(
             decoder=decoder,
@@ -303,7 +608,10 @@ class BEVPolylineWithClassesQueryHead(_QueryHeadScaffold):
             classes=list(classes or self.default_classes),
             num_attn_heads=num_attn_heads,
             attn_dropout=attn_dropout,
+            num_decoder_layers=num_decoder_layers,
+            ffn_hidden=ffn_hidden,
             presence_threshold=presence_threshold,
+            dn=dn,
         )
         self.in_channels = int(in_channels)
 
@@ -332,7 +640,10 @@ class BEVPolygonWithClassesQueryHead(_QueryHeadScaffold):
         classes: list[str] | None = None,
         num_attn_heads: int = 4,
         attn_dropout: float = 0.0,
+        num_decoder_layers: int = 3,
+        ffn_hidden: int | None = None,
         presence_threshold: float | None = None,
+        dn: DNConfig | None = None,
     ) -> None:
         super().__init__(
             decoder=decoder,
@@ -341,7 +652,10 @@ class BEVPolygonWithClassesQueryHead(_QueryHeadScaffold):
             classes=list(classes or self.default_classes),
             num_attn_heads=num_attn_heads,
             attn_dropout=attn_dropout,
+            num_decoder_layers=num_decoder_layers,
+            ffn_hidden=ffn_hidden,
             presence_threshold=presence_threshold,
+            dn=dn,
         )
         self.in_channels = int(in_channels)
 
