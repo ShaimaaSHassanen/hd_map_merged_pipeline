@@ -112,3 +112,111 @@ def test_run_validation_returns_canonical_keys_for_best_tracker(tmp_path):
     subset_metrics = trainer._run_validation(loader, epoch=0, global_step=1, subset_size=1, scalar_prefix="val_subset")
     assert "val_f1/macro" in full_metrics
     assert "val_f1/macro" in subset_metrics  # canonical key, not retagged
+
+
+def test_run_validation_retag_preserves_family_token(tmp_path, capfd):
+    """Retagging ``val_<family>/<kind>`` keys must keep the family token in the TB scalar name.
+
+    Regression for a bug in the retag dict-comp inside ``_run_validation``: the previous
+    ``k.split("/", 1)[1]`` form dropped the family token (``loss``/``pr``/``re``/``f1``/
+    ``gt_count``), collapsing every per-kind metric into ``<scalar_prefix>/<kind>``. Last-
+    wins insertion order then garbled the TB scalars and zeroed the printed
+    ``f1_macro`` / ``f1_topology_macro`` summary because the lookups on the next lines
+    miss against the broken retag.
+
+    We stub ``validate()`` with a hand-crafted dict (distinct values per key, so
+    collisions are visible) and assert the writer received the family-preserving names.
+    """
+    samples = [_line_sample()]
+    loader = DataLoader(samples, batch_size=1, collate_fn=collate_samples)
+    trainer = _perfect_trainer(samples, tmp_path / "ckpt")
+
+    fake_metrics = {
+        "val_loss/curbs": 0.11,
+        "val_pr/curbs": 0.21,
+        "val_re/curbs": 0.31,
+        "val_f1/curbs": 0.41,
+        "val_pr/solid": 0.22,
+        "val_f1/solid": 0.42,
+        "val_pr/macro": 0.50,
+        "val_re/macro": 0.55,
+        "val_f1/macro": 0.60,
+        "val_pr/topology_predecessor": 0.71,
+        "val_f1/topology_predecessor": 0.72,
+        "val_pr/topology_macro": 0.81,
+        "val_f1/topology_macro": 0.82,
+        "val_gt_count/curbs": 7.0,
+        "val_gt_count/solid": 3.0,
+    }
+    trainer.validate = lambda *a, **kw: dict(fake_metrics)  # type: ignore[method-assign]
+
+    recorded: list[tuple[str, float, int]] = []
+
+    class _Recorder:
+        def add_scalar(self, tag, value, step):
+            recorded.append((tag, float(value), int(step)))
+
+        def flush(self):
+            pass
+
+    trainer._writer = _Recorder()
+
+    returned = trainer._run_validation(
+        loader, epoch=0, global_step=42, subset_size=2, scalar_prefix="val_subset"
+    )
+
+    tag_to_value = {tag: value for tag, value, _ in recorded}
+
+    expected = {
+        "val_subset/loss/curbs": 0.11,
+        "val_subset/pr/curbs": 0.21,
+        "val_subset/re/curbs": 0.31,
+        "val_subset/f1/curbs": 0.41,
+        "val_subset/pr/solid": 0.22,
+        "val_subset/f1/solid": 0.42,
+        "val_subset/pr/macro": 0.50,
+        "val_subset/re/macro": 0.55,
+        "val_subset/f1/macro": 0.60,
+        "val_subset/pr/topology_predecessor": 0.71,
+        "val_subset/f1/topology_predecessor": 0.72,
+        "val_subset/pr/topology_macro": 0.81,
+        "val_subset/f1/topology_macro": 0.82,
+        "val_subset/gt_count/curbs": 7.0,
+        "val_subset/gt_count/solid": 3.0,
+    }
+    for tag, value in expected.items():
+        assert tag in tag_to_value, f"missing scalar tag: {tag} (got {sorted(tag_to_value)})"
+        assert tag_to_value[tag] == value, f"{tag}: expected {value}, got {tag_to_value[tag]}"
+
+    # No two source metrics collided into the same retagged tag.
+    assert len(recorded) == len(fake_metrics), (
+        f"retag collision: {len(fake_metrics)} input keys → {len(recorded)} writer calls"
+    )
+    assert len(tag_to_value) == len(fake_metrics)
+
+    # The ``val_subset/<kind>`` shape is what the buggy ``k.split('/', 1)[1]`` produced —
+    # any such tag here would mean the family token was dropped.
+    bad_shapes = [
+        "val_subset/curbs",
+        "val_subset/solid",
+        "val_subset/macro",
+        "val_subset/topology_predecessor",
+        "val_subset/topology_macro",
+    ]
+    for bad in bad_shapes:
+        assert bad not in tag_to_value, f"family token dropped: {bad} written instead of val_subset/<family>/{bad.split('/', 1)[1]}"
+
+    # The summary print pulls ``f1_macro`` / ``f1_topology_macro`` from the retagged dict
+    # via the post-fix ``val_subset/f1/macro`` lookup. With the bug, both lookups missed
+    # and the line printed ``0.0000``.
+    err = capfd.readouterr().err
+    assert "f1_macro=0.6000" in err, f"expected f1_macro=0.6000 in stderr, got: {err!r}"
+    assert "f1_topology_macro=0.8200" in err, f"expected f1_topology_macro=0.8200 in stderr, got: {err!r}"
+
+    # ``loss=...`` line averages tags whose retagged form contains ``/loss/``. Buggy retag
+    # produced ``val_subset/curbs`` (no ``/loss/`` substring) → loss averaged over zero
+    # keys → printed 0.0000. Post-fix produces ``val_subset/loss/curbs`` → mean = 0.11.
+    assert "loss=0.1100" in err, f"expected loss=0.1100 in stderr, got: {err!r}"
+
+    # The returned dict must still be the canonical ``val_*`` keys (best-tracker contract).
+    assert returned == fake_metrics

@@ -254,12 +254,16 @@ def build_runner_from_config(cfg: dict, *, ckpt_dir: Path | None = None) -> Pipe
 
     dataset = dataset_from_config(cfg["dataset"])
 
+    # Construct branches via the shared builder so the inference architecture matches the
+    # one ``build_trainer`` produced — same ``configs/branches/<name>.yaml``, same kwargs.
+    # Calling ``BranchCls()`` directly here (the previous shape) silently fell back to the
+    # class's default ``backbone_variant`` and broke checkpoint loading whenever the branch
+    # yaml overrode the default (e.g. ``MiT-B0`` checkpoints into a default ``MiT-B2`` model).
+    from training.setup import build_branch_from_name
+
     branch_instances: list = []
     for branch_cfg in cfg.get("branches", []):
-        BranchCls = registry.get_branch(branch_cfg["name"])
-        # PR-5: branches are pure feature extractors — no per-branch head config.
-        # Heads live at the top level under ``cfg["heads"]`` and are instantiated below.
-        branch_instances.append(BranchCls())
+        branch_instances.append(build_branch_from_name(branch_cfg["name"]))
 
     head_instances: list = []
     enabled_head_keys = list(cfg.get("heads", []))

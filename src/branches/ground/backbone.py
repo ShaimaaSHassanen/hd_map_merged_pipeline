@@ -1,14 +1,19 @@
 """SegFormer backbone for the ground branch.
 
 Wraps HuggingFace ``transformers.SegformerModel`` (ImageNet-pretrained MiT-B0..B5) and
-adds a lightweight all-MLP decoder head per THMA. Input: BEV ``(B, 3, 1024, 1024)`` float in
-``[0, 1]``. Output: per-pixel feature map ``(B, decoder_channels, 1024, 1024)`` consumed by all
-heads.
+adds a lightweight all-MLP decoder head per THMA. Input: BEV ``(B, 3, H, W)`` float in
+``[0, 1]``. Output by default: per-pixel feature map at **stride-4** —
+``(B, decoder_channels, H/4, W/4)`` — which is the natural fused resolution of the all-MLP
+decoder. Query-based heads cross-attend over the flattened spatial extent of these features,
+so seq_len = ``(H/4) * (W/4)``; emitting at input resolution would multiply seq_len by 16
+and the attention-matrix memory by 256 with no information gain (a bilinear upsample adds no
+spatial detail). A consumer that *does* need input-resolution output (e.g. a future
+dense-mask head) can pass ``output_size=bev.shape[-2:]`` explicitly.
 
 The all-MLP decoder follows Xie et al. 2021 (SegFormer paper):
 - Project each of the 4 encoder feature maps (strides 4/8/16/32) to a common channel count.
 - Upsample all to the largest resolution (stride 4).
-- Concatenate, run a 1×1 conv, upsample to full resolution.
+- Concatenate and run a 1×1 conv at stride-4. (Optional final upsample to ``output_size``.)
 
 Pretrained ImageNet weights are loaded by default to give the encoder a strong initialization.
 The default variant ``MiT-B2`` matches THMA's choice; switch to ``B0`` for fast prototyping.
@@ -45,8 +50,12 @@ class _AllMLPDecoder(nn.Module):
         self.dropout = nn.Dropout2d(p=0.1)
         self.decoder_channels = decoder_channels
 
-    def forward(self, features: tuple[torch.Tensor, ...], output_size: tuple[int, int]) -> torch.Tensor:
-        target_h, target_w = features[0].shape[-2:]  # stride 4
+    def forward(
+        self,
+        features: tuple[torch.Tensor, ...],
+        output_size: tuple[int, int] | None = None,
+    ) -> torch.Tensor:
+        target_h, target_w = features[0].shape[-2:]  # stride 4 — natural fused resolution
         projected = []
         for fmap, proj in zip(features, self.linear_c):
             x = proj(fmap)
@@ -55,7 +64,13 @@ class _AllMLPDecoder(nn.Module):
             projected.append(x)
         fused = self.linear_fuse(torch.cat(projected, dim=1))
         fused = self.dropout(fused)
-        if fused.shape[-2:] != output_size:
+        # Only upsample to a different output size when explicitly requested. Query-based
+        # heads (the only consumers today) cross-attend over the flattened spatial extent —
+        # every additional pixel multiplies the attention-matrix size by ~16×, with no
+        # information gain (the upsample is bilinear interpolation of the same stride-4
+        # tokens). Default to the natural stride-4 resolution; a future dense-mask consumer
+        # can opt into upsampling by passing output_size.
+        if output_size is not None and fused.shape[-2:] != output_size:
             fused = F.interpolate(fused, size=output_size, mode="bilinear", align_corners=False)
         return fused
 
@@ -63,8 +78,11 @@ class _AllMLPDecoder(nn.Module):
 class SegFormerBackbone(nn.Module):
     """SegFormer encoder + all-MLP decoder.
 
-    Returns a ``(B, decoder_channels, H, W)`` per-pixel feature map at the input resolution.
-    Each downstream head puts its own 1×1 conv on top of this feature map.
+    Returns a ``(B, decoder_channels, H/4, W/4)`` per-pixel feature map at **stride-4**, the
+    natural fused resolution of the all-MLP decoder. Query-based heads (today's only
+    consumers) cross-attend over this flattened spatial extent — emitting at input resolution
+    would multiply the attention-matrix size by 256 with no information gain. A future
+    dense-mask consumer that needs input-res output can subclass and override.
     """
 
     def __init__(
@@ -116,9 +134,10 @@ class SegFormerBackbone(nn.Module):
         if bev.dim() != 4 or bev.shape[1] != 3:
             raise ValueError(f"SegFormerBackbone expects (B, 3, H, W); got {tuple(bev.shape)}")
         out = self.encoder(pixel_values=bev, output_hidden_states=True, return_dict=True)
-        # `hidden_states` is a tuple of feature maps from each encoder stage (strides 4, 8, 16, 32).
+        # ``hidden_states`` is a tuple of feature maps from each encoder stage (strides 4/8/16/32).
         features = out.hidden_states
-        return self.decoder(features, output_size=bev.shape[-2:])
+        # Default output_size=None → decoder returns at stride-4 (the natural fused resolution).
+        return self.decoder(features)
 
 
 __all__ = ["SegFormerBackbone"]

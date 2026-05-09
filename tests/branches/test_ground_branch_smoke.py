@@ -40,7 +40,11 @@ def _synthetic_sample(image_size: int = 256) -> Sample:
 
 
 def test_ground_branch_forward_features_batch_shape():
-    """``forward_features_batch`` produces a ``(B, C, S, S)`` SegFormer feature map."""
+    """``forward_features_batch`` produces a ``(B, C, S/4, S/4)`` SegFormer feature map.
+
+    The backbone returns features at SegFormer's natural stride-4 fused resolution. See
+    [src/branches/ground/backbone.py](../../src/branches/ground/backbone.py) for rationale.
+    """
     from branches.ground.branch import GroundBranch
     # Trigger head registry side-effects.
     import branches.ground  # noqa: F401
@@ -57,7 +61,7 @@ def test_ground_branch_forward_features_batch_shape():
         features = branch.forward_features_batch(samples)
     assert features.shape[0] == 2
     assert features.shape[1] == branch.backbone.out_channels
-    assert features.shape[-2:] == (256, 256)
+    assert features.shape[-2:] == (64, 64)  # 256 input / 4 stride
 
 
 def test_per_head_compute_loss_decreases_after_a_step():

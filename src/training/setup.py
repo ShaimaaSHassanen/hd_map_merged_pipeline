@@ -170,6 +170,54 @@ def build_heads_with_shared_decoders(
     return heads_by_registry_key, decoder_modules, head_cfgs
 
 
+def build_branch_from_config_dict(branch_cfg: dict):
+    """Construct a ``Branch`` instance from a parsed ``configs/branches/<branch>.yaml`` dict.
+
+    Single source of truth for branch instantiation. Both ``build_trainer`` (training) and
+    ``pipeline.runner.build_runner_from_config`` (inference) call through here so the same
+    architecture kwargs (``backbone_variant``, ``bev_crop_size_px``, ``backbone_pretrained``)
+    drive both paths — keeping training-vs-inference architectures bit-for-bit identical.
+    Drift between them silently breaks checkpoint loading at inference time.
+
+    The ``name`` and ``enabled_heads`` keys are dropped before kwargs are passed; everything
+    else is forwarded verbatim to ``BranchCls(**kwargs)``.
+    """
+    branch_kwargs = {k: v for k, v in branch_cfg.items() if k not in ("name", "enabled_heads")}
+    BranchCls = registry.get_branch(branch_cfg["name"])
+    return BranchCls(**branch_kwargs)
+
+
+def resolve_branch_config_path(branch_registry_name: str) -> Path:
+    """Find the ``configs/branches/*.yaml`` whose ``name:`` field matches ``branch_registry_name``.
+
+    The yaml filename ("ground.yaml") is the short CLI handle; the inner ``name:`` field
+    is the registry key ("ground_2_5d"). Inference paths (``pipeline.yaml``) reference the
+    registry key, so the file lookup walks ``configs/branches/`` and matches on ``name:``
+    rather than assuming a stem convention. Raises ``ValueError`` if no file matches.
+    """
+    branches_dir = _CONFIGS_DIR / "branches"
+    for yaml_path in sorted(branches_dir.glob("*.yaml")):
+        cfg = load_config(yaml_path)
+        if cfg.get("name") == branch_registry_name:
+            return yaml_path
+    raise ValueError(
+        f"no configs/branches/*.yaml carries name: {branch_registry_name!r}; "
+        f"searched {sorted(p.name for p in branches_dir.glob('*.yaml'))}"
+    )
+
+
+def build_branch_from_name(branch_registry_name: str):
+    """Construct a ``Branch`` by registry name (e.g. ``"ground_2_5d"``).
+
+    Resolves the matching ``configs/branches/*.yaml`` via :func:`resolve_branch_config_path`,
+    then delegates to :func:`build_branch_from_config_dict`. Convenience entry point for
+    callers that have only a registry name (e.g. the inference runner reading
+    ``pipeline.yaml``'s ``branches: [- name: ground_2_5d]`` list).
+    """
+    branch_cfg = load_config(resolve_branch_config_path(branch_registry_name))
+    return build_branch_from_config_dict(branch_cfg)
+
+
 def build_trainer(
     branch_cfg_path: Path,
     *,
@@ -198,10 +246,7 @@ def build_trainer(
     training_cfg = training["trainer"]
     augmentation_cfg = training.get("augmentation", {})
 
-    # Build the branch (without heads — heads are now top-level).
-    branch_kwargs = {k: v for k, v in branch_cfg.items() if k not in ("name", "enabled_heads")}
-    BranchCls = registry.get_branch(branch_cfg["name"])
-    branch = BranchCls(**branch_kwargs)
+    branch = build_branch_from_config_dict(branch_cfg)
 
     # Build top-level heads + their shared decoders from configs.
     enabled_heads: list[str] = list(branch_cfg.get("enabled_heads") or [])
@@ -244,8 +289,11 @@ def build_trainer(
 
 
 __all__ = [
+    "build_branch_from_config_dict",
+    "build_branch_from_name",
     "build_heads_with_shared_decoders",
     "build_trainer",
     "decoder_config_path",
     "head_config_path",
+    "resolve_branch_config_path",
 ]

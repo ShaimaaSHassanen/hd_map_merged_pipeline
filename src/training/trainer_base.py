@@ -177,8 +177,16 @@ class TrainerConfig:
     best_metric_mode: str = "max"  # "max" or "min"
 
     # ─── Validation cadence (tiered) ─────────────────────────────────────────
-    val_every_n_epochs: int = 1               # full val on epoch boundaries
-    val_every_n_steps_subset: int | None = None  # cheap subset val every N steps
+    # Three cadences, increasing cost. Set whichever match your training duration:
+    #   * ``val_every_n_steps_subset``: cheap heartbeat (subset of ``val_subset_size``
+    #     samples), tagged ``val_subset/*``, no best-tracking.
+    #   * ``val_every_n_steps_full``: canonical full val on a step boundary, tagged
+    #     ``val/*``, best-tracking on. Use this when an epoch is too long for end-of-epoch
+    #     to be the only canonical-metrics signal (e.g. multi-hour epochs).
+    #   * ``val_every_n_epochs``: same canonical full-val path, on epoch boundaries.
+    val_every_n_epochs: int = 1
+    val_every_n_steps_subset: int | None = None
+    val_every_n_steps_full: int | None = None
     val_subset_size: int = 64                 # samples in subset val
 
     # ─── Logging ─────────────────────────────────────────────────────────────
@@ -225,6 +233,7 @@ class TrainerConfig:
             log_every_n_steps=int(training_cfg.get("log_every_n_steps", 50)),
             val_every_n_epochs=int(training_cfg.get("val_every_n_epochs", 1)),
             val_every_n_steps_subset=training_cfg.get("val_every_n_steps_subset"),
+            val_every_n_steps_full=training_cfg.get("val_every_n_steps_full"),
             val_subset_size=int(training_cfg.get("val_subset_size", 64)),
             dry_run=dry_run_override or bool(training_cfg.get("dry_run", False)),
             loss_weights=loss_weights or {},
@@ -487,6 +496,24 @@ class BranchTrainer:
                 metadata={"epoch": epoch, "step": step},
             )
 
+    def _run_full_val_and_track_best(
+        self, val_loader: DataLoader, epoch: int, step: int
+    ) -> dict[str, float]:
+        """Run the canonical full-val pass and update ``.best.pt`` if the tracked metric improved.
+
+        Single source of truth for the "full val + best-tracking" recipe — called from both
+        the step-based (``val_every_n_steps_full``) and epoch-end (``val_every_n_epochs``)
+        validation triggers. Callers handle their own ``_set_train_mode(True)`` reset
+        afterward (the epoch path doesn't need it; the step path does).
+        """
+        metrics = self._run_validation(
+            val_loader, epoch, step, subset_size=None, scalar_prefix="val"
+        )
+        tracked = metrics.get(self.config.track_best_metric)
+        if tracked is not None:
+            self._save_best_components(metric_value=float(tracked), epoch=epoch, step=step)
+        return metrics
+
     def fit(self) -> None:
         self._validate_sample_against_requires()
         train_loader, val_loader = self.build_loaders()
@@ -536,12 +563,20 @@ class BranchTrainer:
                     progress.set_postfix(loss=f"{loss.item():.4f}", step=global_step)
                     self._log_train_step(global_step, epoch, loss, head_losses)
 
-                    # Tiered validation: cheap subset val every N steps.
-                    if (
+                    full_val_due = (
+                        self.config.val_every_n_steps_full is not None
+                        and val_loader is not None
+                        and global_step % self.config.val_every_n_steps_full == 0
+                    )
+                    subset_val_due = (
                         self.config.val_every_n_steps_subset is not None
                         and val_loader is not None
                         and global_step % self.config.val_every_n_steps_subset == 0
-                    ):
+                    )
+
+                    # Skip the cheap subset run when the full-val is about to do the same
+                    # work this step — the full pass is a strict superset of the subset.
+                    if subset_val_due and not full_val_due:
                         self._run_validation(
                             val_loader,
                             epoch,
@@ -549,6 +584,13 @@ class BranchTrainer:
                             subset_size=self.config.val_subset_size,
                             scalar_prefix="val_subset",
                         )
+                        self._set_train_mode(True)
+
+                    # Step-based full validation — same path as the epoch-end pass, with
+                    # canonical ``val/*`` scalars and best-tracking. Use this when an epoch
+                    # is too long for end-of-epoch to be the only canonical signal.
+                    if full_val_due:
+                        self._run_full_val_and_track_best(val_loader, epoch, global_step)
                         self._set_train_mode(True)
 
                     # Periodic latest-snapshot save (no .best update, no val cost).
@@ -568,18 +610,7 @@ class BranchTrainer:
 
                 # End-of-epoch full validation + best-tracking.
                 if val_loader is not None and (epoch + 1) % self.config.val_every_n_epochs == 0:
-                    metrics = self._run_validation(
-                        val_loader,
-                        epoch,
-                        global_step,
-                        subset_size=None,
-                        scalar_prefix="val",
-                    )
-                    tracked = metrics.get(self.config.track_best_metric)
-                    if tracked is not None:
-                        self._save_best_components(
-                            metric_value=float(tracked), epoch=epoch, step=global_step
-                        )
+                    self._run_full_val_and_track_best(val_loader, epoch, global_step)
                 self._save_all_components(epoch=epoch, step=global_step)
         finally:
             if self._writer is not None:
@@ -604,13 +635,15 @@ class BranchTrainer:
         metrics = self.validate(val_loader, subset_size=subset_size)
         if not metrics:
             return {}
+        # ``validate()`` returns flat keys like ``"val_loss/curbs"`` and ``"val_f1/macro"``
+        # — the ``val_<family>`` token is one piece. Replace just the leading ``val_`` with
+        # ``<scalar_prefix>/`` so the family token (``loss``/``pr``/``re``/``f1``/``gt_count``)
+        # survives in the TensorBoard scalar name. Splitting on ``/`` here would drop the
+        # family token entirely and collide every metric for the same kind into one scalar.
         retagged = {
-            (scalar_prefix + "/" + k.split("/", 1)[1] if k.startswith("val_") else k): v
+            (scalar_prefix + "/" + k[len("val_"):] if k.startswith("val_") else k): v
             for k, v in metrics.items()
         }
-        # ``validate()`` returns keys like "val_loss/curbs", "val_f1/macro" etc. — re-tag
-        # the leading "val_" portion to either "val" or "val_subset" so subset runs don't
-        # share scalar names with full-val runs.
         if self._writer is not None:
             for k, v in retagged.items():
                 self._writer.add_scalar(k, v, global_step)

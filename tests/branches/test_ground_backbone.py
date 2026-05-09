@@ -1,7 +1,9 @@
 """Focused test for ``SegFormerBackbone``.
 
 The ground-branch smoke test exercises the backbone indirectly. This test makes sure the
-backbone alone builds without ImageNet weights and produces an output at the input resolution.
+backbone alone builds without ImageNet weights and produces an output at SegFormer's natural
+stride-4 fused resolution. See [src/branches/ground/backbone.py](../../src/branches/ground/backbone.py)
+for why we don't upsample to input resolution by default.
 """
 import pytest
 import torch
@@ -11,7 +13,7 @@ pytest.importorskip("transformers")
 
 
 def test_segformer_backbone_b0_pretrained_false_forward_shape():
-    """``SegFormerBackbone(MiT-B0, pretrained=False)`` forwards on (1, 3, 256, 256) at full res."""
+    """``SegFormerBackbone(MiT-B0, pretrained=False)`` forwards on (1, 3, 256, 256) at stride-4."""
     from branches.ground.backbone import SegFormerBackbone
 
     torch.manual_seed(0)
@@ -22,7 +24,8 @@ def test_segformer_backbone_b0_pretrained_false_forward_shape():
     with torch.no_grad():
         out = backbone(x)
 
-    assert out.shape == (1, backbone.out_channels, 256, 256)
+    # Stride-4 → input/4 spatial resolution (256/4 = 64).
+    assert out.shape == (1, backbone.out_channels, 64, 64)
     # Default decoder_channels is 256 (per backbone.py).
     assert backbone.out_channels == 256
     assert torch.isfinite(out).all()

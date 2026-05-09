@@ -63,4 +63,4 @@ fusion:
   distance_threshold_m: 0.5
 
 out_dir: outputs/run_001
-skip_branch_inference: true   # flip to false once branches are implemented
+skip_branch_inference: false  # set true to bypass branch inference (smoke runs on stubbed branches)

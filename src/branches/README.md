@@ -78,6 +78,18 @@ into autograd.
 
 Heads, fusion, and decoders are **not** owned by branches — they're top-level and live in the trainer's `top_level_components: dict[str, dict[str, nn.Module]]`. `training.trainer_base.iter_trainable_components(branch, top_level_components)` is the shared walk both the trainer and non-trainer callers (eval, export, future per-component freeze) use. Saved checkpoints land at `<ckpt_dir>/<category>/<name>.{pt,best.pt,json}`. See [training/README.md#checkpoint-conventions](../training/README.md#checkpoint-conventions).
 
+### Branch instantiation — single source of truth
+
+Both the trainer and the inference runner construct branches through `training.setup`:
+
+| Helper | Caller | Input |
+|---|---|---|
+| `build_branch_from_config_dict(branch_cfg)` | `training.setup.build_trainer` | Already-parsed `configs/branches/<branch>.yaml` dict |
+| `build_branch_from_name(registry_name)` | `pipeline.runner.build_runner_from_config` | Registry name (e.g. `"ground_2_5d"`); resolves the matching yaml first |
+| `resolve_branch_config_path(registry_name)` | both helpers | Walks `configs/branches/*.yaml`, matches on the inner `name:` field (file stems and registry names diverge: `ground.yaml` vs `ground_2_5d`) |
+
+Every architecture kwarg the YAML carries (`backbone_variant`, `bev_crop_size_px`, `backbone_pretrained`, …) is forwarded verbatim to `BranchCls(**kwargs)`; only `name` and `enabled_heads` are stripped. Training and inference therefore see identical architectures from the same yaml — required for checkpoints to load cleanly across the two paths.
+
 ## Conventions
 
 1. **Heads are one-per-file.** Each new head lives at [`src/heads/<head_name>.py`](../heads/README.md) and registers itself with `@register_head("head:<element_type>[:<class>]")`.

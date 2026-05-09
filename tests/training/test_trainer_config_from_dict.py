@@ -29,6 +29,7 @@ def test_from_dict_happy_path_passes_through_known_keys():
         "log_every_n_steps": 10,
         "val_every_n_epochs": 2,
         "val_every_n_steps_subset": 100,
+        "val_every_n_steps_full": 250,
         "val_subset_size": 16,
         "tensorboard_dir": "tb/run0",
         "device": "cpu",
@@ -49,6 +50,7 @@ def test_from_dict_happy_path_passes_through_known_keys():
     assert cfg.log_every_n_steps == 10
     assert cfg.val_every_n_epochs == 2
     assert cfg.val_every_n_steps_subset == 100
+    assert cfg.val_every_n_steps_full == 250
     assert cfg.val_subset_size == 16
     assert cfg.tensorboard_dir == Path("tb/run0")
     assert cfg.device == "cpu"
@@ -63,6 +65,10 @@ def test_from_dict_defaults_when_block_is_empty():
     assert cfg.tensorboard_dir is None
     assert cfg.loss_weights == {}
     assert cfg.dry_run is False
+    # Both step-based val cadences default to disabled (None) so trainers without an
+    # explicit YAML value don't fire mid-epoch validation.
+    assert cfg.val_every_n_steps_subset is None
+    assert cfg.val_every_n_steps_full is None
 
 
 def test_from_dict_max_iters_override_wins_over_yaml():

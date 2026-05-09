@@ -97,7 +97,7 @@ skip_branch_inference: true   # flip to false once branches are implemented
 - Fusion + confidence routing.
 - Review-queue append.
 - Per-exporter output to `<out_dir>/export/<exporter_name>{.osm | /<bundle>}`.
-- `build_runner_from_config(cfg)` factory that constructs the runner from a parsed YAML dict; reads `branches:` and the top-level `heads:` registry keys.
+- `build_runner_from_config(cfg)` factory that constructs the runner from a parsed YAML dict; reads `branches:` and the top-level `heads:` registry keys. Each branch is built via `training.setup.build_branch_from_name(<registry_name>)`, which resolves the matching `configs/branches/*.yaml` (by inner `name:` field, not file stem) and forwards every architecture kwarg (`backbone_variant`, `bev_crop_size_px`, `backbone_pretrained`, …) to the constructor — so the inference architecture is bit-for-bit identical to whatever `build_trainer` produced from the same YAML.
 - `skip_branch_inference: true` lets the foundation smoke test produce empty exports without hitting `NotImplementedError`.
 
 ## What's left

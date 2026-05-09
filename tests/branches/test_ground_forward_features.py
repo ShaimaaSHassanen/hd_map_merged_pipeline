@@ -1,14 +1,14 @@
 """``GroundBranch.forward_features`` contract + parity with ``forward()``.
 
-PR-2 of Phase 1 split ``forward()`` into a feature-extraction step (``forward_features``) plus
-the inherited head-dispatch loop. This test pins the refactor: the new path must return the
-same ``MapElement`` list as the original combined ``forward()`` would have, on a fixed seed.
+The branch returns a 4-D tensor ``(1, C, S/4, S/4)`` at SegFormer's natural stride-4 fused
+resolution (``S = bev_crop_size_px``). Query-based heads cross-attend over the flattened
+spatial extent — emitting at input resolution would multiply the attention-matrix size by
+256 with no information gain. See [src/branches/ground/backbone.py](../../src/branches/ground/backbone.py)
+for the rationale.
 
-The golden behaviour comes from running the *same* code path twice (the inherited
-``Branch.forward`` *is* ``forward_features`` + per-head dispatch); what the test really asserts
-is the shape contract — ``forward_features`` returns a 4-D tensor sized
-``(1, C, S, S)`` with ``S = bev_crop_size_px`` — and that calling each head's
-``forward_inference(features, sample)`` reproduces ``branch.forward(sample)``.
+What the tests pin: the shape contract (stride-4), batch parity (single == batch[:1]), and
+that head dispatch (``head.forward_inference(features, sample)``) consumes the stride-4
+features correctly.
 """
 import numpy as np
 import pytest
@@ -61,30 +61,65 @@ def _build_heads(in_channels: int):
 
 
 def test_forward_features_returns_4d_tensor_with_expected_shape():
-    """``forward_features(sample)`` returns ``(1, C, S, S)`` where ``S=bev_crop_size_px``."""
+    """``forward_features(sample)`` returns ``(1, C, S/4, S/4)`` — stride-4 of ``S=bev_crop_size_px``."""
     branch = _build_branch()
     sample = _synthetic_sample()
 
     with torch.no_grad():
         features = branch.forward_features(sample)
 
+    expected_h = branch.bev_crop_size_px // 4
+    expected_w = branch.bev_crop_size_px // 4
     assert isinstance(features, torch.Tensor)
     assert features.ndim == 4
     assert features.shape[0] == 1
     assert features.shape[1] == branch.backbone.out_channels
-    assert features.shape[2] == branch.bev_crop_size_px
-    assert features.shape[3] == branch.bev_crop_size_px
+    assert features.shape[2] == expected_h
+    assert features.shape[3] == expected_w
 
 
 def test_forward_features_batch_stacks_along_batch_dim():
-    """``forward_features_batch([s1, s2, s3])`` returns ``(3, C, S, S)``."""
+    """``forward_features_batch([s1, s2, s3])`` returns ``(3, C, S/4, S/4)``."""
     branch = _build_branch()
     samples = [_synthetic_sample() for _ in range(3)]
 
     with torch.no_grad():
         features = branch.forward_features_batch(samples)
 
-    assert features.shape == (3, branch.backbone.out_channels, branch.bev_crop_size_px, branch.bev_crop_size_px)
+    expected_h = branch.bev_crop_size_px // 4
+    expected_w = branch.bev_crop_size_px // 4
+    assert features.shape == (3, branch.backbone.out_channels, expected_h, expected_w)
+
+
+def test_forward_features_does_not_upsample_to_input_resolution():
+    """Regression: the backbone must NOT return features at input resolution.
+
+    A vestigial ``F.interpolate(..., size=bev.shape[-2:])`` was left over from Phase 0's
+    dense-mask heads (which needed pixel-aligned features for per-pixel BCE). Phase 1's
+    query-based heads cross-attend over the flattened spatial extent — at input resolution
+    the attention matrix grows 256× (e.g. for a 512×512 input: 16k → 262k tokens, 26 MB →
+    419 MB per head per attention call). The fix returns features at stride-4 by default;
+    this regression catches a re-introduction of the input-res upsample.
+
+    Pins: feature H,W must be ≤ ``bev_crop_size_px / 2`` (a tight bound for stride-4 — leaves
+    headroom in case the backbone is later parameterized to stride-2; rejects any path that
+    returns at full input resolution).
+    """
+    branch = _build_branch()
+    sample = _synthetic_sample()
+
+    with torch.no_grad():
+        features = branch.forward_features(sample)
+
+    half_input = branch.bev_crop_size_px // 2
+    assert features.shape[2] <= half_input, (
+        f"feature H={features.shape[2]} > S/2={half_input}; backbone is upsampling toward "
+        "input resolution again — see regression test docstring + backbone.py rationale."
+    )
+    assert features.shape[3] <= half_input, (
+        f"feature W={features.shape[3]} > S/2={half_input}; backbone is upsampling toward "
+        "input resolution again — see regression test docstring + backbone.py rationale."
+    )
 
 
 def test_per_sample_dispatch_via_forward_features_plus_head_inference():

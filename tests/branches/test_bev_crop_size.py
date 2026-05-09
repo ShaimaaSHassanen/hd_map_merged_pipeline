@@ -42,7 +42,13 @@ def test_default_crop_matches_bev_size_px():
 
 
 def test_smaller_crop_produces_smaller_feature_map():
-    """A 256-input + 128 crop yields ``(B, C, 128, 128)`` backbone features."""
+    """A 256-input + 128 crop yields ``(B, C, 128/4, 128/4)`` = ``(B, C, 32, 32)`` backbone features.
+
+    The crop dimension is the *input* size; the backbone returns features at stride-4
+    (SegFormer's natural fused resolution), so the spatial output is ``crop / 4``. See
+    [src/branches/ground/backbone.py](../../src/branches/ground/backbone.py) for the
+    rationale (no input-resolution upsample for query-based heads).
+    """
     from branches.ground.branch import GroundBranch
     import branches.ground  # noqa: F401
 
@@ -55,7 +61,7 @@ def test_smaller_crop_produces_smaller_feature_map():
     sample = _bare_sample(image_size=256)
     with torch.no_grad():
         features = branch.forward_features_batch([sample])
-    assert features.shape[-2:] == (128, 128)
+    assert features.shape[-2:] == (32, 32)  # 128 input / 4 stride
 
 
 def test_validation_rejects_out_of_range_crop():

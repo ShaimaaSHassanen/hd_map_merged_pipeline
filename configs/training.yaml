@@ -12,28 +12,36 @@ trainer:
   max_iters: null              # set per-run; null = train until `epochs` (rare in practice)
 
   # Optimizer / batching
-  batch_size: 1
-  num_workers: 4
-  learning_rate: 2e-4
+  batch_size: 4
+  # DataLoader workers. Each forks the parent process and holds its own LRU tile cache
+  # (~2.4 GB at default tile_cache_size=24), so RAM cost scales linearly. Bump on machines
+  # with ≥64 GB RAM.
+  num_workers: 2
+  learning_rate: 4e-4
   weight_decay: 0.0
   grad_clip: 5.0
 
   # Categorized checkpointing (PR-4) — see `src/training/checkpoints.py`.
   ckpt_dir: ${oc.env:HD_MAP_CHECKPOINT_DIR,./checkpoints}
-  save_every_n_steps: 2000     # periodic latest snapshot, no val cost
+  save_every_n_steps: 1000     # periodic latest snapshot, no val cost
   track_best_metric: val_f1/macro
   best_metric_mode: max         # "max" (higher = better) or "min" (e.g. for loss-tracking)
 
-  # Tiered validation:
+  # Tiered validation — three cadences; set whichever match your training duration:
   #   - val_every_n_epochs: full val pass at epoch boundaries; canonical baseline metrics.
+  #   - val_every_n_steps_full: full val pass on a step boundary; canonical `val/*` scalars
+  #     + best-tracking. Use when an epoch is too long for end-of-epoch to be the only
+  #     canonical signal (multi-hour epochs). null = disabled.
   #   - val_every_n_steps_subset: cheap subset val every N steps for live-monitoring; tagged
   #     under `val_subset/*` in TensorBoard so it doesn't poison the canonical `val/*` series.
+  #     Skipped on steps where the step-based full val also fires (the full pass subsumes it).
   val_every_n_epochs: 1
-  val_every_n_steps_subset: 500
-  val_subset_size: 64
+  val_every_n_steps_full: 1000
+  val_every_n_steps_subset: 100
+  val_subset_size: 256
 
   # Logging
-  log_every_n_steps: 50
+  log_every_n_steps: 5
   tensorboard_dir: ${oc.env:HD_MAP_LOG_DIR,./logs}
 
   # Device + precision

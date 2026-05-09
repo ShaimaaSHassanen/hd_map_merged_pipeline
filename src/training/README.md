@@ -74,8 +74,9 @@ Composed layout under `configs/`:
 | `track_best_metric` | `val_f1/macro` | Scalar key from `validate()` that drives `.best.pt` updates |
 | `best_metric_mode` | `max` | `"max"` (higher = better) or `"min"` (e.g. for loss-tracking) |
 | `log_every_n_steps` | `50` | Console-log cadence |
-| `val_every_n_epochs` | `1` | Full-val cadence (epochs); scalars tagged under `val/*` |
-| `val_every_n_steps_subset` | `null` | If set, run a cheap subset val every N steps; tagged under `val_subset/*` so it doesn't poison the canonical `val/*` series |
+| `val_every_n_epochs` | `1` | Full-val cadence (epochs); scalars tagged under `val/*`; drives `.best.pt` |
+| `val_every_n_steps_full` | `null` | If set, run the canonical full-val pass on a step boundary; tagged under `val/*`; drives `.best.pt`. Use when an epoch is too long for end-of-epoch to be the only canonical signal (multi-hour epochs) |
+| `val_every_n_steps_subset` | `null` | If set, run a cheap subset val every N steps; tagged under `val_subset/*` so it doesn't poison the canonical `val/*` series. Skipped on steps where step-based full val also fires |
 | `val_subset_size` | `64` | Sample cap for the subset val pass |
 | `dry_run` | `false` | Bail before model-forward (smoke-test plumbing only) |
 | `tensorboard_dir` | `null` | If set, writes per-step train scalars + per-validation `val/*` and `val_subset/*` scalars to a timestamped subdirectory. Watch live with `tensorboard --logdir <tensorboard_dir>` |
@@ -84,12 +85,13 @@ Composed layout under `configs/`:
 
 ### Tiered validation
 
-Two cadences run side-by-side:
+Three cadences run side-by-side; set whichever match the training duration:
 
-- **Full val** every `val_every_n_epochs` epochs — canonical baseline metrics, scalars tagged under `val/*`. Drives `.best.pt` updates via `track_best_metric`.
-- **Subset val** every `val_every_n_steps_subset` steps — caps batches at `ceil(val_subset_size / batch_size)`, scalars tagged under `val_subset/*`. Cheap live signal on long epochs without poisoning the canonical series.
+- **Full val (epochs)** every `val_every_n_epochs` epochs — canonical baseline metrics, scalars tagged under `val/*`. Drives `.best.pt` updates via `track_best_metric`.
+- **Full val (steps)** every `val_every_n_steps_full` steps — same canonical full-val path on a step boundary, also tagged under `val/*` and best-tracked. Use when an epoch is too long for end-of-epoch to be the only canonical signal (multi-hour epochs).
+- **Subset val** every `val_every_n_steps_subset` steps — caps batches at `ceil(val_subset_size / batch_size)`, scalars tagged under `val_subset/*`. Cheap live signal on long epochs without poisoning the canonical series. Skipped on steps where the step-based full val also fires (the full pass subsumes it).
 
-`validate()` accepts `subset_size: int | None`; `_run_validation()` re-tags the returned `val_*` keys onto either `val/*` or `val_subset/*` per the caller.
+The full-val + best-tracking recipe lives in `_run_full_val_and_track_best(val_loader, epoch, step)`; both the step-based and epoch-based triggers call through it. `validate()` accepts `subset_size: int | None`; `_run_validation()` re-tags the returned `val_*` keys onto either `val/*` or `val_subset/*` per the caller, preserving the family token (`loss` / `pr` / `re` / `f1` / `gt_count`) in the scalar name.
 
 ### Iter-based termination
 
@@ -234,7 +236,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 - `BranchTrainer` loop (DataLoader, optimizer, grad-clip).
 - Trainable-component contract: `Branch.named_components()` (yields backbone) + trainer's `top_level_components: dict[str, dict[str, nn.Module]]` (heads / fusion / decoders). Categorized save/load via `save_component` / `load_component` / `save_best` under `<ckpt_dir>/<category>/<name>.{pt,best.pt,json}`. Cold-start fallback per category (backbone → HF init, heads / fusion / decoders → fresh init).
 - Iter-based termination: `max_iters` is the primary stop; `epochs` defaults to a high sentinel (`10_000`).
-- Tiered validation: `val_every_n_steps_subset` runs cheap subset val tagged under `val_subset/*`; `val_every_n_epochs` runs full val tagged under `val/*` and drives `.best.pt` via `track_best_metric` + `best_metric_mode`.
+- Tiered validation: `val_every_n_steps_subset` runs cheap subset val tagged under `val_subset/*`; `val_every_n_steps_full` and `val_every_n_epochs` run the canonical full val tagged under `val/*` and drive `.best.pt` via `track_best_metric` + `best_metric_mode` (shared `_run_full_val_and_track_best` helper). Subset val is skipped on steps where step-based full val also fires.
 - Periodic snapshot save: `save_every_n_steps` writes the latest `.pt` for every component without running val.
 - Composed config layout: `TrainerConfig.from_dict(training_cfg, max_iters_override=, dry_run_override=, loss_weights=)` builds from `configs/training.yaml > trainer:`; train scripts assemble `loss_weights` from each enabled head's `configs/heads/<head>.yaml > loss_weight`.
 - Train-time augmentation wired through [`AugmentedDataset`](../data/augmented_dataset.py) (built from `configs/training.yaml > augmentation.bev`); val/test stay raw.

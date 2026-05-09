@@ -5,8 +5,8 @@
 # enabled head's config.
 
 name: ground_2_5d                # registry name
-backbone_variant: MiT-B2         # smaller variants (MiT-B0, MiT-B1) trade accuracy for memory
-bev_crop_size_px: 1024           # 1024 = canonical Phase 0 (no crop, ±25.6 m FOV); smaller = OOM-tuned
+backbone_variant: MiT-B0         # smaller variants (MiT-B0, MiT-B1) trade accuracy for memory
+bev_crop_size_px: 512           # 1024 = canonical Phase 0 (no crop, ±25.6 m FOV); smaller = OOM-tuned
 backbone_pretrained: true        # ImageNet-pretrained init via HuggingFace; false for fresh init
 
 # Heads dispatched against ground features. Each entry is a registry key as it appears in
