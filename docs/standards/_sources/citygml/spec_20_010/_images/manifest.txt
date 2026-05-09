@@ -1,0 +1,72 @@
+unnumbered-001.png	CityGML official logo
+figure-001.png	Figure 1 — UML notation (see ISO TS 19103, Geographic information — Conceptual schema language).
+figure-002.png	Figure 2 — Notation for class belonging to the Requirements Class which is subject of discussion in that clause
+figure-003.png	Figure 3 — Notation for class belonging to a Requirements Class different to that associated with the yellow color
+figure-004.png	Figure 4 — Notation for class defined in ISO 19107:2003 , ISO 19111:2019 , or ISO 19123:2005
+figure-005.png	Figure 5 — Notation for class defined in ISO 19109:2015
+figure-006.png	Figure 6 — Notation for UML notes and OCL constraints
+figure-007.png	Figure 7 — Example UML diagram demonstrating the UML notation and coloring scheme used throughout the CityGML Standard.
+figure-008.png	Figure 8 — CityGML 3.0 module overview. The vertical boxes show the different thematic modules. Horizontal modules specify concepts that are applicable to all thematic modules.
+figure-009.png	Figure 9 — Recursive aggregation of objects and geometries in CityGML (graphic: IGG Uni Bonn).
+figure-010.png	Figure 10 — Examples of prototypic shapes (source: Rheinmetall Defence Electronics).
+figure-011.png	Figure 11 — Occupied and unoccupied spaces
+figure-012.png	Figure 12 — Representation of the same real-world building in the Levels of Detail 0-3.
+figure-013.png	Figure 13 — Floor plan representation (LOD0) of a building (left), combined LOD2 indoor and outdoor representation (right). Image adopted from L .
+figure-014.png	Figure 14 — Closure surfaces to seal open structures. Passages are subsurface objects (left). The entrance is sealed by a virtual ClosureSurface feature, which is both part of the DTM and the subsurfa
+figure-015.png	Figure 15 — TerrainIntersectionCurve for a building (left, black) and a tunnel object (right, red). The tunnel’s hollow space is sealed by a triangulated ClosureSurface (graphic: IGG Uni Bonn).
+figure-016.png	Figure 16 — Dynamizers link timeseries data coming from different sources to specific properties of individual city objects.
+figure-017.png	Figure 17 — CityGML UML Packages
+figure-018.png	Figure 18 — Use of ISO Standards in CityGML
+figure-019.png	Figure 19 — UML City Models and City Objects
+figure-020.png	Figure 20 — Representation of a carport as OccupiedSpace in different LODs. The red boxes represent solids, the green area represents a surface. In addition, the normal vectors of the roof solid (in r
+figure-021.png	Figure 21 — Representation of a room as UnoccupiedSpace in different LODs. The red boxes represent solids, the green area represents a surface. In addition, the normal vectors of the room solid (in re
+figure-022.png	Figure 22 — UML Space Concepts
+figure-023.png	Figure 23 — UML Geometry and LOD Concepts
+figure-024.png	Figure 24 — UML diagram of CityGML’s core module
+figure-025.png	Figure 25 — ADE classes of the CityGML Core module.
+figure-026.png	Figure 26 — Basic Types, Enumerations, and Codelists from the CityGML Core module.
+figure-027.png	Figure 27 — UML diagram of CityGML’s Appearance model.
+figure-028.png	Figure 28 — ADE classes of the CityGML Appearance Module.
+figure-029.png	Figure 29 — UML diagram of CityGML’s City Furniture model.
+figure-030.png	Figure 30 — ADE classes and Code Lists of the CityGML CityFurniture module.
+figure-031.png	Figure 31 — UML diagram of the City Object Group Model.
+figure-032.png	Figure 32 — ADE classes of the CityGML CityObjectGroup module.
+figure-033.png	Figure 33 — Codelists from the CityGML CityObjectGroup module.
+figure-034.png	Figure 34 — UML diagram of the Dynamizer Model.
+figure-035.png	Figure 35 — ADE classes of the CityGML Dynamizer module.
+figure-036.png	Figure 36 — Codelists from the CityGML Dynamizer module.
+figure-037.png	Figure 37 — UML diagram of the Generics Model.
+figure-038.png	Figure 38 — ADE classes of the CityGML Generics module.
+figure-039.png	Figure 39 — Codelists from the CityGML Generics module.
+figure-040.png	Figure 40 — UML diagram of the Land Use Model.
+figure-041.png	Figure 41 — ADE classes of the CityGML Land Use module.
+figure-042.png	Figure 42 — Codelists from the CityGML Land Use module.
+figure-043.png	Figure 43 — UML diagram of the Point Cloud Model.
+figure-044.png	Figure 44 — ADE classes of the CityGML Point Cloud module.
+figure-045.png	Figure 45 — UML diagram of Relief module.
+figure-046.png	Figure 46 — ADE classes of the CityGML Relief module.
+figure-047.png	Figure 47 — UML diagram of the Transportation Model.
+figure-048.png	Figure 48 — ADE classes of the CityGML Transportation module.
+figure-049.png	Figure 49 — Codelists from the CityGML Transportation module.
+figure-050.png	Figure 50 — UML diagram of the Vegetation Model.
+figure-051.png	Figure 51 — ADE classes of the CityGML Vegetation module.
+figure-052.png	Figure 52 — Codelists from the CityGML Vegetation module.
+figure-053.png	Figure 53 — UML diagram of the Versioning Model.
+figure-054.png	Figure 54 — ADE classes of the CityGML Versioning module.
+figure-055.png	Figure 55 — UML diagram of the Water Body Model.
+figure-056.png	Figure 56 — ADE classes of the CityGML Water Body module.
+figure-057.png	Figure 57 — Codelists from the CityGML Water Body module.
+figure-058.png	Figure 58 — UML diagram of the Construction Model.
+figure-059.png	Figure 59 — ADE classes of the CityGML Construction module.
+figure-060.png	Figure 60 — Codelists from the CityGML Construction module.
+figure-061.png	Figure 61 — UML diagram of the Bridge Model.
+figure-062.png	Figure 62 — ADE classes of the CityGML Bridge module.
+figure-063.png	Figure 63 — Codelists from the CityGML Bridge module.
+figure-064.png	Figure 64 — UML diagram of CityGML’s building model.
+figure-065.png	Figure 65 — ADE classes of the CityGML Building module.
+figure-066.png	Figure 66 — Codelists from the CityGML Building module.
+figure-067.png	Figure 67 — UML diagram of the Tunnel Model.
+figure-068.png	Figure 68 — ADE classes of the CityGML Tunnel module.
+figure-069.png	Figure 69 — Codelists from the CityGML Tunnel module.
+figure-070.png	Figure 70 — CityGML UML Packages
+figure-086.png	Figure 86 — The CityGML feature type Building is augmented with additional ADE properties by defining the data type EnergyProperties as a subclass of the ADE data type ADEOfBuilding.
