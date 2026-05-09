@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>11.8 Road markings :: ASAM OpenDRIVE®</title>
+    <link rel="canonical" href="https://publications.pages.asam.net/standards/ASAM_OpenDRIVE/ASAM_OpenDRIVE_Specification/v1.8.1/specification/11_lanes/11_08_road_markings.html">
+    <link rel="prev" href="11_07_lane_properties.html">
+    <link rel="next" href="11_09_specific_lane_rules.html">
+    <meta name="generator" content="Antora 3.1.3">
+    <link rel="stylesheet" href="../../../../_/css/site.css">
+            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@docsearch/css@3" >
+    <script>var uiRootPath = '../../../../_'</script>
+<link rel="icon" href="../../../../_/img/favicon.ico" type="image/x-icon">
+  </head>
+  <body class="article">
+<header class="header">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <div class="navbar-item">
+        <div class="asam_logo" style="margin-right: 150px"></div>
+        <a href="https://publications.pages.asam.net/standards/ASAM_OpenDRIVE">ASAM OpenDRIVE®
+          1.8.1, Static Road Network Description, 2024-11-21</a>
+      </div>
+    </div>
+    <div class="navbar-end">
+      <div class="navbar-item search hide-for-print">
+          <div id="search-field" class="field">
+              <div id="docsearch-container">
+                <div id="docsearch"></div>
+                  <label class="filter checkbox" hidden>
+                    <input id="data-facet-filter" data-facet-filter="component:ASAM OpenDRIVE" data-componentversion="ASAM OpenDRIVEv1.8.1" data-component="ASAM OpenDRIVE" data-version="v1.8.1" >
+                  </label>
+              </div>
+          </div>
+      </div>
+      <div id="topbar-nav" class="navbar-menu">
+        <a class="navbar-item" href="#">To top</a>
+          <div class="navbar-item has-dropdown is-hoverable">
+            <a class="navbar-link" href="#">Deliverables</a>
+            <div class="navbar-dropdown is-right">
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_Enterprise_Architect_UML_model.zip" download>Enterprise Architect UML model</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_xsd_schema_files.zip" download>XSD schema files</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_examples_and_use-cases.zip" download>Examples and use cases</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_example_implementations.zip" download>Implementation examples</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_release_presentation.zip" download>Release presentation</a>
+            </div>
+          </div>
+        <div class="navbar-item is-hoverable">
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>
+<div class="body">
+<div class="nav-container" data-component="ASAM_OpenDRIVE_Specification" data-version="v1.8.1">
+  <aside class="nav">
+    <div class="panels">
+<div class="nav-panel-menu is-active" data-panel="menu">
+  <nav class="nav-menu">
+    <h3 class="title"><a href="../index.html">ASAM OpenDRIVE</a></h3>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="0">
+<ul class="nav-list">
+  <li class="nav-item" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <a class="nav-link" href="../index.html">Specification</a>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../00_preface/00_foreword.html">Foreword</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../00_preface/00_introduction.html">Introduction</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../01_scope/01_scope.html">1 Scope</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../02_normative_references/02_normative_references.html">2 Normative references</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../03_terms_and_definitions/03_terms_and_definitions.html">3 Terms and definitions</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../04_abbreviations/04_abbreviations.html">4 Abbreviations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../05_backward_compatibility/05_backward_compatibility.html">5 Backward compatibility</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">6 General architecture</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_01_introduction.html">6.1 Introduction to general architecture</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_02_attributes.html">6.2 Attributes</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_03_root_element.html">6.3 Root element</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_04_header.html">6.4 Header</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_05_overview_elements.html">6.5 Overview of elements</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../07_additional_data/07_00_additional_data.html">7 Additional data</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">8 Coordinate systems</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_01_introduction.html">8.1 Introduction to coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_02_inertial_coordinate_system.html">8.2 Inertial coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_03_reference_line_coordinate_system.html">8.3 Road reference line coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_04_local_coordinate_system.html">8.4 Local coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_05_geo_referencing.html">8.5 Georeferencing</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">9 Geometries</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_01_introduction.html">9.1 Introduction to geometries</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_02_road_reference_line.html">9.2 Road reference line</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_03_straight_line.html">9.3 Straight line</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_04_spiral.html">9.4 Spiral</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_05_arc.html">9.5 Arc</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_06_param_poly3.html">9.6 Parametric cubic curve</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_07_poly3.html">9.7 Cubic polynom (deprecated)</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">10 Roads</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_01_introduction.html">10.1 Introduction to roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_02_properties_for_road_sections.html">10.2 Properties for road sections and cross section</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_03_road_linkage.html">10.3 Road linkage</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_04_road_type.html">10.4 Road type</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_05_elevation.html">10.5 Road elevation methods</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_06_road_surface.html">10.6 Road CRG surface</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">11 Lanes</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="11_01_introduction.html">11.1 Introduction to lanes</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="11_02_lane_groups.html">11.2 Lane groups</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="11_03_lane_sections.html">11.3 Lane sections</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="11_04_lane_offset.html">11.4 Lane offset</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="11_05_lane_link.html">11.5 Lane linkage</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="11_06_lane_geometry.html">11.6 Lane geometry</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="11_07_lane_properties.html">11.7 Additional lane properties</a>
+  </li>
+  <li class="nav-item is-current-page" data-depth="3">
+    <a class="nav-link" href="11_08_road_markings.html">11.8 Road markings</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="11_09_specific_lane_rules.html">11.9 Specific lane rules</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">12 Junctions</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_01_introduction.html">12.1 Introduction to junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_02_common_junctions.html">12.2 Common junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_03_incoming_roads.html">12.3 Incoming roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_04_connecting_roads.html">12.4 Connecting roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_05_cross_paths.html">12.5 Cross paths</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_06_direct_junctions.html">12.6 Direct junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_07_virtual_junctions.html">12.7 Virtual junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_08_crossings.html">12.8 Crossings</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_09_junction_reference_line.html">12.9 Junction reference line</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_10_junction_boundary.html">12.10 Junction boundary</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_11_junction_elevation_grid.html">12.11 Junction elevation grid</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_12_junction_crg_surface.html">12.12 Junction CRG surface</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_13_junction_groups.html">12.13 Junction groups</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_14_signal_synchronization_groups.html">12.14 Signal synchronization groups in junctions</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">13 Objects</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_01_introduction.html">13.1 Introduction to objects</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_02_repeating_objects.html">13.2 Repeating objects</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_03_object_outline.html">13.3 Object outline</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_04_object_skeleton.html">13.4 Object skeleton</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_05_object_material.html">13.5 Object material</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_06_lane_validity_obj.html">13.6 Lane validity for objects</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_07_access_rules_parking.html">13.7 Access rules to parking spaces</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_08_object_marking.html">13.8 Object marking</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_09_object_borders.html">13.9 Object borders</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_10_object_reference.html">13.10 Object reference</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_11_tunnels.html">13.11 Tunnels</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_12_bridges.html">13.12 Bridges</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_13_object_surface.html">13.13 Object CRG surface</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_14_object_examples.html">13.14 Combinations of elements and attributes for object types</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">14 Signals</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_01_introduction.html">14.1 Introduction to signals</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_02_lane_validity_signals.html">14.2 Lane validity for signals</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_03_signal_dependency.html">14.3 Signal dependency</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_04_signal_reference.html">14.4 Signal reference</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_05_multiple_roads.html">14.5 Signals that apply to multiple roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_06_controllers.html">14.6 Signal Controllers</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_07_signal_boards.html">14.7 Signal boards</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_08_signal_semantics.html">14.8 Signal semantics</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_09_signal_positioning.html">14.9 Signal positioning (deprecated)</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">15 Railroads</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_01_introduction.html">15.1 Introduction to railroads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_02_railroad_tracks.html">15.2 Railroad tracks</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_03_switches.html">15.3 Switches</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_04_stations.html">15.4 Stations</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Annexes</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/enumerations/map_uml_enumerations.html">Annex A: Enumerations</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/map_uml_data_types.html">Annex B: Data types</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/terms/top_ter_dynamic_signals.html">Annex C: Terms for dynamic signals (normative)</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/smoothness_of_lanes/top_ter_smoothness_of_lanes.html">Annex D: Additional rules (normative)</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/map_rules.html">Annex E: Checker rules (normative)</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Annex F: Revision history</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="4">
+    <a class="nav-link" href="../16_annexes/revision_history/ASAM_OpenDRIVE_revision_history_V1-8-0.html">F.1 Revision history ASAM OpenDRIVE 1.8.0</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../bibliography.html">Bibliography</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../loft/list_of_figures.html">List of figures</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../loft/list_of_tables.html">List of tables</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../../../ASAM_OpenDRIVE_Junction_guideline/latest/junction-guidelines/index.html">Junction guideline</a>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../../../ASAM_OpenDRIVE_Signal_reference/latest/signal-catalog/index.html">Signal reference</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </nav>
+</div>
+<div class="nav-panel-explore" data-panel="explore">
+  <div class="context">
+    <span class="title">ASAM OpenDRIVE</span>
+    <span class="version">v1.8.1</span>
+  </div>
+  <ul class="components">
+        <li class="component is-current">
+          <a class="title" href="../../../latest/specification/index.html">ASAM OpenDRIVE</a>
+          <ul class="versions">
+            <li class="version is-latest">
+              <a href="../../../latest/specification/index.html">v1.9.0-RC2</a>
+            </li>        
+            <li class="version is-current">
+              <a href="../index.html">v1.8.1</a>
+            </li>        
+            <li class="version">
+              <a href="../../../1.8.0/specification/index.html">1.8.0</a>
+            </li>        
+        </ul>
+      </li>
+        <li class="component">
+          <a class="title" href="../../../../ASAM_OpenDRIVE_Junction_guideline/latest/junction-guidelines/index.html">ASAM OpenDRIVE Junction guideline</a>
+          <ul class="versions">
+            <li class="version is-latest">
+              <a href="../../../../ASAM_OpenDRIVE_Junction_guideline/latest/junction-guidelines/index.html">1.0.0</a>
+            </li>        
+        </ul>
+      </li>
+        <li class="component">
+          <a class="title" href="../../../../ASAM_OpenDRIVE_Signal_reference/latest/signal-catalog/index.html">ASAM OpenDRIVE Signal reference</a>
+          <ul class="versions">
+            <li class="version is-latest">
+              <a href="../../../../ASAM_OpenDRIVE_Signal_reference/latest/signal-catalog/index.html">1.0.0</a>
+            </li>        
+        </ul>
+      </li>
+  </ul>
+</div>
+    </div>
+  </aside>
+</div>
+<main class="article">
+<div class="toolbar" role="navigation">
+<button class="nav-toggle"></button>
+  <a href="../../../latest/specification/index.html" class="home-link"></a>
+<nav class="breadcrumbs" aria-label="breadcrumbs">
+  <ul>
+    <li><a href="../index.html">ASAM OpenDRIVE</a></li>
+    <li><a href="../index.html">Specification</a></li>
+    <li>11 Lanes</li>
+    <li><a href="11_08_road_markings.html">11.8 Road markings</a></li>
+  </ul>
+</nav>
+<div class="page-versions">
+  <button class="version-menu-toggle" title="Show other versions of page">v1.8.1</button>
+  <div class="version-menu">
+    <a class="version is-missing" href="../../../latest/specification/index.html">v1.9.0-RC2</a>
+    <a class="version is-current" href="11_08_road_markings.html">v1.8.1</a>
+    <a class="version" href="../../../1.8.0/specification/11_lanes/11_08_road_markings.html">1.8.0</a>
+  </div>
+</div>
+</div>
+  <div class="content">
+<aside class="toc sidebar" data-title="Contents" data-levels="2">
+  <div class="toc-menu"></div>
+</aside>
+<article class="doc" variant="wide">
+    <h1 class="page">11.8 Road markings</h1>
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p>Lanes on roads can have different lane markings, for example lines of different colors and styles.
+ASAM OpenDRIVE provides the <code>&lt;roadMark&gt;</code> element for road markings.
+The road mark information defines the style of the line at the lane’s outer border.
+For left lanes, this is the left border, for right lanes the right one.
+The style of the center line that separates left and right lanes is determined by the road mark element for the center lane.</p>
+</div>
+<div class="paragraph">
+<p>For each lane within a road cross section, multiple road mark elements may be defined.
+Several attributes may be used to describe the properties of the lane markings, for example @type, @weight, and @width.</p>
+</div>
+<div class="paragraph">
+<p>There are two ways to specify the type of road marking:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The @type attribute within the <code>&lt;roadMark&gt;</code> element makes it possible to enter keywords that are stored in the application. They are used to describe simplified road marking types like solid, broken, or grass.</p>
+</li>
+<li>
+<p>The <code>&lt;type&gt;</code> element contains further <code>&lt;line&gt;</code> elements making it possible to describe the road marking in a more detailed way.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p><strong>Elements in UML model</strong></p>
+</div>
+<div class="paragraph">
+<p><strong><code>&lt;roadMark&gt;</code> element</strong></p>
+</div>
+<div class="paragraph">
+<p>In ASAM OpenDRIVE, road markings are represented by <code>&lt;roadMark&gt;</code> elements within <code>&lt;lane&gt;</code> elements.</p>
+</div>
+<div id="top-EAID_A757D76A_943C_4103_86A5_D1B5FDA6EC66" class="literalblock">
+<div class="content">
+<pre>UML class: t_road_lanes_laneSection_lcr_lane_roadMark
+XML tag:   &lt;roadMark&gt; (Multiplicity: 0..*)</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Defines the style of the line at the outer border of a lane.
+The style of the center line that separates left and right lanes is determined by the road mark element for the center lane.</p>
+</div>
+<table id="tab-EAID_A757D76A_943C_4103_86A5_D1B5FDA6EC66" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 48. Attributes of the &lt;roadMark&gt; element</caption>
+<colgroup>
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Name</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Use</th>
+<th class="tableblock halign-left valign-top">Unit</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>color</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/enumerations/map_uml_enumerations.html#top-EAID_B67AEB84_154B_4c53_979E_7F1EA9751C9E" class="xref page">e_roadMarkColor</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Color of the road mark</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>height</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_712BF396_F6CE_4c9f_861D_D959D28F0E13" class="xref page">t_grZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Height of road mark above the road, i.e. thickness of the road mark</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>laneChange</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/enumerations/map_uml_enumerations.html#top-EAID_ACEEA5DD_8A5C_4c13_B5B7_9233272A914D" class="xref page">e_road_lanes_laneSection_lcr_lane_roadMark_laneChange</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Allows a lane change in the indicated direction, taking into account that lanes are numbered in ascending order from right to left. If the attribute is missing, “both” is used as default.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>material</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Material of the road mark. Identifiers to be defined by the user, use "standard" as default value.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>sOffset</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_77A53B88_22D3_4a7e_8C94_45AB3C7E221D" class="xref page">t_grEqZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">s-coordinate of start position of the <code>&lt;roadMark&gt;</code> element, relative to the position of the preceding <code>&lt;laneSection&gt;</code> element</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>type</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/enumerations/map_uml_enumerations.html#top-EAID_4D56116F_9736_432e_844E_64F55EAE99F7" class="xref page">e_roadMarkType</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Type of the road mark</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>weight</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/enumerations/map_uml_enumerations.html#top-EAID_239940A3_B976_4a17_BD54_8252EACCC1FD" class="xref page">e_roadMarkWeight</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Weight of the road mark. This attribute is optional if detailed definition is given below.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>width</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_77A53B88_22D3_4a7e_8C94_45AB3C7E221D" class="xref page">t_grEqZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Width of the road mark. This attribute is optional if detailed definition is given by <code>&lt;line&gt;</code> element.</p></td>
+</tr>
+</tbody>
+</table>
+<div id="fig-2640be87-3139-4601-8202-18b81bfd5607" class="imageblock">
+<div class="content">
+<img src="../_images/uml_class_diagrams/EAID_D2700AD5_7968_4435_AD3F_B177C0D1C1AD.png" alt="img">
+</div>
+<div class="title">Figure 81. UML class diagram of the RoadMark class</div>
+</div>
+<div class="paragraph">
+<p><a href="#fig-2640be87-3139-4601-8202-18b81bfd5607">Figure 81</a> shows the UML class diagram of the ASAM OpenDRIVE RoadMark class.</p>
+</div>
+<div id="Rules_Road_markings" class="paragraph">
+<p><strong>Rules</strong></p>
+</div>
+<div class="paragraph">
+<p>The following rules apply to road markings:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>&lt;roadMark&gt;</code> elements shall only be used to describe the outer lane marking.</p>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="../16_annexes/map_rules.html#asam-net-xodr-1-4-0-road-lane-road-mark-elem-asc-order" class="xref page">asam.net:xodr:1.4.0:road.lane.road_mark.elem_asc_order</a>: <code>&lt;roadMark&gt;</code> elements shall be defined in ascending order according to the s-coordinate.</p>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The center line of the lane marking shall be positioned on the lane’s outer border line in such a way that the outer half of the lane marking is physically placed on the next lane.</p>
+</li>
+<li>
+<p>The <code>&lt;roadMark&gt;</code> elements of a lane shall remain valid until another <code>&lt;roadMark&gt;</code> element starts or the lane section ends.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p><strong>Related topics</strong></p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="#sec-1540a1cc-8824-480d-a1af-c20ab0bd6e34">Section 11.8.1, &#8220;Road marking types and lines&#8221;</a></p>
+</li>
+<li>
+<p><a href="#sec-108966cb-ecfd-4c0c-b8d9-2e4f95b10210">Section 11.8.2, &#8220;Explicit road marking types and lines&#8221;</a></p>
+</li>
+<li>
+<p><a href="#sec-52e18ce8-c575-4918-ba4b-40da1afd60d8">Section 11.8.3, &#8220;Offset in road markings&#8221;</a></p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="sec-1540a1cc-8824-480d-a1af-c20ab0bd6e34"><a class="anchor" href="#sec-1540a1cc-8824-480d-a1af-c20ab0bd6e34"></a>11.8.1 Road marking types and lines</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Detailed information about road marking types and lines may be defined in <code>&lt;type&gt;</code> elements within the <code>&lt;roadMark&gt;</code> element.
+Each <code>&lt;type&gt;</code> element definition contains one or more <code>&lt;line&gt;</code> element definitions with additional information about the lines of the road marking.</p>
+</div>
+<div class="paragraph">
+<p>Road marking information in the <code>&lt;type&gt;</code> element is more specific than the information given in the @type attribute within the <code>&lt;roadMark&gt;</code> element.</p>
+</div>
+<div class="paragraph">
+<p>The outline of the road marking is described by the attributes @length and @space:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>@length represents the visible part of the line.</p>
+</li>
+<li>
+<p>@space describes the non-visible part.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The position of the road marking in relation to the road reference line may be described by defining the lateral offset.
+A line definition is valid for a given length of the lane and is repeated automatically.
+The optional @rule attribute for lines defines the traffic rule for passing the lane from the inside.</p>
+</div>
+<div class="paragraph">
+<p><strong>Elements in UML model</strong></p>
+</div>
+<div class="paragraph">
+<p><strong><code>&lt;type&gt;</code> element</strong></p>
+</div>
+<div class="paragraph">
+<p>In ASAM OpenDRIVE, road marking types are represented by <code>&lt;type&gt;</code> elements within <code>&lt;roadMark&gt;</code> elements.</p>
+</div>
+<div id="top-EAID_8DCCE824_88AE_4b91_A2C3_C17D1C863126" class="literalblock">
+<div class="content">
+<pre>UML class: t_road_lanes_laneSection_lcr_lane_roadMark_type
+XML tag:   &lt;type&gt; (Multiplicity: 0..1)</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Each type definition shall contain one or more line definitions with additional information about the lines that the road mark is composed of.</p>
+</div>
+<table id="tab-EAID_8DCCE824_88AE_4b91_A2C3_C17D1C863126" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 49. Attributes of the &lt;type&gt; element</caption>
+<colgroup>
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Name</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Use</th>
+<th class="tableblock halign-left valign-top">Unit</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Name of the road mark type. May be chosen freely.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>width</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_712BF396_F6CE_4c9f_861D_D959D28F0E13" class="xref page">t_grZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Accumulated width of the road mark. In case of several <code>&lt;line&gt;</code> elements this @width is the sum of all @width of <code>&lt;line&gt;</code> elements and spaces in between, necessary to form the road mark. This attribute supersedes the definition in the <code>&lt;roadMark&gt;</code> element.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong><code>&lt;line&gt;</code> element</strong></p>
+</div>
+<div class="paragraph">
+<p>In ASAM OpenDRIVE, road marking lines are represented by <code>&lt;line&gt;</code> elements within <code>&lt;type&gt;</code> elements.</p>
+</div>
+<div id="top-EAID_9D213A23_F14C_4d87_A227_CCCB73C23B52" class="literalblock">
+<div class="content">
+<pre>UML class: t_road_lanes_laneSection_lcr_lane_roadMark_type_line
+XML tag:   &lt;line&gt; (Multiplicity: 1..*)</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A road mark may consist of one or more elements.
+Multiple elements are usually positioned side-by-side.
+A line definition is valid for a given length of the lane and will be repeated automatically.</p>
+</div>
+<table id="tab-EAID_9D213A23_F14C_4d87_A227_CCCB73C23B52" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 50. Attributes of the &lt;line&gt; element</caption>
+<colgroup>
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Name</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Use</th>
+<th class="tableblock halign-left valign-top">Unit</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>color</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/enumerations/map_uml_enumerations.html#top-EAID_B67AEB84_154B_4c53_979E_7F1EA9751C9E" class="xref page">e_roadMarkColor</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Line color. If given, this attribute supersedes the definition in the <code>&lt;roadMark&gt;</code> element.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>length</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_77A53B88_22D3_4a7e_8C94_45AB3C7E221D" class="xref page">t_grEqZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Length of the visible part</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rule</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/enumerations/map_uml_enumerations.html#top-EAID_EC1E052F_B2C5_4767_9317_0E54B7A08615" class="xref page">e_roadMarkRule</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Rule that must be observed when passing the line from inside, for example, from the lane with the lower absolute ID to the lane with the higher absolute ID</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>sOffset</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_77A53B88_22D3_4a7e_8C94_45AB3C7E221D" class="xref page">t_grEqZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Initial longitudinal offset of the line definition from the start of the road mark definition</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>space</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_77A53B88_22D3_4a7e_8C94_45AB3C7E221D" class="xref page">t_grEqZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Length of the gap between the visible parts</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>tOffset</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">double</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Lateral offset from the lane border.<br>
+                                                                                                If <code>&lt;sway&gt;</code> element is present, the lateral offset follows the sway.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>width</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_712BF396_F6CE_4c9f_861D_D959D28F0E13" class="xref page">t_grZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Line width</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>Related topics</strong></p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="#sec-108966cb-ecfd-4c0c-b8d9-2e4f95b10210">Section 11.8.2, &#8220;Explicit road marking types and lines&#8221;</a></p>
+</li>
+<li>
+<p><a href="#sec-52e18ce8-c575-4918-ba4b-40da1afd60d8">Section 11.8.3, &#8220;Offset in road markings&#8221;</a></p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="sec-108966cb-ecfd-4c0c-b8d9-2e4f95b10210"><a class="anchor" href="#sec-108966cb-ecfd-4c0c-b8d9-2e4f95b10210"></a>11.8.2 Explicit road marking types and lines</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><strong>Elements in UML model</strong></p>
+</div>
+<div class="paragraph">
+<p><strong><code>&lt;explicit&gt;</code> element</strong></p>
+</div>
+<div class="paragraph">
+<p>In ASAM OpenDRIVE, irregular road marking types are represented by <code>&lt;explicit&gt;</code> elements within <code>&lt;roadMark&gt;</code> elements.</p>
+</div>
+<div id="top-EAID_65191B72_F559_4247_B33E_6F74B70B0DA1" class="literalblock">
+<div class="content">
+<pre>UML class: t_road_lanes_laneSection_lcr_lane_roadMark_explicit
+XML tag:   &lt;explicit&gt; (Multiplicity: 0..1)</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Irregular road markings that cannot be described by repetitive line patterns may be described by individual road marking elements.
+These explicit definitions also contain <code>&lt;line&gt;</code> elements for the line definition, however, these lines will not be repeated automatically as in repetitive road marking types.
+In ASAM OpenDRIVE, irregular road marking types and lines are represented by <code>&lt;explicit&gt;</code> elements within elements.
+The line definitions are contained in <code>&lt;line&gt;</code> elements within the <code>&lt;explicit&gt;</code> element.</p>
+</div>
+<div class="paragraph">
+<p>The <code>&lt;explicit&gt;</code> element should specifically be used for measurement data.</p>
+</div>
+<div class="paragraph">
+<p><strong><code>&lt;line&gt;</code> element</strong></p>
+</div>
+<div class="paragraph">
+<p>In ASAM OpenDRIVE, irregular road marking lines are represented by <code>&lt;line&gt;</code> elements within <code>&lt;explicit&gt;</code> elements.</p>
+</div>
+<div id="top-EAID_6AC27CEC_78D2_499a_9660_84371FECE1A7" class="literalblock">
+<div class="content">
+<pre>UML class: t_road_lanes_laneSection_lcr_lane_roadMark_explicit_line
+XML tag:   &lt;line&gt; (Multiplicity: 1..*)</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Specifies a single line in an explicit road mark definition.</p>
+</div>
+<table id="tab-EAID_6AC27CEC_78D2_499a_9660_84371FECE1A7" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 51. Attributes of the &lt;line&gt; element</caption>
+<colgroup>
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Name</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Use</th>
+<th class="tableblock halign-left valign-top">Unit</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>length</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_712BF396_F6CE_4c9f_861D_D959D28F0E13" class="xref page">t_grZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Length of the visible line</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rule</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/enumerations/map_uml_enumerations.html#top-EAID_EC1E052F_B2C5_4767_9317_0E54B7A08615" class="xref page">e_roadMarkRule</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Rule that must be observed when passing the line from inside, that is, from the lane with the lower absolute ID to the lane with the higher absolute ID</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>sOffset</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_77A53B88_22D3_4a7e_8C94_45AB3C7E221D" class="xref page">t_grEqZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Offset of start position of the <code>&lt;line&gt;</code> element, relative to the @<em>sOffset</em>  given in the <code>&lt;roadMark&gt;</code> element</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>tOffset</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">double</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Lateral offset from the lane border.<br>
+                                                                                               If <code>&lt;sway&gt;</code> element is present, the lateral offset follows the sway.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>width</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_712BF396_F6CE_4c9f_861D_D959D28F0E13" class="xref page">t_grZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Line width. This attribute supersedes the definition in the <code>&lt;roadMark&gt;</code> element.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>Related topics</strong></p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="#sec-1540a1cc-8824-480d-a1af-c20ab0bd6e34">Section 11.8.1, &#8220;Road marking types and lines&#8221;</a></p>
+</li>
+<li>
+<p><a href="#sec-52e18ce8-c575-4918-ba4b-40da1afd60d8">Section 11.8.3, &#8220;Offset in road markings&#8221;</a></p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="sec-52e18ce8-c575-4918-ba4b-40da1afd60d8"><a class="anchor" href="#sec-52e18ce8-c575-4918-ba4b-40da1afd60d8"></a>11.8.3 Offset in road markings</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>To describe lane markings that are not straight but have sideway curves, <code>&lt;sway&gt;</code> elements may be used.
+A <code>&lt;sway&gt;</code> element relocates the lateral reference position for the following (explicit) type definition and thus defines an offset.
+The sway offset is relative to the nominal reference position of the lane marking, meaning the lane border.</p>
+</div>
+<div class="paragraph">
+<p>Offsets from the lateral reference position are defined by <code>&lt;sway&gt;</code> elements within the <code>&lt;roadMark&gt;</code> element.</p>
+</div>
+<div class="paragraph">
+<p><strong>Elements in UML model</strong></p>
+</div>
+<div class="paragraph">
+<p><strong><code>&lt;sway&gt;</code> element</strong></p>
+</div>
+<div class="paragraph">
+<p>In ASAM OpenDRIVE, offsets are represented by <code>&lt;sway&gt;</code> elements within <code>&lt;roadMark&gt;</code> elements.</p>
+</div>
+<div id="top-EAID_6544140A_DFDF_4f16_BA40_6F43B4A55A4A" class="literalblock">
+<div class="content">
+<pre>UML class: t_road_lanes_laneSection_lcr_lane_roadMark_sway
+XML tag:   &lt;sway&gt; (Multiplicity: 0..*)</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Relocates the lateral reference position for the following (explicit) type definition and thus defines an offset.
+The sway offset is relative to the nominal reference position of the lane marking, meaning the lane border.</p>
+</div>
+<table id="tab-EAID_6544140A_DFDF_4f16_BA40_6F43B4A55A4A" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 52. Attributes of the &lt;sway&gt; element</caption>
+<colgroup>
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Name</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Use</th>
+<th class="tableblock halign-left valign-top">Unit</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>a</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">double</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Polynom parameter a, sway value at @s (ds=0)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>b</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">double</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Polynom parameter b</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>c</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">double</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1/m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Polynom parameter c</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>d</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">double</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1/m²</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Polynom parameter d</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ds</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_77A53B88_22D3_4a7e_8C94_45AB3C7E221D" class="xref page">t_grEqZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">s-coordinate of start position of the <code>&lt;sway&gt;</code> element, relative to the @<em>sOffset</em> given in the <code>&lt;roadMark&gt;</code> element</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>Calculation</strong></p>
+</div>
+<div class="paragraph">
+<p>For the definition of sways, the lateral reference position at a given point is calculated with the following polynomial function of the third order:</p>
+</div>
+<div class="paragraph">
+<p><code><span class="green">tOffset (ds) = a + b*ds + c*ds² + d*ds³</span></code></p>
+</div>
+<div class="paragraph">
+<p>where</p>
+</div>
+<table class="tableblock frame-none grid-none stretch">
+<colgroup>
+<col style="width: 15%;">
+<col style="width: 85%;">
+</colgroup>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code><span class="green">tOffset</span></code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">is the lateral offset of the lateral reference position from the lane border at a given ds position</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code><span class="green">a, b, c, d</span></code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">are the coefficients</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code><span class="green">ds</span></code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">is the distance along the road reference line between the start of the element and the given position.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><code><span class="green">ds</span></code> starts at zero for each element and is relative to the <code>sOffset</code> value given in the <code>&lt;roadMark&gt;</code> element.</p>
+</div>
+<div class="paragraph">
+<p><strong>Related topics</strong></p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="#sec-1540a1cc-8824-480d-a1af-c20ab0bd6e34">Section 11.8.1, &#8220;Road marking types and lines&#8221;</a></p>
+</li>
+<li>
+<p><a href="#sec-108966cb-ecfd-4c0c-b8d9-2e4f95b10210">Section 11.8.2, &#8220;Explicit road marking types and lines&#8221;</a></p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<nav class="pagination">
+  <span class="prev"><a href="11_07_lane_properties.html">11.7 Additional lane properties</a></span>
+  <span class="next"><a href="11_09_specific_lane_rules.html">11.9 Specific lane rules</a></span>
+</nav>
+</article>
+  </div>
+</main>
+</div>
+<script id="site-script" src="../../../../_/js/site.js" data-ui-root-path="../../../../_"></script>
+<script async src="../../../../_/js/vendor/highlight.js"></script>
+<script async src="../../../../_/js/vendor/highlightjs-line-numbers.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@docsearch/js@3"></script>
+        <script>
+            function createDocSearch() {
+                const filterInput = document.getElementById("data-facet-filter")
+                const facetFilters = filterInput && filterInput.checked ? [filterInput.getAttribute('data-facet-filter')] : []
+                const hitsPerPage = filterInput && filterInput.checked ? 100 : 1000
+                const maxResultsPerGroup = 8
+                const optionalFilters =  !filterInput || filterInput.checked ? [] : [`component:${filterInput.getAttribute('data-component')}<score=2>`,`version:${filterInput.getAttribute('data-version')}`]
+                const currentVersion = document.querySelector("span.version").innerHTML
+                docsearch({
+                container: '#docsearch',
+                    appId: 'H1VJQITG6C',
+                apiKey: '75a02201dd40dc09ae80f060056cfe79',
+                indexName: 'publications-pages-asam',
+                placeholder: 'Search the docs',
+                maxResultsPerGroup: maxResultsPerGroup,
+                searchParameters: {
+                    facetFilters: facetFilters,
+                    hitsPerPage: hitsPerPage,
+                    sumOrFiltersScores: true,
+                    optionalFilters: optionalFilters
+                }
+                })
+            }
+            createDocSearch()
+        </script>
+  </body>
+</html>

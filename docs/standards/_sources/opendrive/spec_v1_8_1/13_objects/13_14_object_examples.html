@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>13.14 Combinations of elements and attributes for object types :: ASAM OpenDRIVE®</title>
+    <link rel="canonical" href="https://publications.pages.asam.net/standards/ASAM_OpenDRIVE/ASAM_OpenDRIVE_Specification/latest/specification/13_objects/13_14_object_examples.html">
+    <link rel="prev" href="13_13_object_surface.html">
+    <link rel="next" href="../14_signals/14_01_introduction.html">
+    <meta name="generator" content="Antora 3.1.3">
+    <link rel="stylesheet" href="../../../../_/css/site.css">
+            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@docsearch/css@3" >
+    <script>var uiRootPath = '../../../../_'</script>
+<link rel="icon" href="../../../../_/img/favicon.ico" type="image/x-icon">
+  </head>
+  <body class="article">
+<header class="header">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <div class="navbar-item">
+        <div class="asam_logo" style="margin-right: 150px"></div>
+        <a href="https://publications.pages.asam.net/standards/ASAM_OpenDRIVE">ASAM OpenDRIVE®
+          1.8.1, Static Road Network Description, 2024-11-21</a>
+      </div>
+    </div>
+    <div class="navbar-end">
+      <div class="navbar-item search hide-for-print">
+          <div id="search-field" class="field">
+              <div id="docsearch-container">
+                <div id="docsearch"></div>
+                  <label class="filter checkbox" hidden>
+                    <input id="data-facet-filter" data-facet-filter="component:ASAM OpenDRIVE" data-componentversion="ASAM OpenDRIVEv1.8.1" data-component="ASAM OpenDRIVE" data-version="v1.8.1" >
+                  </label>
+              </div>
+          </div>
+      </div>
+      <div id="topbar-nav" class="navbar-menu">
+        <a class="navbar-item" href="#">To top</a>
+          <div class="navbar-item has-dropdown is-hoverable">
+            <a class="navbar-link" href="#">Deliverables</a>
+            <div class="navbar-dropdown is-right">
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_Enterprise_Architect_UML_model.zip" download>Enterprise Architect UML model</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_xsd_schema_files.zip" download>XSD schema files</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_examples_and_use-cases.zip" download>Examples and use cases</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_example_implementations.zip" download>Implementation examples</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_release_presentation.zip" download>Release presentation</a>
+            </div>
+          </div>
+        <div class="navbar-item is-hoverable">
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>
+<div class="body">
+<div class="nav-container" data-component="ASAM_OpenDRIVE_Specification" data-version="v1.8.1">
+  <aside class="nav">
+    <div class="panels">
+<div class="nav-panel-menu is-active" data-panel="menu">
+  <nav class="nav-menu">
+    <h3 class="title"><a href="../index.html">ASAM OpenDRIVE</a></h3>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="0">
+<ul class="nav-list">
+  <li class="nav-item" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <a class="nav-link" href="../index.html">Specification</a>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../00_preface/00_foreword.html">Foreword</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../00_preface/00_introduction.html">Introduction</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../01_scope/01_scope.html">1 Scope</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../02_normative_references/02_normative_references.html">2 Normative references</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../03_terms_and_definitions/03_terms_and_definitions.html">3 Terms and definitions</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../04_abbreviations/04_abbreviations.html">4 Abbreviations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../05_backward_compatibility/05_backward_compatibility.html">5 Backward compatibility</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">6 General architecture</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_01_introduction.html">6.1 Introduction to general architecture</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_02_attributes.html">6.2 Attributes</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_03_root_element.html">6.3 Root element</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_04_header.html">6.4 Header</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_05_overview_elements.html">6.5 Overview of elements</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../07_additional_data/07_00_additional_data.html">7 Additional data</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">8 Coordinate systems</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_01_introduction.html">8.1 Introduction to coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_02_inertial_coordinate_system.html">8.2 Inertial coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_03_reference_line_coordinate_system.html">8.3 Road reference line coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_04_local_coordinate_system.html">8.4 Local coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_05_geo_referencing.html">8.5 Georeferencing</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">9 Geometries</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_01_introduction.html">9.1 Introduction to geometries</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_02_road_reference_line.html">9.2 Road reference line</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_03_straight_line.html">9.3 Straight line</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_04_spiral.html">9.4 Spiral</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_05_arc.html">9.5 Arc</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_06_param_poly3.html">9.6 Parametric cubic curve</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_07_poly3.html">9.7 Cubic polynom (deprecated)</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">10 Roads</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_01_introduction.html">10.1 Introduction to roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_02_properties_for_road_sections.html">10.2 Properties for road sections and cross section</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_03_road_linkage.html">10.3 Road linkage</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_04_road_type.html">10.4 Road type</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_05_elevation.html">10.5 Road elevation methods</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_06_road_surface.html">10.6 Road CRG surface</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">11 Lanes</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_01_introduction.html">11.1 Introduction to lanes</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_02_lane_groups.html">11.2 Lane groups</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_03_lane_sections.html">11.3 Lane sections</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_04_lane_offset.html">11.4 Lane offset</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_05_lane_link.html">11.5 Lane linkage</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_06_lane_geometry.html">11.6 Lane geometry</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_07_lane_properties.html">11.7 Additional lane properties</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_08_road_markings.html">11.8 Road markings</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_09_specific_lane_rules.html">11.9 Specific lane rules</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">12 Junctions</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_01_introduction.html">12.1 Introduction to junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_02_common_junctions.html">12.2 Common junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_03_incoming_roads.html">12.3 Incoming roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_04_connecting_roads.html">12.4 Connecting roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_05_cross_paths.html">12.5 Cross paths</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_06_direct_junctions.html">12.6 Direct junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_07_virtual_junctions.html">12.7 Virtual junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_08_crossings.html">12.8 Crossings</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_09_junction_reference_line.html">12.9 Junction reference line</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_10_junction_boundary.html">12.10 Junction boundary</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_11_junction_elevation_grid.html">12.11 Junction elevation grid</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_12_junction_crg_surface.html">12.12 Junction CRG surface</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_13_junction_groups.html">12.13 Junction groups</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../12_junctions/12_14_signal_synchronization_groups.html">12.14 Signal synchronization groups in junctions</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">13 Objects</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_01_introduction.html">13.1 Introduction to objects</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_02_repeating_objects.html">13.2 Repeating objects</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_03_object_outline.html">13.3 Object outline</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_04_object_skeleton.html">13.4 Object skeleton</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_05_object_material.html">13.5 Object material</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_06_lane_validity_obj.html">13.6 Lane validity for objects</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_07_access_rules_parking.html">13.7 Access rules to parking spaces</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_08_object_marking.html">13.8 Object marking</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_09_object_borders.html">13.9 Object borders</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_10_object_reference.html">13.10 Object reference</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_11_tunnels.html">13.11 Tunnels</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_12_bridges.html">13.12 Bridges</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="13_13_object_surface.html">13.13 Object CRG surface</a>
+  </li>
+  <li class="nav-item is-current-page" data-depth="3">
+    <a class="nav-link" href="13_14_object_examples.html">13.14 Combinations of elements and attributes for object types</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">14 Signals</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_01_introduction.html">14.1 Introduction to signals</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_02_lane_validity_signals.html">14.2 Lane validity for signals</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_03_signal_dependency.html">14.3 Signal dependency</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_04_signal_reference.html">14.4 Signal reference</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_05_multiple_roads.html">14.5 Signals that apply to multiple roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_06_controllers.html">14.6 Signal Controllers</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_07_signal_boards.html">14.7 Signal boards</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_08_signal_semantics.html">14.8 Signal semantics</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_09_signal_positioning.html">14.9 Signal positioning (deprecated)</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">15 Railroads</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_01_introduction.html">15.1 Introduction to railroads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_02_railroad_tracks.html">15.2 Railroad tracks</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_03_switches.html">15.3 Switches</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_04_stations.html">15.4 Stations</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Annexes</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/enumerations/map_uml_enumerations.html">Annex A: Enumerations</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/map_uml_data_types.html">Annex B: Data types</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/terms/top_ter_dynamic_signals.html">Annex C: Terms for dynamic signals (normative)</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/smoothness_of_lanes/top_ter_smoothness_of_lanes.html">Annex D: Additional rules (normative)</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/map_rules.html">Annex E: Checker rules (normative)</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Annex F: Revision history</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="4">
+    <a class="nav-link" href="../16_annexes/revision_history/ASAM_OpenDRIVE_revision_history_V1-8-0.html">F.1 Revision history ASAM OpenDRIVE 1.8.0</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../bibliography.html">Bibliography</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../loft/list_of_figures.html">List of figures</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../loft/list_of_tables.html">List of tables</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../../../ASAM_OpenDRIVE_Junction_guideline/latest/junction-guidelines/index.html">Junction guideline</a>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../../../ASAM_OpenDRIVE_Signal_reference/latest/signal-catalog/index.html">Signal reference</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </nav>
+</div>
+<div class="nav-panel-explore" data-panel="explore">
+  <div class="context">
+    <span class="title">ASAM OpenDRIVE</span>
+    <span class="version">v1.8.1</span>
+  </div>
+  <ul class="components">
+        <li class="component is-current">
+          <a class="title" href="../../../latest/specification/index.html">ASAM OpenDRIVE</a>
+          <ul class="versions">
+            <li class="version is-latest">
+              <a href="../../../latest/specification/index.html">v1.9.0-RC2</a>
+            </li>        
+            <li class="version is-current">
+              <a href="../index.html">v1.8.1</a>
+            </li>        
+            <li class="version">
+              <a href="../../../1.8.0/specification/index.html">1.8.0</a>
+            </li>        
+        </ul>
+      </li>
+        <li class="component">
+          <a class="title" href="../../../../ASAM_OpenDRIVE_Junction_guideline/latest/junction-guidelines/index.html">ASAM OpenDRIVE Junction guideline</a>
+          <ul class="versions">
+            <li class="version is-latest">
+              <a href="../../../../ASAM_OpenDRIVE_Junction_guideline/latest/junction-guidelines/index.html">1.0.0</a>
+            </li>        
+        </ul>
+      </li>
+        <li class="component">
+          <a class="title" href="../../../../ASAM_OpenDRIVE_Signal_reference/latest/signal-catalog/index.html">ASAM OpenDRIVE Signal reference</a>
+          <ul class="versions">
+            <li class="version is-latest">
+              <a href="../../../../ASAM_OpenDRIVE_Signal_reference/latest/signal-catalog/index.html">1.0.0</a>
+            </li>        
+        </ul>
+      </li>
+  </ul>
+</div>
+    </div>
+  </aside>
+</div>
+<main class="article">
+<div class="toolbar" role="navigation">
+<button class="nav-toggle"></button>
+  <a href="../../../latest/specification/index.html" class="home-link"></a>
+<nav class="breadcrumbs" aria-label="breadcrumbs">
+  <ul>
+    <li><a href="../index.html">ASAM OpenDRIVE</a></li>
+    <li><a href="../index.html">Specification</a></li>
+    <li>13 Objects</li>
+    <li><a href="13_14_object_examples.html">13.14 Combinations of elements and attributes for object types</a></li>
+  </ul>
+</nav>
+<div class="page-versions">
+  <button class="version-menu-toggle" title="Show other versions of page">v1.8.1</button>
+  <div class="version-menu">
+    <a class="version" href="../../../latest/specification/13_objects/13_14_object_examples.html">v1.9.0-RC2</a>
+    <a class="version is-current" href="13_14_object_examples.html">v1.8.1</a>
+    <a class="version" href="../../../1.8.0/specification/13_objects/13_14_object_examples.html">1.8.0</a>
+  </div>
+</div>
+</div>
+  <div class="content">
+<aside class="toc sidebar" data-title="Contents" data-levels="2">
+  <div class="toc-menu"></div>
+</aside>
+<article class="doc" variant="wide">
+    <h1 class="page">13.14 Combinations of elements and attributes for object types</h1>
+<div class="sect1">
+<h2 id="_barrier"><a class="anchor" href="#_barrier"></a>13.14.1 barrier</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A barrier is a continuous roadside object, which cannot be passed.</p>
+</div>
+<table id="tab-cc3870b3-96ad-43bf-bb27-6b43187a5402" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 108. Combinations of attributes and elements for <code>&lt;object type="barrier"&gt;</code></caption>
+<colgroup>
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1112%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code> <code>&lt;marking&gt;</code> <code>&lt;border&gt;</code> <code>&lt;material&gt;</code> <code>&lt;surface&gt;</code> <code>&lt;parkingSpace&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="8"><p class="tableblock">barrier</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">hedge</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">common hedge made out of vegetation and bushes without gaps</p></td>
+<td class="tableblock halign-left valign-top" rowspan="8"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="8"><p class="tableblock">not recommended</p></td>
+<td class="tableblock halign-left valign-top" rowspan="8"><p class="tableblock">recommended, size is defined in <code>&lt;repeat&gt;</code></p></td>
+<td class="tableblock halign-left valign-top" rowspan="8"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="8"><p class="tableblock">optional, default value for @closed="false"</p></td>
+<td class="tableblock halign-left valign-top" rowspan="8"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">guardRail</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">metal guard rail along the side of the road (without the vertical poles)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">jerseyBarrier</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">lower wall mostly made out of concrete to separate driving lanes</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">wall</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">higher wall out of concrete, bricks, stones &#8230;&#8203;</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">railing</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">any kind of railing along the roadside</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">fence</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">metal or wooden fence</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">noiseProtections</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">higher wall for noise protection</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other barrier objects subtypes that do not fit into current categories</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="barrier"
+        subtype="guardRail"
+        name="guardRail"
+        id="4000203"
+        s="7.4615629425e+01"
+        t="-1.4796332056e+01"
+        zOffset="-0.328297280316"
+        validLength="78.2913194973"
+        orientation="none"&gt;
+    &lt;repeat s="7.4615629425e+01"
+            length="2.2248725912e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4796332056e+01"
+            tEnd="-1.4797490375e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="-3.2829728032e-01"
+            zOffsetEnd="-2.0316925494e-01" /&gt;
+    &lt;repeat s="7.6840502016e+01"
+            length="1.9924939859e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4797490375e+01"
+            tEnd="-1.4799675135e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="-2.0316925494e-01"
+            zOffsetEnd="-9.9028462309e-02" /&gt;
+    &lt;repeat s="7.8832996002e+01"
+            length="3.3472807403e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4799675135e+01"
+            tEnd="-1.4796827566e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="-9.9028462309e-02"
+            zOffsetEnd="5.4099928501e-02" /&gt;
+    &lt;repeat s="8.2180276743e+01"
+            length="2.0283762167e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4796827566e+01"
+            tEnd="-1.4790365646e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="5.4099928501e-02"
+            zOffsetEnd="1.2659902980e-01" /&gt;
+    &lt;repeat s="8.4208652959e+01"
+            length="8.1152058043e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4790365646e+01"
+            tEnd="-1.4802913672e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="1.2659902980e-01"
+            zOffsetEnd="1.7346901590e-01" /&gt;
+    &lt;repeat s="9.2323858764e+01"
+            length="8.1137326328e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4802913672e+01"
+            tEnd="-1.4932009665e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="1.7346901590e-01"
+            zOffsetEnd="1.8665641186e-01" /&gt;
+    &lt;repeat s="1.0043759140e+02"
+            length="8.1135361793e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4932009665e+01"
+            tEnd="-1.4813360696e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="1.8665641186e-01"
+            zOffsetEnd="1.7471050187e-01" /&gt;
+    &lt;repeat s="1.0855112758e+02"
+            length="8.1144815334e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4813360696e+01"
+            tEnd="-1.4794688826e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="1.7471050187e-01"
+            zOffsetEnd="1.6260260750e-01" /&gt;
+     &lt;repeat s="1.1666560911e+02"
+            length="8.1145989742e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4794688826e+01"
+            tEnd="-1.4789712834e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="1.6260260750e-01"
+            zOffsetEnd="1.5562310985e-01" /&gt;
+     &lt;repeat s="1.2478020808e+02"
+            length="8.1144823549e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4789712834e+01"
+            tEnd="-1.4785309018e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="1.5562310985e-01"
+            zOffsetEnd="1.4723730991e-01" /&gt;
+     &lt;repeat s="1.3289469044e+02"
+            length="8.1147823670e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4785309018e+01"
+            tEnd="-1.4796174945e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="1.4723730991e-01"
+            zOffsetEnd="1.7293727744e-01" /&gt;
+     &lt;repeat s="1.4100947281e+02"
+            length="2.9774693217e+00"
+            distance="0.0000000000e+00"
+            tStart="-1.4796174945e+01"
+            tEnd="-1.4801054064e+01"
+            widthStart="1.0000000000e-01"
+            widthEnd="1.0000000000e-01"
+            heightStart="3.0000000000e-01"
+            heightEnd="3.0000000000e-01"
+            zOffsetStart="1.7293727744e-01"
+            zOffsetEnd="1.9761954152e-01" /&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_building"><a class="anchor" href="#_building"></a>13.14.2 building</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A building is a closed object, which cannot be passed.</p>
+</div>
+<table id="tab-e73d85da-cdb9-4040-b33b-4f33a8ceb1c4" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 109. Combinations of attributes and elements for &lt;object type="building"&gt;</caption>
+<colgroup>
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1112%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code> <code>&lt;marking&gt;</code> <code>&lt;border&gt;</code> <code>&lt;material&gt;</code> <code>&lt;surface&gt;</code> <code>&lt;parkingSpace&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">building</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">building</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">regular building like a house or office</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">recommended</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">optional, default value for @closed="true"</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">busStop</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">bus stop with little roof and sign</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">tollBooth</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">small building with a barrier to collect tolls or charges</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other building objects subtypes that do not fit into current categories</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="building"
+        subType="building"
+        name="house"
+        id="0"
+        s="2.4028125000000038e+01"
+        t="1.2802136334240046e+01"
+        zOffset="4.9999999999998934e-03"
+        orientation="none"
+        length="1.1300000000000001e+01"
+        width="9.9900000000000002e+00"
+        height="1.2230000000000000e+01"
+        hdg="2.6413812899682183e+00"
+        pitch="0.0000000000000000e+00"
+        roll="0.0000000000000000e+00"&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_crosswalk"><a class="anchor" href="#_crosswalk"></a>13.14.3 crosswalk</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A crosswalk is an object on the road that can be passed.
+It is recommended to be defined as <code>&lt;crossPath&gt;</code> within a junction for pedestrian/bicycle simulation.
+If the crosswalk is defined as an object only, it will not be used for pedestrian/bicycle simulation.</p>
+</div>
+<table id="tab-ab48a559-2129-4b40-8498-941652296efc" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 110. Combinations of attributes and elements for &lt;object type="crosswalk"&gt;</caption>
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;marking&gt;</code> <code>&lt;surface&gt;</code> <code>&lt;material&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code> <code>&lt;border&gt;</code> <code>&lt;parkingSpace&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="5"><p class="tableblock">crosswalk</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">pedestrian</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">pedestrian crosswalk without zebra markings</p></td>
+<td class="tableblock halign-left valign-top" rowspan="5"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="5"><p class="tableblock">mandatory</p></td>
+<td class="tableblock halign-left valign-top" rowspan="5"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="5"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="5"><p class="tableblock">optional, default value for @closed="true"</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="5"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">bicycle</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">bicycle crossing, in Germany normally with red paint</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">zebra</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">zebra crossing</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">virtual</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">invisible crosswalk</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">not recommended</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other crosswalk objects subtypes that do not fit into current categories</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="crosswalk"
+        id="10"
+        s="10.0"
+        t="0.0"
+        zOffset="0.0"
+        orientation="none"
+        length="10.0"
+        width="7.0"
+        hdg="0.0"
+        pitch="0.0"
+        roll="0.0"&gt;
+    &lt;outlines&gt;
+        &lt;outline id="0" closed="true"&gt;
+            &lt;cornerRoad s="5.0" t="3.5" dz="0.0" height="0.0" id="0"/&gt;
+            &lt;cornerRoad s="8.0" t="-3.5" dz="0.0" height="0.0" id="1"/&gt;
+            &lt;cornerRoad s="12.0" t="-3.5" dz="0.0" height="0.0" id="2"/&gt;
+            &lt;cornerRoad s="15.0" t="3.5" dz="0.0" height="0.0" id="3"/&gt;
+        &lt;/outline&gt;
+    &lt;/outlines&gt;
+    &lt;markings&gt;
+        &lt;marking width="0.1"
+                 color="white"
+                 zOffset="0.005"
+                 spaceLength ="0.05"
+                 lineLength ="0.2"
+                 startOffset="0.0"
+                 stopOffset="0.0"&gt;
+            &lt;cornerReference id="0"/&gt;
+            &lt;cornerReference id="1"/&gt;
+        &lt;/marking&gt;
+        &lt;marking width="0.1"
+                 color="white"
+                 zOffset="0.005"
+                 spaceLength ="0.05"
+                 lineLength ="0.2"
+                 startOffset="0.0"
+                 stopOffset="0.0"&gt;
+            &lt;cornerReference id="2"/&gt;
+            &lt;cornerReference id="3"/&gt;
+        &lt;/marking&gt;
+    &lt;/markings&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_gantry"><a class="anchor" href="#_gantry"></a>13.14.4 gantry</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A gantry is an object above a road on which <code>&lt;signals&gt;</code> are placed.</p>
+</div>
+<table id="tab-f76829ba-511f-4fe4-b67d-9d3b77869cdd" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 111. Combinations of attributes and elements for <code>&lt;object type="gantry"&gt;</code></caption>
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;marking&gt;</code> <code>&lt;border&gt;</code> <code>&lt;material&gt;</code> <code>&lt;surface&gt;</code> <code>&lt;parkingSpace&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">gantry</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">gantry</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">has poles on either side of lanes and an overhead construction between them</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">mandatory, for the entire gantry</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">not recommended, default value for @closed="true"</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">recommended, recommended to use <code>&lt;polyline&gt;</code>, of which first vertex and last vertex have @intersectionPoint</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">gantryHalf</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">has a pole on one side of the road and an overhead construction attached to it</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">recommended, recommended to use <code>&lt;polyline&gt;</code>, of which first vertex has an @intersectionPoint</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other gantry objects subtypes that do not fit into current categories</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">recommended</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="gantry"
+        subtype="gantry"
+        name="SignGantry"
+        id="4000001"
+        s="25.0"
+        t="-3.0"
+        zOffset="0.00"
+        roll="0"
+        pitch="0"
+        validLength=""
+        orientation="none"
+        height="5.5"
+        length="0.5"
+        width="6.5"
+        dynamic="no"
+        hdg="0"&gt;
+    &lt;skeleton&gt;
+        &lt;polyline id="1"&gt;
+            &lt;vertexRoad s="25.0"
+                        t="0.0"
+                        dz="0.0"
+                        width="0.5"
+                        length="0.5"
+                        id="0"
+                        intersectionPoint="true" /&gt;
+            &lt;vertexRoad s="25.0"
+                        t="0.0"
+                        dz="5.25"
+                        width="0.5"
+                        length="0.5"
+                        id="1" /&gt;
+            &lt;vertexRoad s="25.0"
+                        t="-6.0"
+                        dz="5.25"
+                        width="0.5"
+                        length="0.5"
+                        id="2" /&gt;
+            &lt;vertexRoad s="25.0"
+                        t="-6.0"
+                        dz="0.0"
+                        width="0.5"
+                        length="0.5"
+                        id="3"
+                        intersectionPoint="true" /&gt;
+        &lt;/polyline&gt;
+    &lt;/skeleton&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_obstacle"><a class="anchor" href="#_obstacle"></a>13.14.5 obstacle</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>An obstacle is an object on or beside the road that cannot be passed.</p>
+</div>
+<table id="tab-4cf3c33c-d21a-4790-8d2b-931f7863e31b" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 112. Combinations of attributes and elements for <code>&lt;object type="obstacle"&gt;</code></caption>
+<colgroup>
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1112%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code> <code>&lt;marking&gt;</code> <code>&lt;border&gt;</code> <code>&lt;material&gt;</code> <code>&lt;surface&gt;</code> <code>&lt;parkingSpace&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="24"><p class="tableblock">obstacle</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">advertisingColumn</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-center valign-top" colspan="2" rowspan="24"><p class="tableblock">either or</p></td>
+<td class="tableblock halign-left valign-top" rowspan="24"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="24"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="24"><p class="tableblock">optional, default value for @closed="true"</p></td>
+<td class="tableblock halign-left valign-top" rowspan="24"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">art</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">seating</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">picknick</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">box</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">phonebooth</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">chargingStation</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">distributionBox</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">for example, electrical, communication</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">crashBox</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">dumpster</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">dustbin</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">fountain</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">gritContainer</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">hydrant</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">parkingMeter</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">pillar</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">for example, bridge pillars</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">plantPot</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">postBox</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">railing</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">for example, bicycle stand, handrail</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">rock</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">roadBlockage</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">wall</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">fence</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other obstacle objects subtypes that do not fit into current categories</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="obstacle"
+        subType="hydrant"
+        name="GermanHydrant"
+        id="1"
+        s="8.3817187499999548e+01"
+        t="-4.6359023698365620e+00"
+        zOffset="0.0000000000000000e+00"
+        orientation="none"
+        radius="1.500000000000000e-01"
+        height="1.2520000000000000e+00"
+        hdg="0.0000000000000000e+00"
+        pitch="0.0000000000000000e+00"
+        roll="0.0000000000000000e+00"&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_parkingspace"><a class="anchor" href="#_parkingspace"></a>13.14.6 parkingSpace</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A parkingSpace is an object on a lane on which vehicles are parked.</p>
+</div>
+<table id="tab-2d024d5a-c6c8-48cd-b059-8ce7d0c5aba9" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 113. Combinations of attributes and elements for <code>&lt;object type="parkingSpace"&gt;</code></caption>
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;parkingSpace&gt;</code> <code>&lt;material&gt;</code> <code>&lt;marking&gt;</code> <code>&lt;surface&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code> <code>&lt;border&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">parkingSpace</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">openSpace</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">typically outdoors, no limit to the top</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">mandatory</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">optional, default value for @closed="true"</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="3"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">closedSpace</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">typically indoors, limit to the top for example, inside a building</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other parkingSpace objects subtypes that do not fit into current categories</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="parkingSpace"
+        subtype="open"
+        name="parkingSpace_50deg"
+        id="9"
+        s="1.5e+01" t="-6.0e+00"
+        zOffset="0.0"
+        orientation="+"
+        length="6.04e+00"
+        width="2.5e+00"
+        height="0.0"
+        hdg="5.41052e+00"
+        pitch="0.0"
+        roll="0.0"&gt;
+    &lt;outlines&gt;
+        &lt;outline id="51" closed="true"&gt;
+            &lt;cornerRoad s="11.60" t="-4.00" dz="0.001" height="0.0" id="0"&gt;
+            &lt;cornerRoad s="15.25" t="-8.15" dz="0.001" height="0.0" id="1"&gt;
+            &lt;cornerRoad s="18.39" t="-8.15" dz="0.001" height="0.0" id="2"&gt;
+            &lt;cornerRoad s="15.14" t="-4.00" dz="0.001" height="0.0" id="3"&gt;
+        &lt;/outline&gt;
+    &lt;/outlines&gt;
+    &lt;markings&gt;
+        &lt;marking width="0.1"
+                 color="white"
+                 zOffset="0.005"
+                 spaceLength="0.0"
+                 lineLength="1.0"
+                 startOffset="0.0"
+                 stopOffset="0.0"&gt;
+            &lt;cornerReference id="0"/&gt;
+            &lt;cornerReference id="1"/&gt;
+        &lt;/marking&gt;
+        &lt;marking width="0.1"
+                 color="white"
+                 zOffset="0.005"
+                 spaceLength="0.0"
+                 lineLength="1.0"
+                 startOffset="0.0"
+                 stopOffset="0.0" &gt;
+            &lt;cornerReference id="2"/&gt;
+            &lt;cornerReference id="3"/&gt;
+        &lt;/marking&gt;
+    &lt;/markings&gt;
+    &lt;parkingSpace access="all"&gt;
+    &lt;/parkingSpace&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="parkingSpace"
+        subtype="closed"
+        name="parkingGarage"
+        id="10"
+        s="3.0e+01"
+        t="-6.0"
+        zOffset="0.0"
+        length="6.0"
+        width="3.45"
+        height="2.64"
+        hdg="0.0"
+        roll="0.0"
+        pitch="0.0"
+        orientation="+"&gt;
+    &lt;outlines&gt;
+        &lt;outline id="53" fillType="concrete" outer="false"&gt;
+            &lt;cornerLocal v="-3.0" u="-1.43" z="0.0" height="2.11" id="0"&gt;
+            &lt;cornerLocal v="-3.0" u="1.43" z="0.0" height="2.11" id="1"&gt;
+            &lt;cornerLocal v="2.705" u="1.43" z="0.0" height="2.11" id="2"&gt;
+            &lt;cornerLocal v="2.705" u="-1.43" z="0.0" height="2.11" id="3"&gt;
+        &lt;/outline&gt;
+    &lt;/outlines&gt;
+    &lt;parkingSpace access="residents"&gt;
+    &lt;/parkingSpace&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_pole"><a class="anchor" href="#_pole"></a>13.14.7 pole</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A pole is thin long object beside drivable lanes.</p>
+</div>
+<table id="tab-f1903a27-ddcd-4b15-8479-8fda610ed16f" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 114. Combinations of attributes and elements for <code>&lt;object type="pole"&gt;</code></caption>
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;border&gt;</code> <code>&lt;parkingSpace&gt;</code> <code>&lt;material&gt;</code> <code>&lt;marking&gt;</code> <code>&lt;surface&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="9"><p class="tableblock">pole</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">emergencyCallBox</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-center valign-top" colspan="2" rowspan="9"><p class="tableblock">either or</p></td>
+<td class="tableblock halign-left valign-top" rowspan="9"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="9"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="9"><p class="tableblock">optional, default value for @closed="true"</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="9"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">permanentDelineator</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">bollard</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">trafficSign</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">pole for Traffic Signs</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">trafficLight</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">pole for trafficLight and trafficSign objects</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">recommended if it has an extrusion. Use <code>&lt;polyline&gt;</code>, of which first vertex has an @intersectionPoint.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">powerPole</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">has power cables attached</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">streetLamp</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">has a light source. Might also have trafficSigns or trafficLights attached to it.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">recommended if it has an arm. Use <code>&lt;polyline&gt;</code>, of which first vertex has an @intersectionPoint.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">windTurbine</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other pole objects subtypes that do not fit into current categories</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="pole"
+        subtype="emergencyCallBox"
+        name="emergencyCallBoxGerman"
+        id="4"
+        s="1.1350690873e+02"
+        t="-5.4331497312e+00"
+        zOffset="0.000"
+        validLength="0.0"
+        hdg="0.000"
+        orientation="none"
+        height="1.800"
+        radius="0.05"
+        roll="0"
+        pitch="0"
+        dynamic="no"&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_roadmark"><a class="anchor" href="#_roadmark"></a>13.14.8 roadMark</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A roadMark object is painted on the road and can be passed.</p>
+</div>
+<table id="tab-dd943fe3-32ff-46ee-b9bf-921ca134fc81" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 115. Combinations of attributes and elements for <code>&lt;object type="roadMark"&gt;</code></caption>
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;marking&gt;</code> <code>&lt;material&gt;</code> <code>&lt;surface&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code> <code>&lt;border&gt;</code> <code>&lt;parkingSpace&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="18"><p class="tableblock">roadMark</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowLeft</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top" rowspan="18"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="18"><p class="tableblock">mandatory</p></td>
+<td class="tableblock halign-left valign-top" rowspan="18"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="18"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="18"><p class="tableblock">optional, default value for @closed="true"</p></td>
+<td class="tableblock halign-left valign-top" rowspan="18"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="18"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowLeftLeft</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowLeftRight</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowRight</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowRightRight</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowRightLeft</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowStraight</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowStraightLeft</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowStraightRight</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowStraightLeftRight</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowMergeLeft</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">arrowMergeRight</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">signalLines</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">these are referenced by a signal</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">text</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">for example, YIELD or 50, might be referenced by a signal</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">symbol</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">for example, Wheelchair or bicycle</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">paint</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">area</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">for example, restricted area, keep clear area</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other roadMark objects subtypes that do not fit into current categories</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="roadMark"
+        subtype="arrowStraight"
+        name="arrowStraightWhite"
+        id="5"
+        s="1.5856415945e+00"
+        t="1.7853615772e+00"
+        zOffset="0.000"
+        orientation="none"
+        hdg="0.000"
+        length="7.373"
+        width="0.552"
+        roll="0"
+        pitch="0"
+        validLength="0"
+        height="0"
+        dynamic="no"&gt;
+    &lt;outline id="1" outer="true" closed="true" laneType="driving"&gt;
+        &lt;cornerLocal u="-3.6386" v="0.1123" z="0.0000" height="0.0000" id="0"/&gt;
+        &lt;cornerLocal u="-3.6864" v="-0.1213" z="0.0000" height="0.0000" id="1"/&gt;
+        &lt;cornerLocal u="0.8244" v="-0.0792" z="0.0000" height="0.0000" id="2"/&gt;
+        &lt;cornerLocal u="0.8167" v="-0.2762" z="0.0000" height="0.0000" id="3"/&gt;
+        &lt;cornerLocal u="3.6864" v="-0.0093" z="0.0000" height="0.0000" id="4"/&gt;
+        &lt;cornerLocal u="0.8104" v="0.2762" z="0.0000" height="0.0000" id="5"/&gt;
+        &lt;cornerLocal u="0.7872" v="0.0582" z="0.0000" height="0.0000" id="6"/&gt;
+        &lt;cornerLocal u="-3.6386" v="0.1123" z="0.0000" height="0.0000" id="7"/&gt;
+    &lt;/outline&gt;
+    &lt;material roadMarkColor="white"/&gt;
+    &lt;validity fromLane="1" toLane="1"/&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_roadsurface"><a class="anchor" href="#_roadsurface"></a>13.14.9 roadSurface</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A roadSurface object is on the road and can be passed.</p>
+</div>
+<table id="tab-2d79de42-7392-42f5-8090-72f289aa3ce7" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 116. Combinations of attributes and elements for <code>&lt;object type="roadSurface"&gt;</code></caption>
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;material&gt;</code> <code>&lt;surface&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code> <code>&lt;border&gt;</code> <code>&lt;parkingSpace&gt;</code> <code>&lt;marking&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="6"><p class="tableblock">roadSurface</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">manhole</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">mostly metal cover to access sewerage tunnels</p></td>
+<td class="tableblock halign-center valign-top" colspan="2" rowspan="6"><p class="tableblock">either or</p></td>
+<td class="tableblock halign-left valign-top" rowspan="6"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="6"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="6"><p class="tableblock">optional, default value for @closed="true"</p></td>
+<td class="tableblock halign-left valign-top" rowspan="6"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="6"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">pothole</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">road damage</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">patch</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">road damage that has been fixed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">speedbump</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">mostly raised surface to prevent higher speeds</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">drainGutter</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">water drainage</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other roadSurface objects subtypes that do not fit into current categories</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="roadSurfaceElement"
+        subType="patch"
+        name="Rd_Damage_Patch_22_CRG"
+        id="2"
+        s="3.1064163564293011e+01"
+        t="1.6886219784199805e+00"
+        zOffset="0.0000000000000000e+00"
+        validLength="0.0000000000000000e+00"
+        orientation="none"
+        length="1.9179999999999999e+00"
+        width="3.2229999999999999e+00"
+        height="0.0000000000000000e+00"
+        hdg="5.7401170550235827e+00"
+        pitch="0.0000000000000000e+00"
+        roll="0.0000000000000000e+00"&gt;
+    &lt;surface&gt;
+        &lt;CRG file="Rd_Damage_Patch_22_Center.crg" hideRoadSurfaceCRG="true" zScale="1"/&gt;
+    &lt;/surface&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_trafficisland"><a class="anchor" href="#_trafficisland"></a>13.14.10 trafficIsland</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A trafficIsland object is on the road and should not be passed by vehicles.</p>
+</div>
+<table id="tab-bd9e7bc2-669e-4685-8663-043acb522688" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 117. Combinations of attributes and elements for <code>&lt;object type="trafficIsland"&gt;</code></caption>
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;material&gt;</code> <code>&lt;border&gt;</code> <code>&lt;marking&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code> <code>&lt;surface&gt;</code> <code>&lt;parkingSpace&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="2"><p class="tableblock">trafficIsland</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">island</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">typical traffic island with some curbstone, road mark</p></td>
+<td class="tableblock halign-center valign-top" colspan="2" rowspan="2"><p class="tableblock">either or</p></td>
+<td class="tableblock halign-left valign-top" rowspan="2"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="2"><p class="tableblock">not recommended</p></td>
+<td class="tableblock halign-left valign-top" rowspan="2"><p class="tableblock">recommended, default value for @closed="true"</p></td>
+<td class="tableblock halign-left valign-top" rowspan="2"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="2"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other trafficIsland objects subtypes that do not fit into current categories</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="trafficIsland"
+        subtype="island"
+        name="ExampleIsland"
+        id="8"
+        s="5.0000000000000441e+01"
+        t="4.4053649617126212e-13"
+        zOffset="0.0000000000000000e+00"
+        orientation="none"
+        length="5.0000000000000000e+00"
+        width="1.0000000000000000e+00"
+        height="1.0000000000000000e-01"
+        hdg="0.0000000000000000e+00"
+        pitch="0.0000000000000000e+00"
+        roll="0.0000000000000000e+00"&gt;
+    &lt;outlines&gt;
+        &lt;outline id="50" fillType="cobble" closed="true"&gt;
+            &lt;cornerRoad s="52.5" t="1.5" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="52.6" t="1.1" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="52.7" t="0.7" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="52.8" t="0.6" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="52.9" t="0.55" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="53.0" t="0.5" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="57.0" t="0.5" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="57.5" t="0.5" dz="0.0" height="0.01"/&gt;
+            &lt;cornerRoad s="61.5" t="0.5" dz="0.0" height="0.01"/&gt;
+            &lt;cornerRoad s="62.0" t="0.5" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.0" t="0.5" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.1" t="0.55" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.2" t="0.6" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.3" t="0.7" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.4" t="1.1" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.5" t="1.5" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.4" t="1.9" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.3" t="2.3" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.2" t="2.4" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.1" t="2.45" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="66.0" t="2.5" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="62.0" t="2.5" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="61.5" t="2.5" dz="0.0" height="0.01"/&gt;
+            &lt;cornerRoad s="57.5" t="2.5" dz="0.0" height="0.01"/&gt;
+            &lt;cornerRoad s="57.0" t="2.5" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="53.0" t="2.5" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="52.9" t="2.45" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="52.8" t="2.4" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="52.7" t="2.3" dz="0.0" height="0.1"/&gt;
+            &lt;cornerRoad s="52.6" t="1.9" dz="0.0" height="0.1"/&gt;
+        &lt;/outline&gt;
+    &lt;/outlines&gt;
+    &lt;borders&gt;
+        &lt;border width="0.1" type="curb" outlineId="50" useCompleteOutline="true"/&gt;
+    &lt;/borders&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_tree"><a class="anchor" href="#_tree"></a>13.14.11 tree</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A tree object is a single vegetational object with a trunk.</p>
+</div>
+<table id="tab-3a631c73-39fa-4cef-a2cb-eddc7e7b993d" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 118. Combinations of attributes and elements for <code>&lt;object type="tree"&gt;</code></caption>
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+<col style="width: 10%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;material&gt;</code> <code>&lt;surface&gt;</code> <code>&lt;border&gt;</code> <code>&lt;parkingSpace&gt;</code> <code>&lt;marking&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">tree</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">needle</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">needle tree</p></td>
+<td class="tableblock halign-center valign-top" colspan="2" rowspan="4"><p class="tableblock">either or</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" colspan="2" rowspan="4"><p class="tableblock">recommended, 2 entries, one for trunk, one for crown</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">leaf</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">leaf tree</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">palm</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">palm tree</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other tree objects subtypes that do not fit into current categories</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="tree"
+        subtype="leaf"
+        name="leafTree"
+        id="6"
+        s="9.3817187499999548e+01"
+        t="-5.001023698365620e+00"
+        zOffset="-1.00"
+        roll="0"
+        pitch="0"
+        validLength=""
+        orientation="none"
+        height="7.50"
+        length="4.00"
+        width="4.00"
+        dynamic="no"
+        hdg="0"&gt;
+    &lt;skeleton&gt;
+        &lt;polyline id="1"&gt;
+            &lt;vertexLocal u="-0.2" v="1.0" z="1.120" radius="0.15" id="0" intersectionPoint="true" /&gt;
+            &lt;vertexLocal u="-0.2" v="1.0" z="4.500" radius="0.12" id="1"/&gt;
+        &lt;/polyline&gt;
+    &lt;/skeleton&gt;
+    &lt;outlines&gt;
+        &lt;outline id="2" closed="true"&gt;
+            &lt;cornerLocal u="2.0" v="0.0" z="4.0" height="3.5" id="0"/&gt;
+            &lt;cornerLocal u="1.0" v="2.0" z="4.0" height="3.5" id="1"/&gt;
+            &lt;cornerLocal u="-1.0" v="2.0" z="4.0" height="3.5" id="2"/&gt;
+            &lt;cornerLocal u="-2.0" v="0.0" z="4.0" height="3.5" id="3"/&gt;
+            &lt;cornerLocal u="-1.0" v="-2.0" z="4.0" height="3.5" id="4"/&gt;
+            &lt;cornerLocal u="-1.0" v="-2.0" z="4.0" height="3.5" id="5"/&gt;
+        &lt;outline&gt;
+    &lt;/outlines&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_vegetation"><a class="anchor" href="#_vegetation"></a>13.14.12 vegetation</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A vegetation object is a single vegetational object without a trunk or an area of vegetation.</p>
+</div>
+<table id="tab-6ac38a23-3657-4147-8764-c1ba6f880626" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 119. Combinations of attributes and elements for <code>&lt;object type="vegetation"&gt;</code></caption>
+<colgroup>
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1112%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">@type</th>
+<th class="tableblock halign-left valign-top">@subType</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @radius and @height</th>
+<th class="tableblock halign-left valign-top">Boundingbox using @width, @length and @height</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance="0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;repeat&gt;</code> with @distance&gt;"0"</th>
+<th class="tableblock halign-left valign-top"><code>&lt;outlines&gt;</code></th>
+<th class="tableblock halign-left valign-top"><code>&lt;skeleton&gt;</code> <code>&lt;material&gt;</code> <code>&lt;surface&gt;</code> <code>&lt;border&gt;</code> <code>&lt;parkingSpace&gt;</code> <code>&lt;marking&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">vegetation</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">bush</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">a single bush</p></td>
+<td class="tableblock halign-center valign-top" colspan="2" rowspan="4"><p class="tableblock">either or</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">not allowed</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">optional, default value for @closed="true"</p></td>
+<td class="tableblock halign-left valign-top" rowspan="4"><p class="tableblock">not allowed</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">forest</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">an area that is a forest</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">hedge</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">a single hedge</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">other</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">all other vegetation objects subtypes that do not fit into current categories</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;object type="vegetation"
+        subType="bush"
+        name="VegBush06"
+        id="3"
+        s="5.5223437499999534e+01"
+        t="1.1123800966684282e+01"
+        zOffset="-1.6500000000000004e-01"
+        validLength="0.0000000000000000e+00"
+        orientation="none"
+        radius="1.5409999999999998e+00"
+        height="3.1600000000000001e+00"
+        hdg="0.0000000000000000e+00"
+        pitch="0.0000000000000000e+00"
+        roll="0.0000000000000000e+00"&gt;
+&lt;/object&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<nav class="pagination">
+  <span class="prev"><a href="13_13_object_surface.html">13.13 Object CRG surface</a></span>
+  <span class="next"><a href="../14_signals/14_01_introduction.html">14.1 Introduction to signals</a></span>
+</nav>
+</article>
+  </div>
+</main>
+</div>
+<script id="site-script" src="../../../../_/js/site.js" data-ui-root-path="../../../../_"></script>
+<script async src="../../../../_/js/vendor/highlight.js"></script>
+<script async src="../../../../_/js/vendor/highlightjs-line-numbers.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@docsearch/js@3"></script>
+        <script>
+            function createDocSearch() {
+                const filterInput = document.getElementById("data-facet-filter")
+                const facetFilters = filterInput && filterInput.checked ? [filterInput.getAttribute('data-facet-filter')] : []
+                const hitsPerPage = filterInput && filterInput.checked ? 100 : 1000
+                const maxResultsPerGroup = 8
+                const optionalFilters =  !filterInput || filterInput.checked ? [] : [`component:${filterInput.getAttribute('data-component')}<score=2>`,`version:${filterInput.getAttribute('data-version')}`]
+                const currentVersion = document.querySelector("span.version").innerHTML
+                docsearch({
+                container: '#docsearch',
+                    appId: 'H1VJQITG6C',
+                apiKey: '75a02201dd40dc09ae80f060056cfe79',
+                indexName: 'publications-pages-asam',
+                placeholder: 'Search the docs',
+                maxResultsPerGroup: maxResultsPerGroup,
+                searchParameters: {
+                    facetFilters: facetFilters,
+                    hitsPerPage: hitsPerPage,
+                    sumOrFiltersScores: true,
+                    optionalFilters: optionalFilters
+                }
+                })
+            }
+            createDocSearch()
+        </script>
+  </body>
+</html>

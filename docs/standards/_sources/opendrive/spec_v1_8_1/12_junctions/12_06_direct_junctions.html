@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>12.6 Direct junctions :: ASAM OpenDRIVE®</title>
+    <link rel="canonical" href="https://publications.pages.asam.net/standards/ASAM_OpenDRIVE/ASAM_OpenDRIVE_Specification/latest/specification/12_junctions/12_06_direct_junctions.html">
+    <link rel="prev" href="12_05_cross_paths.html">
+    <link rel="next" href="12_07_virtual_junctions.html">
+    <meta name="generator" content="Antora 3.1.3">
+    <link rel="stylesheet" href="../../../../_/css/site.css">
+            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@docsearch/css@3" >
+    <script>var uiRootPath = '../../../../_'</script>
+<link rel="icon" href="../../../../_/img/favicon.ico" type="image/x-icon">
+  </head>
+  <body class="article">
+<header class="header">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <div class="navbar-item">
+        <div class="asam_logo" style="margin-right: 150px"></div>
+        <a href="https://publications.pages.asam.net/standards/ASAM_OpenDRIVE">ASAM OpenDRIVE®
+          1.8.1, Static Road Network Description, 2024-11-21</a>
+      </div>
+    </div>
+    <div class="navbar-end">
+      <div class="navbar-item search hide-for-print">
+          <div id="search-field" class="field">
+              <div id="docsearch-container">
+                <div id="docsearch"></div>
+                  <label class="filter checkbox" hidden>
+                    <input id="data-facet-filter" data-facet-filter="component:ASAM OpenDRIVE" data-componentversion="ASAM OpenDRIVEv1.8.1" data-component="ASAM OpenDRIVE" data-version="v1.8.1" >
+                  </label>
+              </div>
+          </div>
+      </div>
+      <div id="topbar-nav" class="navbar-menu">
+        <a class="navbar-item" href="#">To top</a>
+          <div class="navbar-item has-dropdown is-hoverable">
+            <a class="navbar-link" href="#">Deliverables</a>
+            <div class="navbar-dropdown is-right">
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_Enterprise_Architect_UML_model.zip" download>Enterprise Architect UML model</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_xsd_schema_files.zip" download>XSD schema files</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_examples_and_use-cases.zip" download>Examples and use cases</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_example_implementations.zip" download>Implementation examples</a>
+                  <a class="navbar-item" href="../../../../ASAM_OpenDRIVE_Specification/v1.8.1/specification/_attachments/generated/ASAM_OpenDRIVE_v1-8-1_release_presentation.zip" download>Release presentation</a>
+            </div>
+          </div>
+        <div class="navbar-item is-hoverable">
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>
+<div class="body">
+<div class="nav-container" data-component="ASAM_OpenDRIVE_Specification" data-version="v1.8.1">
+  <aside class="nav">
+    <div class="panels">
+<div class="nav-panel-menu is-active" data-panel="menu">
+  <nav class="nav-menu">
+    <h3 class="title"><a href="../index.html">ASAM OpenDRIVE</a></h3>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="0">
+<ul class="nav-list">
+  <li class="nav-item" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <a class="nav-link" href="../index.html">Specification</a>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../00_preface/00_foreword.html">Foreword</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../00_preface/00_introduction.html">Introduction</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../01_scope/01_scope.html">1 Scope</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../02_normative_references/02_normative_references.html">2 Normative references</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../03_terms_and_definitions/03_terms_and_definitions.html">3 Terms and definitions</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../04_abbreviations/04_abbreviations.html">4 Abbreviations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../05_backward_compatibility/05_backward_compatibility.html">5 Backward compatibility</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">6 General architecture</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_01_introduction.html">6.1 Introduction to general architecture</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_02_attributes.html">6.2 Attributes</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_03_root_element.html">6.3 Root element</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_04_header.html">6.4 Header</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../06_general_architecture/06_05_overview_elements.html">6.5 Overview of elements</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../07_additional_data/07_00_additional_data.html">7 Additional data</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">8 Coordinate systems</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_01_introduction.html">8.1 Introduction to coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_02_inertial_coordinate_system.html">8.2 Inertial coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_03_reference_line_coordinate_system.html">8.3 Road reference line coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_04_local_coordinate_system.html">8.4 Local coordinate systems</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../08_coordinate_systems/08_05_geo_referencing.html">8.5 Georeferencing</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">9 Geometries</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_01_introduction.html">9.1 Introduction to geometries</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_02_road_reference_line.html">9.2 Road reference line</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_03_straight_line.html">9.3 Straight line</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_04_spiral.html">9.4 Spiral</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_05_arc.html">9.5 Arc</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_06_param_poly3.html">9.6 Parametric cubic curve</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../09_geometries/09_07_poly3.html">9.7 Cubic polynom (deprecated)</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">10 Roads</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_01_introduction.html">10.1 Introduction to roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_02_properties_for_road_sections.html">10.2 Properties for road sections and cross section</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_03_road_linkage.html">10.3 Road linkage</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_04_road_type.html">10.4 Road type</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_05_elevation.html">10.5 Road elevation methods</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../10_roads/10_06_road_surface.html">10.6 Road CRG surface</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">11 Lanes</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_01_introduction.html">11.1 Introduction to lanes</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_02_lane_groups.html">11.2 Lane groups</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_03_lane_sections.html">11.3 Lane sections</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_04_lane_offset.html">11.4 Lane offset</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_05_lane_link.html">11.5 Lane linkage</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_06_lane_geometry.html">11.6 Lane geometry</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_07_lane_properties.html">11.7 Additional lane properties</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_08_road_markings.html">11.8 Road markings</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../11_lanes/11_09_specific_lane_rules.html">11.9 Specific lane rules</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">12 Junctions</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_01_introduction.html">12.1 Introduction to junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_02_common_junctions.html">12.2 Common junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_03_incoming_roads.html">12.3 Incoming roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_04_connecting_roads.html">12.4 Connecting roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_05_cross_paths.html">12.5 Cross paths</a>
+  </li>
+  <li class="nav-item is-current-page" data-depth="3">
+    <a class="nav-link" href="12_06_direct_junctions.html">12.6 Direct junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_07_virtual_junctions.html">12.7 Virtual junctions</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_08_crossings.html">12.8 Crossings</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_09_junction_reference_line.html">12.9 Junction reference line</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_10_junction_boundary.html">12.10 Junction boundary</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_11_junction_elevation_grid.html">12.11 Junction elevation grid</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_12_junction_crg_surface.html">12.12 Junction CRG surface</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_13_junction_groups.html">12.13 Junction groups</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="12_14_signal_synchronization_groups.html">12.14 Signal synchronization groups in junctions</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">13 Objects</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_01_introduction.html">13.1 Introduction to objects</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_02_repeating_objects.html">13.2 Repeating objects</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_03_object_outline.html">13.3 Object outline</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_04_object_skeleton.html">13.4 Object skeleton</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_05_object_material.html">13.5 Object material</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_06_lane_validity_obj.html">13.6 Lane validity for objects</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_07_access_rules_parking.html">13.7 Access rules to parking spaces</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_08_object_marking.html">13.8 Object marking</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_09_object_borders.html">13.9 Object borders</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_10_object_reference.html">13.10 Object reference</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_11_tunnels.html">13.11 Tunnels</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_12_bridges.html">13.12 Bridges</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_13_object_surface.html">13.13 Object CRG surface</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../13_objects/13_14_object_examples.html">13.14 Combinations of elements and attributes for object types</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">14 Signals</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_01_introduction.html">14.1 Introduction to signals</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_02_lane_validity_signals.html">14.2 Lane validity for signals</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_03_signal_dependency.html">14.3 Signal dependency</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_04_signal_reference.html">14.4 Signal reference</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_05_multiple_roads.html">14.5 Signals that apply to multiple roads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_06_controllers.html">14.6 Signal Controllers</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_07_signal_boards.html">14.7 Signal boards</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_08_signal_semantics.html">14.8 Signal semantics</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../14_signals/14_09_signal_positioning.html">14.9 Signal positioning (deprecated)</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">15 Railroads</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_01_introduction.html">15.1 Introduction to railroads</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_02_railroad_tracks.html">15.2 Railroad tracks</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_03_switches.html">15.3 Switches</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../15_railroads/15_04_stations.html">15.4 Stations</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Annexes</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/enumerations/map_uml_enumerations.html">Annex A: Enumerations</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/map_uml_data_types.html">Annex B: Data types</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/terms/top_ter_dynamic_signals.html">Annex C: Terms for dynamic signals (normative)</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/smoothness_of_lanes/top_ter_smoothness_of_lanes.html">Annex D: Additional rules (normative)</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <a class="nav-link" href="../16_annexes/map_rules.html">Annex E: Checker rules (normative)</a>
+  </li>
+  <li class="nav-item" data-depth="3">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Annex F: Revision history</span>
+<ul class="nav-list">
+  <li class="nav-item" data-depth="4">
+    <a class="nav-link" href="../16_annexes/revision_history/ASAM_OpenDRIVE_revision_history_V1-8-0.html">F.1 Revision history ASAM OpenDRIVE 1.8.0</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../bibliography.html">Bibliography</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../loft/list_of_figures.html">List of figures</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="../loft/list_of_tables.html">List of tables</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../../../ASAM_OpenDRIVE_Junction_guideline/latest/junction-guidelines/index.html">Junction guideline</a>
+  </li>
+  <li class="nav-item" data-depth="1">
+    <a class="nav-link" href="../../../../ASAM_OpenDRIVE_Signal_reference/latest/signal-catalog/index.html">Signal reference</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </nav>
+</div>
+<div class="nav-panel-explore" data-panel="explore">
+  <div class="context">
+    <span class="title">ASAM OpenDRIVE</span>
+    <span class="version">v1.8.1</span>
+  </div>
+  <ul class="components">
+        <li class="component is-current">
+          <a class="title" href="../../../latest/specification/index.html">ASAM OpenDRIVE</a>
+          <ul class="versions">
+            <li class="version is-latest">
+              <a href="../../../latest/specification/index.html">v1.9.0-RC2</a>
+            </li>        
+            <li class="version is-current">
+              <a href="../index.html">v1.8.1</a>
+            </li>        
+            <li class="version">
+              <a href="../../../1.8.0/specification/index.html">1.8.0</a>
+            </li>        
+        </ul>
+      </li>
+        <li class="component">
+          <a class="title" href="../../../../ASAM_OpenDRIVE_Junction_guideline/latest/junction-guidelines/index.html">ASAM OpenDRIVE Junction guideline</a>
+          <ul class="versions">
+            <li class="version is-latest">
+              <a href="../../../../ASAM_OpenDRIVE_Junction_guideline/latest/junction-guidelines/index.html">1.0.0</a>
+            </li>        
+        </ul>
+      </li>
+        <li class="component">
+          <a class="title" href="../../../../ASAM_OpenDRIVE_Signal_reference/latest/signal-catalog/index.html">ASAM OpenDRIVE Signal reference</a>
+          <ul class="versions">
+            <li class="version is-latest">
+              <a href="../../../../ASAM_OpenDRIVE_Signal_reference/latest/signal-catalog/index.html">1.0.0</a>
+            </li>        
+        </ul>
+      </li>
+  </ul>
+</div>
+    </div>
+  </aside>
+</div>
+<main class="article">
+<div class="toolbar" role="navigation">
+<button class="nav-toggle"></button>
+  <a href="../../../latest/specification/index.html" class="home-link"></a>
+<nav class="breadcrumbs" aria-label="breadcrumbs">
+  <ul>
+    <li><a href="../index.html">ASAM OpenDRIVE</a></li>
+    <li><a href="../index.html">Specification</a></li>
+    <li>12 Junctions</li>
+    <li><a href="12_06_direct_junctions.html">12.6 Direct junctions</a></li>
+  </ul>
+</nav>
+<div class="page-versions">
+  <button class="version-menu-toggle" title="Show other versions of page">v1.8.1</button>
+  <div class="version-menu">
+    <a class="version" href="../../../latest/specification/12_junctions/12_06_direct_junctions.html">v1.9.0-RC2</a>
+    <a class="version is-current" href="12_06_direct_junctions.html">v1.8.1</a>
+    <a class="version" href="../../../1.8.0/specification/12_junctions/12_06_direct_junctions.html">1.8.0</a>
+  </div>
+</div>
+</div>
+  <div class="content">
+<aside class="toc sidebar" data-title="Contents" data-levels="2">
+  <div class="toc-menu"></div>
+</aside>
+<article class="doc" variant="wide">
+    <h1 class="page">12.6 Direct junctions</h1>
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p>Direct junctions are intended to model entries and exits without adding additional connecting roads.
+This approach reduces the number of roads required to model entries and exits in comparison with the common junction modeling approach in <a href="12_04_connecting_roads.html#top-3e9bb97e-f2ab-4751-906a-c25e9fb7ac4e" class="xref page"> Section 12.4, "Connecting roads"</a>.</p>
+</div>
+<div class="paragraph">
+<p><strong>Elements in UML model</strong></p>
+</div>
+<div class="paragraph">
+<p>For elements in the UML model see <a href="12_01_introduction.html#fig-8b7e2624-7c2f-4771-9e00-284dc2067532" class="xref page">Figure 82</a>.</p>
+</div>
+<div class="paragraph">
+<p><strong><code>&lt;junction type="direct"&gt;</code> element</strong></p>
+</div>
+<div class="paragraph">
+<p>In ASAM OpenDRIVE, direct junctions are represented by <code>&lt;junction&gt;</code> elements with the value <code>direct</code> in the @type attribute within the <code>&lt;junction&gt;</code> element.</p>
+</div>
+<div id="top-EAID_23FBBFBC_F067_4d1c_8602_856905727BF7" class="literalblock">
+<div class="content">
+<pre>UML class:  t_junction_direct
+XML tag:    &lt;junction type="direct"&gt; (Multiplicity: 0..*)
+Introduced: 1.7.0</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Direct junctions are intended to model entries and exits where drivable lanes may overlap to split or merge, but traffic does not cross.</p>
+</div>
+<table id="tab-EAID_23FBBFBC_F067_4d1c_8602_856905727BF7" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 66. Attributes of the &lt;junction type="direct"&gt; element</caption>
+<colgroup>
+<col style="width: 14.2857%;">
+<col style="width: 14.2857%;">
+<col style="width: 14.2857%;">
+<col style="width: 57.1429%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Name</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Use</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>id</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ID of the junction to which the road belongs, for example connecting roads, cross paths, and roads of a junction boundary. Use -1 for none.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Name of the junction. May be chosen freely.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>type</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/enumerations/map_uml_enumerations.html#top-EAID_40D9549F_DB59_4440_A889_A09659446ED6" class="xref page">e_junction_type</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Common junctions are of type "default". If the attribute is not specified, the junction type is "default". This attribute is mandatory for all other junction types.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong><code>&lt;connection&gt;</code> element</strong></p>
+</div>
+<div class="paragraph">
+<p>In ASAM OpenDRIVE, connections in direct junctions are represented by <code>&lt;connection&gt;</code> elements within the <code>&lt;junction&gt;</code> element.</p>
+</div>
+<div id="top-EAID_3BCD53D6_5C6D_4f1b_9CBE_1F832B68035C" class="literalblock">
+<div class="content">
+<pre>UML class: t_junction_connection_direct
+XML tag:   &lt;connection&gt; (Multiplicity: 1..*)</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Provides information about a single connection within a direct junction.</p>
+</div>
+<table id="tab-EAID_3BCD53D6_5C6D_4f1b_9CBE_1F832B68035C" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 67. Attributes of the &lt;connection&gt; element</caption>
+<colgroup>
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Name</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Use</th>
+<th class="tableblock halign-left valign-top">Introduced</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>contactPoint</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/enumerations/map_uml_enumerations.html#top-EAID_EF13C2F5_5229_46f8_983F_E8B6252DC5B7" class="xref page">e_contactPoint</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contact point on the @connectingRoad or @linkedRoad. Required for all junction types except virtual.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>id</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unique ID within the junction</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>incomingRoad</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ID of the incoming road. Required for all junction types except virtual.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>linkedRoad</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1.7.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ID of the directly linked road. Only to be used for junctions of @type="direct".</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p><strong><code>&lt;laneLink&gt;</code> element</strong></p>
+</div>
+<div class="paragraph">
+<p>In ASAM OpenDRIVE, lane links in direct junctions are represented by <code>&lt;laneLink&gt;</code> elements within the <code>&lt;connection&gt;</code> element.</p>
+</div>
+<div id="top-EAID_521D14A2_3AEB_4223_B1CB_4013672507CC" class="literalblock">
+<div class="content">
+<pre>UML class: t_junction_connection_laneLink
+XML tag:   &lt;laneLink&gt; (Multiplicity: 0..*)</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Provides information about the lanes that are linked between an incoming road and a connecting road.
+It is strongly recommended to provide this element.
+It is deprecated to omit the <code>&lt;laneLink&gt;</code> element.</p>
+</div>
+<table id="tab-EAID_521D14A2_3AEB_4223_B1CB_4013672507CC" class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 68. Attributes of the &lt;laneLink&gt; element</caption>
+<colgroup>
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 11.1111%;">
+<col style="width: 44.4445%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Name</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Use</th>
+<th class="tableblock halign-left valign-top">Unit</th>
+<th class="tableblock halign-left valign-top">Introduced</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>from</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">integer</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ID of the incoming lane</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>overlapZone</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../16_annexes/map_uml_data_types.html#top-EAID_712BF396_F6CE_4c9f_861D_D959D28F0E13" class="xref page">t_grZero</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">optional</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">m</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1.8.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Specifies the length of the area where traffic from both overlapping lanes shares the space. It is defined in s length relative to the position of the junction. Intended for direct junctions only. Default is 100.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>to</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">integer</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">required</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ID of the connection lane</p></td>
+</tr>
+</tbody>
+</table>
+<div id="Rules_Direct_junctions" class="paragraph">
+<p><strong>Rules</strong></p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="../16_annexes/map_rules.html#asam-net-xodr-1-8-0-junctions-direct-road-connectivity" class="xref page">asam.net:xodr:1.8.0:junctions.direct.road_connectivity</a>: Direct junctions shall connect one road on one side with multiple roads on the other side.</p>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="../16_annexes/map_rules.html#asam-net-xodr-1-8-0-junctions-direct-split-or-merge" class="xref page">asam.net:xodr:1.8.0:junctions.direct.split_or_merge</a>: Direct junctions shall only be used for splitting or merging roads without crossing traffic.</p>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="../16_annexes/map_rules.html#asam-net-xodr-1-7-0-junctions-direct-correct-type-linked-road-usage" class="xref page">asam.net:xodr:1.7.0:junctions.direct.correct_type_linked_road_usage</a>: The @linkedRoad attribute shall only be used for junctions with @type="direct".</p>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="../16_annexes/map_rules.html#asam-net-xodr-1-7-0-junctions-direct-connecting-road-attribute-usage" class="xref page">asam.net:xodr:1.7.0:junctions.direct.connecting_road_attribute_usage</a>: The @connectingRoad attribute shall not be used for junctions with @type="direct".</p>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="../16_annexes/map_rules.html#asam-net-xodr-1-7-0-junctions-direct-linked-lane-smoothness" class="xref page">asam.net:xodr:1.7.0:junctions.direct.linked_lane_smoothness</a>: The linked lanes shall fit smoothly as described for roads (see <a href="../10_roads/10_03_road_linkage.html#top-86fc414c-6211-4777-b40e-466d4551d23e" class="xref page"> Section 10.3, "Road linkage"</a>).</p>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="../16_annexes/map_rules.html#asam-net-xodr-1-7-0-junctions-direct-road-ramp-heading" class="xref page">asam.net:xodr:1.7.0:junctions.direct.road_ramp_heading</a>: The junction shall be placed where the headings of road, ramp, or slip lane are identical.</p>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="../16_annexes/map_rules.html#asam-net-xodr-1-8-0-junctions-direct-overlap-zone-exclusivity" class="xref page">asam.net:xodr:1.8.0:junctions.direct.overlap_zone_exclusivity</a>: Only one pair of <code>&lt;laneLink&gt;</code> elements shall have @overlapZone attributes to define the overlapping lanes.</p>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="../16_annexes/map_rules.html#asam-net-xodr-1-8-0-junctions-direct-overlap-zone-coverage" class="xref page">asam.net:xodr:1.8.0:junctions.direct.overlap_zone_coverage</a>: The value of the @overlapZone attribute shall cover at least the overlapping area, but may be larger.</p>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="../16_annexes/map_rules.html#asam-net-xodr-1-8-0-junctions-direct-flat-exits-entries" class="xref page">asam.net:xodr:1.8.0:junctions.direct.flat_exits_entries</a>: Currently only flat entries and exits can be modeled by overlapping direct junctions.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p><strong>Related topics</strong></p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="12_03_incoming_roads.html#top-c0d5f9a9-a73a-4bcc-9a8c-393f357a559c" class="xref page"> Section 12.3, "Incoming roads"</a></p>
+</li>
+<li>
+<p><a href="12_04_connecting_roads.html#top-3e9bb97e-f2ab-4751-906a-c25e9fb7ac4e" class="xref page"> Section 12.4, "Connecting roads"</a></p>
+</li>
+<li>
+<p><a href="../10_roads/10_03_road_linkage.html#top-86fc414c-6211-4777-b40e-466d4551d23e" class="xref page"> Section 10.3, "Road linkage"</a></p>
+</li>
+<li>
+<p><a href="../11_lanes/11_05_lane_link.html#top-26f830a9-2eba-4948-aac9-8015c5206efd" class="xref page"> Section 11.5, "Lane linkage"</a></p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_simple_direct_junction"><a class="anchor" href="#_simple_direct_junction"></a>12.6.1 Simple direct junction</h2>
+<div class="sectionbody">
+<div id="fig-4172ceb7-d8ed-48f1-8139-ed8120ac1515" class="imageblock">
+<div class="content">
+<img src="../_images/12_junctions/direct_junction_1.png" alt="img" width="1100">
+</div>
+<div class="title">Figure 86. Direct junction</div>
+</div>
+<div class="paragraph">
+<p><a href="#fig-4172ceb7-d8ed-48f1-8139-ed8120ac1515">Figure 86</a> shows a road connected to two linked roads.
+Road <code>1</code> is directly linked to roads <code>2</code> and <code>3</code>.</p>
+</div>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="paragraph">
+<p>The XML example shows the model that is displayed in <a href="#fig-4172ceb7-d8ed-48f1-8139-ed8120ac1515">Figure 86</a>.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;road name="" length="50" id="1" junction="-1"&gt;
+    &lt;link&gt;
+        &lt;successor elementType="junction" elementId="111"/&gt;
+    &lt;/link&gt;
+&lt;/road&gt;
+&lt;road name="" length="50" id="2" junction="-1"&gt;
+    &lt;link&gt;
+        &lt;predecessor elementType="junction" elementId="111" /&gt;
+    &lt;/link&gt;
+&lt;/road&gt;
+&lt;road name="" length="50" id="3" junction="-1"&gt;
+    &lt;link&gt;
+        &lt;predecessor elementType="junction" elementId="111" /&gt;
+    &lt;/link&gt;
+&lt;/road&gt;
+&lt;junction name="" type="direct" id="111"&gt;
+    &lt;connection id="0" incomingRoad="1" linkedRoad="3" contactPoint="start"&gt;
+        &lt;laneLink from="-4" to="-1"/&gt;
+    &lt;/connection&gt;
+    &lt;connection id="1" incomingRoad="1" linkedRoad="2" contactPoint="start"&gt;
+        &lt;laneLink from="1" to="1"/&gt;
+        &lt;laneLink from="-1" to="-1"/&gt;
+        &lt;laneLink from="-2" to="-2"/&gt;
+        &lt;laneLink from="-3" to="-3"/&gt;
+    &lt;/connection&gt;
+&lt;/junction&gt;</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_direct_junction_with_overlapping_lanes"><a class="anchor" href="#_direct_junction_with_overlapping_lanes"></a>12.6.2 Direct junction with overlapping lanes</h2>
+<div class="sectionbody">
+<div id="fig-b70fa351-1697-411e-a028-b300c25b5cf8" class="imageblock">
+<div class="content">
+<img src="../_images/12_junctions/direct_junction_2.png" alt="img" width="1100">
+</div>
+<div class="title">Figure 87. Direct junction with overlapping lanes</div>
+</div>
+<div class="paragraph">
+<p><a href="#fig-b70fa351-1697-411e-a028-b300c25b5cf8">Figure 87</a> shows one road connected to two following roads with overlapping lanes.
+Traffic from lane <code>-3</code> of road <code>1</code> may continue in lane <code>-3</code> of road <code>2</code> or change to lane <code>-1</code> of road <code>3</code>.
+Traffic from lane <code>-4</code> of road <code>1</code> changes to lane <code>-2</code> of road <code>3</code>.
+The @overlapZone attribute specifies at least the length of the area where the traffic of the two overlapping lanes shares the space.</p>
+</div>
+<div class="paragraph">
+<p><strong>XML example</strong></p>
+</div>
+<div class="paragraph">
+<p>The XML example shows the model that is displayed in <a href="#fig-b70fa351-1697-411e-a028-b300c25b5cf8">Figure 87</a>.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;road name="" length="50" id="1" junction="-1"&gt;
+    &lt;link&gt;
+        &lt;successor elementType="junction" elementId="111"/&gt;
+    &lt;/link&gt;
+&lt;/road&gt;
+&lt;road name="" length="50" id="2" junction="-1"&gt;
+    &lt;link&gt;
+        &lt;predecessor elementType="junction" elementId="111" /&gt;
+    &lt;/link&gt;
+&lt;/road&gt;
+&lt;road name="" length="50" id="3" junction="-1"&gt;
+    &lt;link&gt;
+        &lt;predecessor elementType="junction" elementId="111" /&gt;
+    &lt;/link&gt;
+&lt;/road&gt;
+&lt;junction name="" type="direct" id="111"&gt;
+    &lt;connection id="0" incomingRoad="1" linkedRoad="3" contactPoint="start"&gt;
+        &lt;laneLink from="-3" to="-1" overlapZone="41"/&gt;
+        &lt;laneLink from="-4" to="-2"/&gt;
+    &lt;/connection&gt;
+    &lt;connection id="1" incomingRoad="1" linkedRoad="2" contactPoint="start"&gt;
+        &lt;laneLink from="1" to="1"/&gt;
+        &lt;laneLink from="-1" to="-1"/&gt;
+        &lt;laneLink from="-2" to="-2"/&gt;
+        &lt;laneLink from="-3" to="-3" overlapZone="40"/&gt;
+    &lt;/connection&gt;
+&lt;/junction&gt;</code></pre>
+</div>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p><em>Determining which lanes overlap by reading the XML</em></p>
+</div>
+<div class="paragraph">
+<p>Entries (slip lanes):<br>
+Find <code>&lt;laneLink&gt;</code> elements with identical values of the @to attribute.
+The lanes of the two incoming roads overlap.</p>
+</div>
+<div class="paragraph">
+<p>Exits:<br>
+Find <code>&lt;laneLink&gt;</code> elements with identical values of the @from attribute.
+The lanes of the two linked roads overlap.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_unsolvable_cases_for_direct_junctions"><a class="anchor" href="#_unsolvable_cases_for_direct_junctions"></a>12.6.3 Unsolvable cases for direct junctions</h2>
+<div class="sectionbody">
+<div id="fig-24f9581b-5153-46c4-b3db-1712d4aa46d7" class="imageblock">
+<div class="content">
+<img src="../_images/12_junctions/direct_junction_3.png" alt="img" width="1100">
+</div>
+<div class="title">Figure 88. Junction with multiple overlapping lanes on two roads</div>
+</div>
+<div class="paragraph">
+<p><a href="#fig-24f9581b-5153-46c4-b3db-1712d4aa46d7">Figure 88</a> shows one road connected to two following roads with multiple overlapping lanes.
+Lane <code>-1</code> of road <code>3</code> overlaps lanes <code>-3</code> and <code>-4</code> of road <code>2</code>.
+Lane <code>-2</code> of road <code>3</code> overlaps lane <code>-4</code> of road <code>2</code>.
+Direct junctions cannot be used if multiple lanes overlap.
+In this case common junctions shall be used (see <a href="12_02_common_junctions.html#top-79fcd58e-0434-4188-a508-20effff8986e" class="xref page"> Section 12.2, "Common junctions"</a>).</p>
+</div>
+<div id="fig-d6f158a8-5cf7-43f9-8189-88e462f0d5eb" class="imageblock">
+<div class="content">
+<img src="../_images/12_junctions/direct_junction_4.png" alt="img" width="1100">
+</div>
+<div class="title">Figure 89. Junction with multiple overlapping lanes on multiple roads</div>
+</div>
+<div class="paragraph">
+<p><a href="#fig-d6f158a8-5cf7-43f9-8189-88e462f0d5eb">Figure 89</a> shows one road connected to three following roads with overlapping lanes.
+Lane <code>-1</code> of road <code>2</code> overlaps lane <code>-1</code> of road <code>3</code>.
+Lane <code>-1</code> of road <code>4</code> overlaps lane <code>-3</code> of road <code>3</code>.
+Direct junctions cannot be used if multiple lanes overlap.
+In this case common junctions shall be used (see <a href="12_02_common_junctions.html#top-79fcd58e-0434-4188-a508-20effff8986e" class="xref page"> Section 12.2, "Common junctions"</a>).</p>
+</div>
+<div id="fig-74b2fe27-8545-4030-a2d6-4e3206410b65" class="imageblock">
+<div class="content">
+<img src="../_images/12_junctions/direct_junction_5.png" alt="img" width="1100">
+</div>
+<div class="title">Figure 90. Junction with crossing traffic and multiple overlapping lanes on multiple roads</div>
+</div>
+<div class="paragraph">
+<p><a href="#fig-74b2fe27-8545-4030-a2d6-4e3206410b65">Figure 90</a> shows two roads connected to two following roads with crossing traffic.
+Traffic from lane <code>-3</code> of road <code>1</code> to lane <code>-1</code> of road <code>4</code> crosses traffic from lane <code>-1</code> of road <code>3</code> to lane <code>-3</code> of road <code>2</code>.
+Direct junctions cannot be used if traffic crosses.
+In addition to the crossing traffic this junction also has multiple overlapping lanes and more than one road on both sides.
+In this case common junctions shall be used (see <a href="12_02_common_junctions.html#top-79fcd58e-0434-4188-a508-20effff8986e" class="xref page"> Section 12.2, "Common junctions"</a>).</p>
+</div>
+</div>
+</div>
+<nav class="pagination">
+  <span class="prev"><a href="12_05_cross_paths.html">12.5 Cross paths</a></span>
+  <span class="next"><a href="12_07_virtual_junctions.html">12.7 Virtual junctions</a></span>
+</nav>
+</article>
+  </div>
+</main>
+</div>
+<script id="site-script" src="../../../../_/js/site.js" data-ui-root-path="../../../../_"></script>
+<script async src="../../../../_/js/vendor/highlight.js"></script>
+<script async src="../../../../_/js/vendor/highlightjs-line-numbers.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@docsearch/js@3"></script>
+        <script>
+            function createDocSearch() {
+                const filterInput = document.getElementById("data-facet-filter")
+                const facetFilters = filterInput && filterInput.checked ? [filterInput.getAttribute('data-facet-filter')] : []
+                const hitsPerPage = filterInput && filterInput.checked ? 100 : 1000
+                const maxResultsPerGroup = 8
+                const optionalFilters =  !filterInput || filterInput.checked ? [] : [`component:${filterInput.getAttribute('data-component')}<score=2>`,`version:${filterInput.getAttribute('data-version')}`]
+                const currentVersion = document.querySelector("span.version").innerHTML
+                docsearch({
+                container: '#docsearch',
+                    appId: 'H1VJQITG6C',
+                apiKey: '75a02201dd40dc09ae80f060056cfe79',
+                indexName: 'publications-pages-asam',
+                placeholder: 'Search the docs',
+                maxResultsPerGroup: maxResultsPerGroup,
+                searchParameters: {
+                    facetFilters: facetFilters,
+                    hitsPerPage: hitsPerPage,
+                    sumOrFiltersScores: true,
+                    optionalFilters: optionalFilters
+                }
+                })
+            }
+            createDocSearch()
+        </script>
+  </body>
+</html>
