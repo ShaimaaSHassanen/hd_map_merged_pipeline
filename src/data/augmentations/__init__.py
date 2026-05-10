@@ -9,8 +9,9 @@ Augmentations are applied at *training* time only via :class:`AugmentedDataset`.
 val / test datasets stay raw — augmentation is a regularizer for the training distribution,
 not a property of the data layer itself.
 
-Phase 1 ships BEV-only transforms. Aerial (voxel) and camera (image) augmentations are
-TODO under Phase 3 — see [src/data/README.md](../README.md)'s Roadmap Tasks.
+Today the package ships BEV-only transforms. Aerial (voxel) and camera (image)
+augmentations are TODO under Phase 1 — see [src/data/README.md](../README.md)'s Roadmap
+Tasks.
 """
 from data.augmentations.base import Augmenter, build_augmenters_from_config
 from data.augmentations.color_jitter import BEVColorJitter

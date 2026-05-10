@@ -76,7 +76,7 @@ def _flipped_element(el: MapElement, pose, axis: str) -> MapElement:
     """Return a copy of ``el`` whose UTM geometry is mirrored across the pose-centric VRF axis.
 
     For polylines / polygons, mirrors each vertex. Other geometries pass through unchanged
-    today (extend here when point-with-attributes / box geometries land — Phase 2).
+    today (extend here when point-with-attributes / box geometries land — Phase 3).
     """
     geom = el.geometry
     if isinstance(geom, Polyline3D):

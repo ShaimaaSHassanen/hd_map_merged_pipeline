@@ -56,7 +56,7 @@ Composed layout under `configs/`:
 | [configs/branches/ground.yaml](../../configs/branches/ground.yaml) / [aerial.yaml](../../configs/branches/aerial.yaml) | Branch arch (backbone variant, etc.) + `enabled_heads:` (list of `head:<element_type>:<class>` registry keys) |
 | [configs/heads/<head>.yaml](../../configs/heads/) | Per-head `loss_weight` + constructor `kwargs` (including the optional `kwargs.dn` block parsed into [`DNConfig`](dn_training.py) by `setup._instantiate_head`) |
 | [configs/datasets/<name>.yaml](../../configs/datasets/) | Intrinsic dataset properties; `split` set at runtime |
-| [configs/decoders/{polyline,polygon,point_attrs,lane_graph}.yaml](../../configs/decoders/) | Stubs — fill in with the Phase 2 vector-decoder geometry work |
+| [configs/decoders/{polyline,polygon,point_attrs,lane_graph}.yaml](../../configs/decoders/) | Stubs — fill in with the vector-decoder geometry work |
 
 `scripts/train.py` (and the per-branch `pretrain_*.py` scripts) delegate to `training.setup.build_trainer(branch_cfg_path, ...)`, which composes `training.yaml` + the chosen `branches/<branch>.yaml` + `datasets/3dhd.yaml` + each per-head config. `core.config.load_config(path)` resolves transitive `includes:` blocks via `OmegaConf.merge` (see [core/README.md](../core/README.md)). `TrainerConfig.from_dict(training_cfg, max_iters_override=, dry_run_override=, loss_weights=, phase_override=, run_name_override=, resume_from_override=)` is the canonical builder; it folds in the assembled per-head loss weights and CLI overrides (including the run-organization flags from `--phase` / `--run-name` / `--resume-from`).
 
@@ -267,13 +267,13 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 | **MAE pre-training (ground)** — masked-patch reconstruction on unlabeled BEV crops. Discard decoder; keep encoder weights. Lands once the `forward_features` contract is stable. | ⬜ | MAE training produces an encoder checkpoint; loaded in supervised phase improves downstream F1 vs from-scratch baseline | `branches/ground/README.md` |
 | **Weakly-supervised pre-training (ground)** — train on noisy single-trajectory labels with label-noise-tolerant losses. Drops between MAE and supervised phases. | ⬜ | Phase produces a checkpoint that outperforms the from-scratch baseline by ≥ 1 F1 point on at least one class | `branches/ground/README.md` |
 
-### Phase 3 — Aerial-branch knowledge-distillation schedule
+### Phase 1 — Aerial-branch knowledge-distillation schedule
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Aerial branch knowledge-distillation phase** — teacher pass on aerial backbone produces `S_h` / `S_l` confidence sets; refined GT supervises a student model. THMA Eqs. 2-4. | ⬜ | Distillation phase produces a checkpoint whose val F1 ≥ teacher's on at least one element type | `branches/aerial/README.md` Phase 3 |
+| **Aerial branch knowledge-distillation phase** — teacher pass on aerial backbone produces `S_h` / `S_l` confidence sets; refined GT supervises a student model. THMA Eqs. 2-4. | ⬜ | Distillation phase produces a checkpoint whose val F1 ≥ teacher's on at least one element type | `branches/aerial/README.md` Phase 1 |
 
-### Phase 3 — Modality dropout (folded into the aerial + camera branch landing)
+### Phase 1 — Modality dropout (folded into the aerial + camera branch landing)
 
 **Recommended approach** (decided in roadmap discussion):
 - **Inference**: auto from `Sample.modalities_present`. No config knob; running a branch on absent input is nonsensical.
@@ -284,10 +284,10 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **`Sample.modalities_present: set[str]`** — populated by each dataset adapter. 3DHD: `{"ground", "aerial"}`. Production: `{"ground", "aerial", "camera"}`. | ⬜ | `data.sample` updated; existing tests pass; new test verifies the field is populated correctly per dataset | `data/README.md` Phase 3 |
-| **Trainer skips absent branches** — `compute_batch_losses` only invokes `branch.forward_features_batch(...)` for branches in `modalities_present`. | ⬜ | Mixed-batch test: 1 sample without camera + 1 sample with camera → forward succeeds; per-batch gradient flows only through present-modality branches | `branches/<all>/README.md` Phase 3 |
+| **`Sample.modalities_present: set[str]`** — populated by each dataset adapter. 3DHD: `{"ground", "aerial"}`. Production: `{"ground", "aerial", "camera"}`. | ⬜ | `data.sample` updated; existing tests pass; new test verifies the field is populated correctly per dataset | `data/README.md` Phase 1 |
+| **Trainer skips absent branches** — `compute_batch_losses` only invokes `branch.forward_features_batch(...)` for branches in `modalities_present`. | ⬜ | Mixed-batch test: 1 sample without camera + 1 sample with camera → forward succeeds; per-batch gradient flows only through present-modality branches | `branches/<all>/README.md` Phase 1 |
 | **Config dropout for ablation** — `training.dropout_p: {camera: 0.3}` randomly drops camera in 30% of training batches even when present. Inference path ignores this knob. | ⬜ | `dropout_p=1.0` reproduces auto-from-data behavior; `dropout_p=0.0` always uses the modality | None |
-| **Cross-attention masking in fusion** — when a branch is dropped, its features are zero-length; the attention mask handles this gracefully (queries attend to remaining branches). | ⬜ | Forward with absent camera → camera-attending queries still produce sensible (degraded) outputs | `fusion/README.md` Phase 3 |
+| **Cross-attention masking in fusion** — when a branch is dropped, its features are zero-length; the attention mask handles this gracefully (queries attend to remaining branches). | ⬜ | Forward with absent camera → camera-attending queries still produce sensible (degraded) outputs | `fusion/README.md` Phase 1 |
 
 ## What's wired today
 
@@ -309,5 +309,5 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 - TensorBoard: `__init__` builds a `SummaryWriter` rooted at `self.tb_dir` (i.e. `<run_dir>/tb/`) and prints `[tensorboard] writing to <path>`. `_log_train_step()` writes per-step `train/loss/total`, `train/loss/<head>`, and `train/lr`; stdout cadence stays gated by `log_every_n_steps`. Validation metrics forward to TensorBoard once per validation pass under either `val/*` or `val_subset/*`.
 - `BranchTrainer.validate()` accepts `subset_size: int | None` and uses `metrics.compute_per_sample_metrics()` (the helper that combines per-class + topology-edge matching with the `topology_<relation_type>` namespacing) so `evaluate.py` and the trainer's val loop share the exact same logic. Returns per-head val loss + per-`kind` precision/recall/F1 + per-`relation_type` topology edge metrics.
 - MAE / weakly-supervised pre-training inner loops still raise `NotImplementedError` (Phase 1 tasks — slot in once the `forward_features` contract is stable).
-- Aerial branch `compute_loss` is `NotImplementedError` (Phase 3 task).
-- Per-class fine-tuner (`HeadFineTuner`) skeleton exists in `head_finetuner.py`; full implementation is Phase 5.
+- Aerial branch `compute_loss` is `NotImplementedError` (Phase 1 task).
+- Per-class fine-tuner (`HeadFineTuner`) skeleton exists in `head_finetuner.py`; the architectural per-head fine-tune seam lands in Phase 3 (alongside the encoder / head / decoder split); the operational active-learning loop on top of it is Phase 5.

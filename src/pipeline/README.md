@@ -69,7 +69,7 @@ heads:
   - head:marking_polygon
   - head:road_topology
   # Aerial-only heads (traffic_sign / pole / construction) are added here
-  # once their QueryHead-based equivalents land in Phase 3.
+  # once their QueryHead-based equivalents land in Phase 1.
 
 exporters: [lanelet2, nds]
 
@@ -104,7 +104,7 @@ skip_branch_inference: false  # set true to bypass branch inference (smoke runs 
 
 ## What's left
 
-The aerial branch's `forward_features` still raises `NotImplementedError` — it gets logged + skipped today; once it lands, sign / pole / construction heads (currently `NotImplementedError` skeletons under `branches/aerial/heads/` until Phase 3 migrates them to `QueryHead`s in `src/heads/`) will register under the top-level `heads:` list and receive `features_per_branch["aerial"]`.
+The aerial branch's `forward_features` still raises `NotImplementedError` — it gets logged + skipped today; once it lands, sign / pole / construction heads (currently `NotImplementedError` skeletons under `branches/aerial/heads/` until Phase 1 migrates them to `QueryHead`s in `src/heads/`) will register under the top-level `heads:` list and receive `features_per_branch["aerial"]`.
 
 ## Visualizing inference outputs
 
@@ -118,7 +118,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
 ### Phase 1 — Query-based fusion integration
 
-Phase 1 replaces the per-branch `branch.forward(sample) -> list[MapElement]` contract with `branch.forward_features(sample) -> Tensor`, then runs cross-modal `QueryHead`s against those features through the multi-layer transformer decoder in [fusion.decoder_layer](../fusion/decoder_layer.py). The runner drives this new flow. At Phase 1, only ground exists; aerial and camera branches plug in under Phase 3 without runner-level changes.
+Phase 1 replaces the per-branch `branch.forward(sample) -> list[MapElement]` contract with `branch.forward_features(sample) -> Tensor`, then runs cross-modal `QueryHead`s against those features through the multi-layer transformer decoder in [fusion.decoder_layer](../fusion/decoder_layer.py). The runner drives this new flow. At Phase 1, only ground exists; aerial and camera branches plug in within the same phase without runner-level changes.
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
@@ -126,25 +126,25 @@ Phase 1 replaces the per-branch `branch.forward(sample) -> list[MapElement]` con
 | **`pipeline.yaml > heads` top-level section** — heads live as a top-level list of registry keys (`heads: [head:<element_type>[:<class>], ...]`); each head's `attend_to` is set in code. Branch config keeps backbone params only. | ✅ | `build_runner_from_config` reads `cfg["heads"]` and instantiates each via `registry.get_head`. | `branches/README.md` Phase 1 |
 | **`fusion.build_descriptor_from_queries(*head_outputs)` is the descriptor builder** — under query fusion the runner concatenates each head's emitted `MapElement` list directly. Spatial dedup stays as a final guard. | ✅ | `pipeline/runner.py` imports `fusion.build_descriptor_from_queries`; smoke tests pass. | `fusion/README.md` Phase 1 |
 
-### Phase 4 — Production data ingestion + transfer eval
+### Phase 2 — Corniche pilot — production data ingestion + baseline export
 
-Phase 4 takes the model trained on 3DHD and runs it on production data without re-training. Goal: catch domain-gap failures before fine-tuning starts, so Phase 5 has a documented baseline to beat.
-
-| Task | Status | Acceptance | Cross-folder deps |
-|---|---|---|---|
-| **Production sample drives the runner end-to-end** — `pipeline.yaml > dataset.name: production` works with all wired branches/heads. Camera frames flow through; absent modalities are skipped via `Sample.has_modality`. | ⬜ | `python scripts/run_inference.py --config configs/pipeline_production.yaml` produces non-empty `<out_dir>/export/lanelet2.osm` from at least one production scene | `data/README.md` Phase 4, `loaders/README.md` Phase 4, `branches/camera/README.md` Phase 3 |
-| **`configs/pipeline_production.yaml`** — sibling of the 3DHD config with `dataset.name: production`, `dataset.crs: EPSG:32639`, production-tuned confidence thresholds, all branches enabled. | ⬜ | Config loads via `OmegaConf`; runner constructs from it without errors | `data/README.md` Phase 4 |
-| **Transfer-eval script** — `scripts/eval_transfer.py` runs inference on a held-out production set with no GT and produces: (1) per-element-type detection counts, (2) confidence histograms, (3) review-queue rate, (4) qualitative export samples for spot-check. No metrics requiring GT. | ⬜ | Script runs on ≥10 production scenes; report written to `outputs/transfer_eval/<timestamp>/report.md` with histograms + 5 sampled `.osm` exports | `confidence/README.md`, `review/README.md` |
-| **Failure-mode catalogue** — `docs/baselines/phase_4.md` documents what the 3DHD-trained model gets wrong on production data: per-element-type recall drops (eyeballed against handful of GT-labeled samples), systematic geometry shifts, classes that disappear entirely. This is the input to Phase 5's fine-tuning priorities. | ⬜ | Doc exists with at least one observation per element type; informs Phase 5 acceptance criteria | `training/README.md` Phase 5 |
-
-### Phase 5 — Production fine-tuning loop
-
-Phase 5 closes the human-review → fine-tune loop on production data. The runner gains no new responsibilities — it's the orchestrator that the trainer + review tool call into.
+Phase 2 takes the model trained on 3DHD and runs it on the Corniche road end-to-end. Goal: ship a usable Lanelet2 HD map for Corniche with whatever architecture is currently working — no fine-tuning, no architecture refactor (those are Phase 3). Catch domain-gap failures so Phase 3's Qatar-specific labelling effort has a documented baseline to beat.
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Runner accepts a per-class checkpoint override** — `pipeline.yaml > heads[].class_overrides: {arrow_left: path/to/finetuned.pt}` lets a fine-tuned class swap in without re-running the whole training pipeline. | ⬜ | After fine-tuning `arrow_left` weights, dropping the path into the config swaps them at runner startup; other classes' weights unchanged | `review/README.md` Phase 5, `training/README.md` Phase 5 |
-| **End-to-end fine-tune verification** — script that takes a labeled-review batch, runs `HeadFineTuner`, swaps weights via `class_overrides`, re-runs inference on the same scenes, reports before/after recall on the targeted class. | ⬜ | Demonstrated improvement of ≥5pp recall on at least one fine-tuned class on a held-out production set | `review/README.md` Phase 5, `training/README.md` Phase 5 |
+| **Production sample drives the runner end-to-end** — `pipeline.yaml > dataset.name: production` works with all wired branches/heads. Camera frames flow through; absent modalities are skipped via `Sample.has_modality`. | ⬜ | `python scripts/run_inference.py --config configs/pipeline_production.yaml` produces non-empty `<out_dir>/export/lanelet2.osm` from at least one Corniche scene | `data/README.md` Phase 2, `loaders/README.md` Phase 2, `branches/camera/README.md` Phase 1 |
+| **`configs/pipeline_production.yaml`** — sibling of the 3DHD config with `dataset.name: production`, `dataset.crs: EPSG:32639`, production-tuned confidence thresholds, all branches enabled. | ⬜ | Config loads via `OmegaConf`; runner constructs from it without errors | `data/README.md` Phase 2 |
+| **Transfer-eval script** — `scripts/eval_transfer.py` runs inference on a held-out Corniche set with no GT and produces: (1) per-element-type detection counts, (2) confidence histograms, (3) review-queue rate, (4) qualitative export samples for spot-check. No metrics requiring GT. | ⬜ | Script runs on ≥10 Corniche scenes; report written to `outputs/transfer_eval/<timestamp>/report.md` with histograms + 5 sampled `.osm` exports | `confidence/README.md`, `review/README.md` |
+| **Failure-mode catalogue** — `docs/baselines/phase_2.md` documents what the 3DHD-trained model gets wrong on Corniche data: per-element-type recall drops (eyeballed against handful of GT-labeled samples), systematic geometry shifts, classes that disappear entirely. This is the input to Phase 3's Qatar-labelling priorities. | ⬜ | Doc exists with at least one observation per element type; informs Phase 3 acceptance criteria | `training/README.md` Phase 3 |
+
+### Phase 5 — Production fine-tuning loop (active-learning operational maturity)
+
+Phase 5 closes the human-review → fine-tune loop on production data, on top of Phase 4's active-learning foundation. The runner gains no new responsibilities — it's the orchestrator that the trainer + review tool call into.
+
+| Task | Status | Acceptance | Cross-folder deps |
+|---|---|---|---|
+| **Runner accepts a per-class checkpoint override** — `pipeline.yaml > heads[].class_overrides: {arrow_left: path/to/finetuned.pt}` lets a fine-tuned class swap in without re-running the whole training pipeline. | ⬜ | After fine-tuning `arrow_left` weights, dropping the path into the config swaps them at runner startup; other classes' weights unchanged | `review/README.md` Phase 5, `training/README.md` Phase 3 |
+| **End-to-end fine-tune verification** — script that takes a labeled-review batch, runs `HeadFineTuner`, swaps weights via `class_overrides`, re-runs inference on the same scenes, reports before/after recall on the targeted class. | ⬜ | Demonstrated improvement of ≥5pp recall on at least one fine-tuned class on a held-out production set | `review/README.md` Phase 5, `training/README.md` Phase 3 |
 
 ### Phase 7 — Change-detection stage
 
@@ -153,7 +153,7 @@ Phase 7 inserts a change-detection stage between confidence routing (high-conf b
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
 | **Per-tile aggregation** — predictions arrive per-`Sample`, but change detection is tile-scoped. Group predictions by tile bbox before calling the diff. | ⬜ | New `runner._group_predictions_by_tile(elements)` returns `dict[tile_id, list[MapElement]]`; integration test on multi-sample tile produces a single change-detection invocation per tile. | `change_detection/README.md` Phase 7 |
-| **Runner stage hook** — call `change_detection.detect_changes(per_tile_predictions, cfg)` between high-conf split and `exporter.export(...)`. When `change_detection.existing_map_path` is `null`, the call short-circuits (every element tagged `NEW`). | ⬜ | New `pipeline.yaml > change_detection` block recognised; smoke test with `existing_map_path: null` produces output identical to Phase 6; smoke test with a synthetic existing map produces tagged elements. | `change_detection/README.md` Phase 7, `confidence/README.md` |
+| **Runner stage hook** — call `change_detection.detect_changes(per_tile_predictions, cfg)` between high-conf split and `exporter.export(...)`. When `change_detection.existing_map_path` is `null`, the call short-circuits (every element tagged `NEW`). | ⬜ | New `pipeline.yaml > change_detection` block recognised; smoke test with `existing_map_path: null` produces output identical to the pre-change-detection runner; smoke test with a synthetic existing map produces tagged elements. | `change_detection/README.md` Phase 7, `confidence/README.md` |
 | **Incremental-export wiring** — when any exporter has `incremental: true`, runner asserts `change_detection.existing_map_path` is non-null, then dispatches to the exporter's incremental path. | ⬜ | Mismatched config raises a clear error at startup; matched config produces a Lanelet2 patch + NDS override JSON in `<out_dir>/export/`. | `export/README.md` Phase 7 |
 | **Per-tile output paths** — incremental output is one patch file per tile (full-tile mode keeps the existing single-file-per-exporter convention). | ⬜ | `<out_dir>/export/lanelet2/<tile_id>.patch.osm` written per tile in incremental mode. | `export/README.md` Phase 7 |
 | **Removal-candidate routing** — when `change_detection.allow_removals: false` and an element is classified `REMOVED`, runner appends it to the review queue with `kind=removal_candidate` instead of forwarding to the exporter. | ⬜ | Synthetic existing element with no prediction match → review-queue JSONL row with `kind=removal_candidate` and the existing geometry preserved; no delete in the export patch. | `review/README.md`, `change_detection/README.md` Phase 7 |

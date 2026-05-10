@@ -4,7 +4,7 @@
 
 The pipeline can either **construct** a brand-new HD map tile from scratch, or **update** an existing tile by emitting only the deltas. This module owns the diff: given high-confidence predictions for a tile and an optional existing-map reference, classify every element as `NEW` / `MODIFIED` / `UNCHANGED` / `REMOVED` and tag it for the exporters.
 
-When no existing map is supplied, every prediction is `NEW` and the stage is a pass-through — the runner's behaviour collapses to Phase 6's full-tile output.
+When no existing map is supplied, every prediction is `NEW` and the stage is a pass-through — the runner's behaviour collapses to the pre-change-detection full-tile output.
 
 ## Pipeline placement
 
@@ -112,5 +112,5 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 | **Pipeline runner stage** — between confidence-high-conf branch and exporters; tile-aware aggregation (per-sample predictions → per-tile element list before diffing). | ⬜ | New `runner.run_change_detection_stage(elements, cfg)` exists; integration test runs full inference → change-detection → Lanelet2 patch on synthetic data. | `pipeline/README.md` Phase 7 |
 | **Lanelet2 incremental output** — `<modify>` / `<delete>` / `<create>` actions on existing OSM IDs in JOSM patch format. | ⬜ | Patch applied to the original `.osm` in JOSM produces the predicted state byte-identical (modulo whitespace). | `export/README.md` Phase 7 |
 | **NDS incremental output** — shard-level replace/delete/append per layer. | ⬜ | Bundle override JSON applied via the placeholder loader produces the predicted shard set. | `export/README.md` Phase 7 |
-| **OpenDRIVE fallback** — incremental request emits WARN, falls back to full-tile output. | ⬜ | `incremental: true` + `opendrive` exporter logs a single WARN and emits a complete `.xodr`. | `export/README.md` Phase 6 (must land first) |
+| **OpenDRIVE fallback** — incremental request emits WARN, falls back to full-tile output. | ⬜ | `incremental: true` + `opendrive` exporter logs a single WARN and emits a complete `.xodr`. | `export/README.md` Phase 6 (OpenDRIVE exporter must land first) |
 | **End-to-end integration test** — synthetic existing map + synthetic predictions covering all 4 statuses → Lanelet2 patch reflects each category. | ⬜ | `tests/change_detection/test_end_to_end.py` green. | None |

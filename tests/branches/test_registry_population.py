@@ -19,7 +19,7 @@ def test_all_branches_and_heads_registered():
         "head:marking_line",
         "head:marking_polygon",
         "head:road_topology",
-        # Aerial-branch heads (still under ``src/branches/aerial/heads/``; Phase 4 will
+        # Aerial-branch heads (still under ``src/branches/aerial/heads/``; Phase 1 will
         # migrate them to the ``head:<element_type>`` form).
         "aerial_3d:traffic_sign",
         "aerial_3d:pole",

@@ -1,9 +1,9 @@
-"""``fusion.build_descriptor_from_queries`` — replaces ``build_unified_descriptor``.
+"""``fusion.build_descriptor_from_queries`` — concatenate per-head ``MapElement`` lists into
+a single :class:`UnifiedDescriptor`.
 
-Phase 1 implementation: concatenate ``MapElement`` lists from every head's output into
-a single :class:`UnifiedDescriptor`. The rename signals the shift from per-branch
-concatenation toward query-based decoding (Phase 4 swaps the body for an attention-pooled
-query-token decoder); the input/output shape is unchanged in Phase 1.
+Today's body is a plain concatenation; the function name signals the design seam where
+an attention-pooled query-token decoder will swap in once cross-modal heads need richer
+fusion than per-head dedup. Until then the input / output shape is the contract.
 """
 from __future__ import annotations
 

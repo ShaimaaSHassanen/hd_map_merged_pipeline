@@ -58,14 +58,16 @@ This section tracks task-level work that lands in `review/`. See the [root READM
 
 Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
-### Phase 4 — Production samples produce review-queue elements
+### Phase 2 — Production samples produce review-queue elements
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Verify `ConfidenceRouter.route()` works on production samples** — production has no GT, but the router doesn't need GT; it only thresholds on confidence. | ⬜ | Production fixture run end-to-end → `outputs/<run>/review/queue.jsonl` populated with low-confidence elements | `pipeline/README.md` Phase 4 |
+| **Verify `ConfidenceRouter.route()` works on production samples** — production has no GT, but the router doesn't need GT; it only thresholds on confidence. | ⬜ | Production fixture run end-to-end → `outputs/<run>/review/queue.jsonl` populated with low-confidence elements | `pipeline/README.md` Phase 2 |
 | **Pre-tuned thresholds for production** — production-data confidence distributions may differ from 3DHD's. Configure per-class thresholds with separate keys for production deployment. | ⬜ | `configs/pipeline.yaml` documents how per-deployment threshold overrides work | `confidence/README.md` |
 
-### Phase 5 — Production fine-tuning loop
+### Phase 5 — Production fine-tuning loop (active-learning operational maturity)
+
+Builds on Phase 4's active-learning foundation (review queue → label ingest → per-head fine-tune trigger wiring) and the Phase 3 architectural per-head fine-tune seam. This phase closes the loop and proves it operationally.
 
 **Open question** (decided in roadmap): production data has no validation labels. Two paths:
 

@@ -3,7 +3,7 @@
 Applies multiplicative brightness + contrast noise to the BEV's ``uint8`` channels. The
 3DHD BEV is ``(intensity, max_z, min_z)`` in PNG channels — these are LiDAR-derived
 features, not RGB camera pixels, so saturation / hue jitter doesn't apply (left to the
-camera-modality augmenter when Phase 3 lands).
+camera-modality augmenter when Phase 1 lands).
 
 GT geometry is unaffected — only BEV pixel values change.
 """

@@ -10,11 +10,12 @@ PR-4 also added tiered validation (subset-val every N steps, full-val every N ep
 iter-based termination (``max_iters`` is the primary stop; ``epochs`` defaults to a high
 sentinel so it rarely fires first).
 
-PR-5 made the supervised loss path feature-centric: ``compute_batch_losses`` runs each
-branch's ``forward_features_batch`` once, builds a ``features_per_branch: dict[str, Tensor]``
-keyed by branch modality, and dispatches each top-level head's
-``compute_loss(features_per_branch, samples)``. Phase 1 has one branch and every head's
-``attend_to == ["ground"]``; the dict shape is the multi-modal contract Phase 3 will fill in.
+The supervised loss path is feature-centric: ``compute_batch_losses`` runs each branch's
+``forward_features_batch`` once, builds a ``features_per_branch: dict[str, Tensor]`` keyed
+by branch modality, and dispatches each top-level head's
+``compute_loss(features_per_branch, samples)``. With only the ground branch wired today
+every head's ``attend_to == ["ground"]``; the dict shape is the multi-modal contract that
+the aerial / camera branches plug into without changing the trainer.
 
 Subclasses (``GroundTrainer``, ``AerialTrainer``) override ``run_phase`` hooks. ``--dry-run``
 short-circuits before the model forward so the surrounding plumbing (DataLoader, optimizer,
@@ -116,8 +117,9 @@ def iter_trainable_components(
     pairs, this iterator yields one component per subcomponent under the slash-pathed name
     ``<head_name>/<sub_name>`` instead of the bundled head module. The per-class classifier
     heads use this so each ``stop_line`` / ``solid`` / ``dashed`` weight set lands in its own
-    ``heads/marking_line_classifier/<class>.pt`` file — Phase 5's active-learning loop can
-    ship a single-class delta without touching the others.
+    ``heads/marking_line_classifier/<class>.pt`` file — the active-learning loop (Phase 5,
+    on top of Phase 3's per-head fine-tune seam) can ship a single-class delta without
+    touching the others.
     """
     yield from branch.named_components()
     for category, modules in top_level_components.items():

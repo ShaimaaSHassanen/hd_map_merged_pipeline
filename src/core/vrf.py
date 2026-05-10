@@ -10,7 +10,7 @@ Used by:
 
 - Per-element ground-truth extractors (UTM GT → VRF target).
 - Query-based detection heads' inference path (VRF prediction → UTM ``MapElement``).
-- Phase 3 aerial / camera modality target extractors and inference paths.
+- Aerial / camera modality target extractors and inference paths once those branches land.
 """
 from __future__ import annotations
 

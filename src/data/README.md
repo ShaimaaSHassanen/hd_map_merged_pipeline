@@ -89,7 +89,7 @@ Built-in adapters assume `BinTileSpec.crs == config.crs` — no in-pipeline proj
 
 ## Augmentations
 
-[augmentations/](augmentations/) is a separate sub-package — the `Augmenter` ABC + reference transforms applied at *training* time only via [`AugmentedDataset`](augmented_dataset.py). Distinct from `transforms/`, which runs unconditionally inside the dataset adapter. See [augmentations/README.md](augmentations/README.md) for the contract and the GT-aware flip details. The `bev:` block in [configs/training.yaml](../../configs/training.yaml) drives the train-time augmenter chain; aerial / camera blocks are TODO under Phase 3 (Roadmap Tasks below).
+[augmentations/](augmentations/) is a separate sub-package — the `Augmenter` ABC + reference transforms applied at *training* time only via [`AugmentedDataset`](augmented_dataset.py). Distinct from `transforms/`, which runs unconditionally inside the dataset adapter. See [augmentations/README.md](augmentations/README.md) for the contract and the GT-aware flip details. The `bev:` block in [configs/training.yaml](../../configs/training.yaml) drives the train-time augmenter chain; aerial / camera blocks are TODO under Phase 1 (Roadmap Tasks below).
 
 ## Plugging in your own data
 
@@ -116,32 +116,32 @@ This section tracks task-level work that lands in `data/`. See the [root README 
 
 Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
-### Phase 4 — `Sample.bev_image` channel growth
+### Phase 3 — `Sample.bev_image` channel growth (backbone-experiments thread)
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **`Sample.bev_image` shape: `(H, W, C)`** — currently hard-coded to `(1024, 1024, 3)` in the docstring/contract. Update to "(H, W, C) where C is config-driven (3 by default, 7 with extended channels)." | ⬜ | Field annotation updated; tests assert `bev_image.shape[2]` matches `config.bev_channels` rather than hardcoding 3 | `loaders/README.md` Phase 4 (channel sources), `branches/ground/README.md` Phase 4 (backbone consumes them) |
+| **`Sample.bev_image` shape: `(H, W, C)`** — currently hard-coded to `(1024, 1024, 3)` in the docstring/contract. Update to "(H, W, C) where C is config-driven (3 by default, 7 with extended channels)." | ⬜ | Field annotation updated; tests assert `bev_image.shape[2]` matches `config.bev_channels` rather than hardcoding 3 | `loaders/README.md` Phase 3 (channel sources), `branches/ground/README.md` Phase 3 (backbone consumes them) |
 | **`bev_to_tensor` in `collate.py`** — works for arbitrary channel count today (uses `permute(2, 0, 1)`), but add a test verifying 7-channel collation matches single-sample `bev_to_tensor` exactly. | ⬜ | New test `tests/data/test_collate_multichannel.py` covers 3-channel and 7-channel paths | None |
 
-### Phase 3 — Camera frames on Sample
+### Phase 1 — Camera frames on Sample
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **`Sample.camera_frames: list[CameraFrame] \| None`** — `None` for 3DHD; populated for production. Each `CameraFrame` carries `image: np.ndarray (H, W, 3)`, `intrinsics: np.ndarray (3, 3)`, `extrinsics: np.ndarray (4, 4)`, `camera_id: str`. | ⬜ | Field added to `Sample`; existing tests pass; new test verifies `camera_frames=None` is the default for 3DHD samples | `branches/camera/README.md` Phase 3, `loaders/README.md` Phase 4 |
-| **Production dataset adapter populates `camera_frames`** — `ProductionDataset.__getitem__` reads camera frames via `loaders.camera_frame_loader`. | ⬜ | Production fixture sample has `camera_frames` populated with N entries (one per camera); 3DHD samples still have `camera_frames=None` | `loaders/README.md` Phase 4 |
-| **Aerial-modality augmentation** — extend `data/augmentations/` with voxel-space transforms (random rotation about z, voxel dropout, point-feature noise) and add an `aerial:` block under `configs/training.yaml > augmentation`. The factory in `data/augmentations/base.py` already supports per-modality lists; only new `Augmenter` subclasses + a config block are needed. The current augmentation pipeline ships BEV-only; this task fills the aerial gap once `AerialBranch.forward_features` lands. | ⬜ | New `Augmenter` subclasses under `data/augmentations/aerial_*.py`; `tests/data/augmentations/test_aerial_*.py` cover GT-aware behavior; `configs/training.yaml` gains an `aerial:` block alongside `bev:` | `branches/aerial/README.md` Phase 3 |
-| **Camera-modality augmentation** — extend `data/augmentations/` with 2D image transforms (color jitter beyond BEV's, blur, photometric distortion, random horizontal flip — but only after the camera intrinsics / extrinsics are mirrored too, otherwise back-projection breaks). Add a `camera:` block under `configs/training.yaml > augmentation`. | ⬜ | New `Augmenter` subclasses under `data/augmentations/camera_*.py`; tests cover the GT-alignment-via-extrinsics-flip invariant; YAML gains a `camera:` block | `branches/camera/README.md` Phase 3 |
+| **`Sample.camera_frames: list[CameraFrame] \| None`** — `None` for 3DHD; populated for production. Each `CameraFrame` carries `image: np.ndarray (H, W, 3)`, `intrinsics: np.ndarray (3, 3)`, `extrinsics: np.ndarray (4, 4)`, `camera_id: str`. | ⬜ | Field added to `Sample`; existing tests pass; new test verifies `camera_frames=None` is the default for 3DHD samples | `branches/camera/README.md` Phase 1, `loaders/README.md` Phase 2 |
+| **Production dataset adapter populates `camera_frames`** — `ProductionDataset.__getitem__` reads camera frames via `loaders.camera_frame_loader`. | ⬜ | Production fixture sample has `camera_frames` populated with N entries (one per camera); 3DHD samples still have `camera_frames=None` | `loaders/README.md` Phase 2 |
+| **Aerial-modality augmentation** — extend `data/augmentations/` with voxel-space transforms (random rotation about z, voxel dropout, point-feature noise) and add an `aerial:` block under `configs/training.yaml > augmentation`. The factory in `data/augmentations/base.py` already supports per-modality lists; only new `Augmenter` subclasses + a config block are needed. The current augmentation pipeline ships BEV-only; this task fills the aerial gap once `AerialBranch.forward_features` lands. | ⬜ | New `Augmenter` subclasses under `data/augmentations/aerial_*.py`; `tests/data/augmentations/test_aerial_*.py` cover GT-aware behavior; `configs/training.yaml` gains an `aerial:` block alongside `bev:` | `branches/aerial/README.md` Phase 1 |
+| **Camera-modality augmentation** — extend `data/augmentations/` with 2D image transforms (color jitter beyond BEV's, blur, photometric distortion, random horizontal flip — but only after the camera intrinsics / extrinsics are mirrored too, otherwise back-projection breaks). Add a `camera:` block under `configs/training.yaml > augmentation`. | ⬜ | New `Augmenter` subclasses under `data/augmentations/camera_*.py`; tests cover the GT-alignment-via-extrinsics-flip invariant; YAML gains a `camera:` block | `branches/camera/README.md` Phase 1 |
 
-### Phase 3 — Modality-presence signaling
+### Phase 1 — Modality-presence signaling
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **`Sample.modalities_present: set[str]`** — populated by each adapter. 3DHD: `{"ground", "aerial"}`. Production: `{"ground", "aerial", "camera"}` (or a subset if a particular sample is missing a modality). | ⬜ | Field added; both adapters set it correctly; `tests/data/` covers both cases | `training/README.md` Phase 3, `branches/<all>/README.md` Phase 3 |
+| **`Sample.modalities_present: set[str]`** — populated by each adapter. 3DHD: `{"ground", "aerial"}`. Production: `{"ground", "aerial", "camera"}` (or a subset if a particular sample is missing a modality). | ⬜ | Field added; both adapters set it correctly; `tests/data/` covers both cases | `training/README.md` Phase 1, `branches/<all>/README.md` Phase 1 |
 | **`Sample.has_modality(name) -> bool`** convenience method on `Sample`. | ⬜ | Method exists; used in trainer / fusion to skip absent branches | None |
 
-### Phase 4 — Production-format ingestion
+### Phase 2 — Production-format ingestion
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **`ProductionConfig` adds `cameras: list[str]`** — which cameras to load (e.g. `[front, side_left]`). Default: load all available. | ⬜ | Config-driven; defaults preserved; tested with a 2-camera fixture | `loaders/README.md` Phase 4 |
+| **`ProductionConfig` adds `cameras: list[str]`** — which cameras to load (e.g. `[front, side_left]`). Default: load all available. | ⬜ | Config-driven; defaults preserved; tested with a 2-camera fixture | `loaders/README.md` Phase 2 |
 | **Validate camera intrinsics/extrinsics consistency** — at sample-load time, assert that all cameras' extrinsics are in the same vehicle reference frame as the LiDAR pose. | ⬜ | Sanity check raises a clear error on mismatched calibrations | None |

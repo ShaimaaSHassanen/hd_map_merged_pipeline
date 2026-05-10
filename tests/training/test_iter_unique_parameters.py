@@ -1,7 +1,7 @@
 """``BranchTrainer._iter_unique_parameters`` — dedup pin.
 
 Both ``build_optimizer`` and ``fit()``'s ``grad_clip`` block walk this iterator. If a
-top-level head and the branch share a tensor (rare but legal — Phase 4 cross-modal heads
+top-level head and the branch share a tensor (rare but legal — cross-modal heads
 may register the same fusion module under multiple slots), the optimizer must still see
 each ``nn.Parameter`` exactly once. Otherwise Adam updates that param twice per step.
 """

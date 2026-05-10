@@ -39,8 +39,8 @@ Per-head cross-attention dimensions (`d_model`, `num_attn_heads`, `attn_dropout`
 
 Status legend: ⬜ not started · 🟡 in progress · ✅ done · 🔴 blocked
 
-### Phase 3 — Modality dropout in cross-attention
+### Phase 1 — Modality dropout in cross-attention
 
 | Task | Status | Acceptance | Cross-folder deps |
 |---|---|---|---|
-| **Modality dropout in attention** — when a branch is absent (modality dropout, or 3DHD without camera), its features are zero-length; the attention mask handles this gracefully. | ⬜ | Forward with empty camera features doesn't crash; queries attend to remaining branches; output is finite | `training/README.md` Phase 3 |
+| **Modality dropout in attention** — when a branch is absent (modality dropout, or 3DHD without camera), its features are zero-length; the attention mask handles this gracefully. | ⬜ | Forward with empty camera features doesn't crash; queries attend to remaining branches; output is finite | `training/README.md` Phase 1 |

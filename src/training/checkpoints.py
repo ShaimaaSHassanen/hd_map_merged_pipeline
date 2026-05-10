@@ -13,12 +13,11 @@ checkpoints/
     curbs.pt
     curbs.best.pt
     ...
-  fusion/                    (populated by PR-6 onward)
-  decoders/                  (populated by PR-7 / Phase 2)
+  fusion/                    (cross-attention parameters when set up as a top-level component)
+  decoders/                  (vector decoder weights — one file per decoder)
 ```
 
-Replaces the legacy ``<ckpt_dir>/<branch>/<head>.pt`` shape (which silently lost the
-SegFormer backbone fine-tune — the bug PR-4 fixes). The ``.json`` metadata sibling carries
+The ``.json`` metadata sibling carries
 ``{step, epoch, metric_name, metric_value, saved_at, git_sha?}`` so a baseline doc can
 trace numbers back to the exact checkpoint.
 

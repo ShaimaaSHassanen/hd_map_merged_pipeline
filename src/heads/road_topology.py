@@ -9,7 +9,7 @@ records with ``element_type=RELATION``.
 This is the acknowledged-weak baseline the README calls out — BEV alone can't reliably
 recover lane topology. The head emits both ``LANE`` and ``RELATION`` elements per
 inference call so downstream consumers (fusion, exporters) see the full topology graph;
-topology F1 is expected to stay low until Phase 4's OSM + trajectory BEV channels give
+topology F1 is expected to stay low until Phase 3's OSM + trajectory BEV channels give
 the model the road-network priors it currently lacks.
 """
 from __future__ import annotations

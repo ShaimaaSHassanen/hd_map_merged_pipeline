@@ -1,11 +1,9 @@
 #!/usr/bin/env python
 """Unified supervised training — picks the branch via ``--branch`` and runs its supervised phase.
 
-PR-4 introduced this script. Before, ``train_ground.py`` and ``train_aerial.py`` were 90%
-identical because branches no longer own heads (PR-3c) — the only meaningful difference was
-which trainer subclass / branch class got instantiated. This script collapses them into one,
-delegating per-branch construction to ``training.setup.build_trainer`` (which composes the
-config tree the same way for every branch).
+Branches are pure feature extractors; per-branch construction is delegated to
+``training.setup.build_trainer`` which composes the same config tree for every branch, so
+this script handles ground, aerial, and (eventually) camera through one CLI.
 
 Branch-specific *pre-training* phases (MAE on unlabeled BEV crops for ground; KD distillation
 for aerial) live in ``scripts/pretrain_<branch>.py`` because their curricula are
@@ -15,8 +13,8 @@ Mapping ``--branch <name>`` → trainer phase:
   ground  → ``run_phase("supervised")``
   aerial  → ``run_phase("teacher")``     # the aerial trainer's supervised path
 
-Phase 4 will extend this to multi-branch training (single optimizer over multiple branches'
-parameters + cross-modal heads). For now, ``--branch`` takes a single name.
+Multi-branch training (a single optimizer spanning multiple branches + cross-modal heads)
+extends this in Phase 2; for now ``--branch`` takes a single name.
 """
 from __future__ import annotations
 

@@ -11,7 +11,7 @@ augmentation:
   bev:
     - { type: random_flip, axis: horizontal, p: 0.5 }
     - { type: color_jitter, brightness: 0.1, contrast: 0.1, p: 0.5 }
-  # TODO(Phase 3): aerial: [...] and camera: [...] blocks land with those branches.
+  # TODO(Phase 1): aerial: [...] and camera: [...] blocks land with those branches.
 ```
 
 Augmenters are stateless w.r.t. samples (each ``__call__`` is a fresh stochastic draw) but

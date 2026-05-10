@@ -11,8 +11,8 @@ The encoding is parameter-free and the same encoding works at any resolution; qu
 learn to read positions out of it.
 
 Used by query-based heads when flattening backbone feature maps into key/value sequences
-for cross-attention. Phase 3 multi-modal heads compute one encoding per modality (each
-modality has its own spatial resolution).
+for cross-attention. Multi-modal heads compute one encoding per modality (each modality
+has its own spatial resolution).
 """
 from __future__ import annotations
 

@@ -26,10 +26,10 @@ from data.sample import Sample
 
 
 class Head(nn.Module):
-    """Legacy marker base — retained ONLY for aerial heads under ``src/branches/aerial/heads/``.
+    """Marker base retained ONLY for aerial heads under ``src/branches/aerial/heads/``.
 
-    These heads were skeletons in Phase 0 and are not actively dispatched (``AerialBranch.forward_features``
-    raises ``NotImplementedError``). Phase 3 migrates them to :class:`QueryHead` and this base
+    The aerial heads are skeletons today and not actively dispatched (``AerialBranch.forward_features``
+    raises ``NotImplementedError``). Phase 1 migrates them to :class:`QueryHead` and this base
     goes away. Don't add new subclasses — use :class:`QueryHead` for any new head.
     """
 
@@ -45,9 +45,9 @@ class QueryHead(nn.Module, ABC):
 
     The signature is **multi-modal-shaped from day one**: ``forward_inference`` and
     ``compute_loss`` take ``features_per_branch: dict[str, torch.Tensor]`` keyed by
-    ``Branch.modality``. With single-modality (Phase 1) every head's body just pulls
-    ``features_per_branch["ground"]`` and proceeds; when Phase 3 plugs in aerial + camera
-    branches, only ``attend_to`` lists change — the dispatch shape is unchanged.
+    ``Branch.modality``. With only the ground branch wired today every head's body just
+    pulls ``features_per_branch["ground"]`` and proceeds; when aerial + camera branches
+    plug in, only ``attend_to`` lists change — the dispatch shape is unchanged.
 
     Heads emit ``MapElement(source=SourceInfo(branch="", ...))``; the dispatching branch /
     runner post-stamps ``branch=branch.name`` so heads stay modality-agnostic and don't bake
@@ -223,9 +223,10 @@ def modality_key(branch: Branch) -> str:
 def resolve_owning_branch(head: QueryHead, branches: list[Branch]) -> Branch | None:
     """Pick the dispatch-owning branch for a head.
 
-    Phase 1 (single-modality) returns the first branch whose ``modality`` (or ``name``
-    fallback) appears in the head's ``attend_to`` list. Phase 3's multi-modal heads will
-    likely want an enriched return type (``list[Branch]``) — this function is the seam.
+    Today (single-modality) returns the first branch whose ``modality`` (or ``name``
+    fallback) appears in the head's ``attend_to`` list. Multi-modal heads will likely want
+    an enriched return type (``list[Branch]``) once aerial / camera land — this function
+    is the seam.
 
     Returns ``None`` when no branch matches; the caller is responsible for handling that
     (typically by skipping the post-stamp via :func:`core.element.stamp_source_branch_if_unset`).
