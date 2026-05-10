@@ -57,6 +57,13 @@ class QueryHead(nn.Module, ABC):
     name: str
     output_element_types: tuple[ElementType, ...]
     attend_to: list[str] = ["ground"]
+    # Whether ``compute_loss`` / ``forward_inference`` actually read from
+    # ``features_per_branch``. DETR-style heads cross-attend to backbone features and need
+    # this True. Self-contained heads that own their own encoder (e.g. the SegFormer-based
+    # unified-seg head) set this False so the trainer / runner can skip the branch
+    # backbone forward entirely when no enabled head needs the result — that single
+    # backbone pass dominates per-step time on the ground branch.
+    requires_branch_features: bool = True
 
     def __init__(self) -> None:
         super().__init__()
@@ -92,6 +99,10 @@ class QueryHead(nn.Module, ABC):
         The trainer / runner pre-checks this; an empty list means the head can't run on
         this batch and is silently skipped (no entry in ``compute_batch_losses`` output,
         no element emission from ``forward_inference``).
+
+        Heads with ``requires_branch_features=False`` are exempt from this gate — see the
+        trainer's ``_dispatch_head`` and the runner equivalent — because they own their
+        own encoder and don't need any branch's features to run.
         """
         return [m for m in self.attend_to if m in features_per_branch]
 
@@ -226,4 +237,44 @@ def resolve_owning_branch(head: QueryHead, branches: list[Branch]) -> Branch | N
     return None
 
 
-__all__ = ["Branch", "Head", "QueryHead", "modality_key", "resolve_owning_branch"]
+def head_requires_branch_features(head) -> bool:
+    """True iff ``head`` reads from ``features_per_branch`` at dispatch.
+
+    Mirrors :attr:`QueryHead.requires_branch_features` with a duck-typed default of
+    ``True`` for stub heads (test fixtures, legacy aerial heads) that don't declare it.
+    Trainer / runner gate the branch backbone forward on
+    ``any(head_requires_branch_features(h) for h in heads)`` — when no enabled head
+    needs features, the backbone pass is skipped entirely.
+    """
+    return bool(getattr(head, "requires_branch_features", True))
+
+
+def head_can_run(head, features_per_branch: dict) -> bool:
+    """True iff ``head`` can be dispatched against the available ``features_per_branch``.
+
+    Two ways a head qualifies: (a) it doesn't need branch features at all
+    (:func:`head_requires_branch_features` is False — self-contained heads run
+    unconditionally), or (b) at least one of its declared ``attend_to`` modalities is
+    present in ``features_per_branch``.
+
+    Used by every dispatch site (trainer's ``compute_batch_losses`` /
+    ``_predict_one_sample``, runner's ``_dispatch_feature_centric``) so the gate stays
+    consistent and a future head with ``requires_branch_features=False`` doesn't get
+    silently dropped by the empty-modalities check.
+    """
+    if not head_requires_branch_features(head):
+        return True
+    if hasattr(head, "attended_modalities"):
+        return bool(head.attended_modalities(features_per_branch))
+    return any(m in features_per_branch for m in getattr(head, "attend_to", []) or [])
+
+
+__all__ = [
+    "Branch",
+    "Head",
+    "QueryHead",
+    "head_can_run",
+    "head_requires_branch_features",
+    "modality_key",
+    "resolve_owning_branch",
+]

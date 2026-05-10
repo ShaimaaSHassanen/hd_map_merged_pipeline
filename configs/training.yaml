@@ -12,7 +12,7 @@ trainer:
   max_iters: null              # set per-run; null = train until `epochs` (rare in practice)
 
   # Optimizer / batching
-  batch_size: 4
+  batch_size: 1
   # DataLoader workers. Each forks the parent process and holds its own LRU tile cache
   # (~2.4 GB at default tile_cache_size=24), so RAM cost scales linearly. Bump on machines
   # with ≥64 GB RAM.
@@ -49,9 +49,15 @@ trainer:
   #     under `val_subset/*` in TensorBoard so it doesn't poison the canonical `val/*` series.
   #     Skipped on steps where the step-based full val also fires (the full pass subsumes it).
   val_every_n_epochs: 1
-  val_every_n_steps_full: 1000
-  val_every_n_steps_subset: 100
-  val_subset_size: 512
+  val_every_n_steps_full: 2500
+  val_every_n_steps_subset: 250
+  val_subset_size: 128
+  # Render this many val samples per pass as BEV-underlay images with prediction +
+  # GT-outline overlays, written to TB under `<scalar_prefix>/predictions/<sample_id>`.
+  # 0 disables (image events bloat event files faster than scalars). 4-8 is a reasonable
+  # diagnostic budget — visible in TensorBoard's IMAGES tab alongside the F1 / loss
+  # scalars in the SCALARS tab.
+  val_visualize_n_samples: 4
 
   # Logging
   log_every_n_steps: 5

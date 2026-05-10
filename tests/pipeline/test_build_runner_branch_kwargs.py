@@ -105,9 +105,15 @@ def test_build_runner_uses_branch_yaml_kwargs_for_ground_bev_crop_size(tmp_path:
     """``bev_crop_size_px`` from ``configs/branches/ground.yaml`` reaches the constructed branch.
 
     A second non-default kwarg covers the same path with a property the smoke tests don't
-    accidentally pin via the backbone-channel default. The YAML declares ``512``; the
-    class default is ``BEV_SIZE_PX`` (1024), so a regression that drops kwargs surfaces.
+    accidentally pin via the backbone-channel default. The class default is
+    ``BEV_SIZE_PX`` (1024), so a regression that drops kwargs surfaces. The expected value
+    is read from the YAML directly so the pin doesn't go stale when the user tunes the
+    crop size for VRAM / speed reasons.
     """
+    from core.config import load_config
+    repo_root = Path(__file__).resolve().parents[2]
+    expected = int(load_config(repo_root / "configs" / "branches" / "ground.yaml")["bev_crop_size_px"])
+
     cfg = {
         "dataset": {"name": "_runner_branch_kwargs_stub", "root": str(tmp_path)},
         "branches": [{"name": "ground_2_5d"}],
@@ -118,7 +124,7 @@ def test_build_runner_uses_branch_yaml_kwargs_for_ground_bev_crop_size(tmp_path:
     }
     runner = build_runner_from_config(cfg, ckpt_dir=None)
     ground = next(b for b in runner.branches if b.name == "ground_2_5d")
-    assert ground.bev_crop_size_px == 512, (
+    assert ground.bev_crop_size_px == expected, (
         "runner ignored configs/branches/ground.yaml — bev_crop_size_px fell back to the "
-        f"class default instead of the YAML's 512 (got {ground.bev_crop_size_px})"
+        f"class default instead of the YAML's {expected} (got {ground.bev_crop_size_px})"
     )

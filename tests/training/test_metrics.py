@@ -106,6 +106,24 @@ class TestPerClassMetric:
         metrics = per_class_pr_re_f1(preds, gts)
         assert metrics["f1/chevron"] == 0.0
 
+    def test_degenerate_polygon_does_not_crash_metric(self):
+        """Pin: a 2-point or collinear polygon must NOT crash the IoU computation.
+
+        Pre-fix the metric called ``shapely.geometry.Polygon`` on raw coords; a polygon
+        with < 3 unique vertices raised ``ValueError: A linearring requires at least 4
+        coordinates``, which propagated up and killed the whole validation pass —
+        observed mid-training when the unified-seg head's ``contour_to_polygons``
+        returned a degenerate shape after ``approxPolyDP`` collapse. Post-fix the
+        metric returns 0.0 for the pair and continues; the head also filters
+        degenerates at emission time.
+        """
+        gts = [_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], "pedestrian_crossing")]
+        # 2 unique vertices — collapses to a segment, would crash shapely.
+        preds = [_polygon([(0, 0), (1, 0)], "pedestrian_crossing")]
+        # Should not raise; degenerate prediction contributes 0.0 IoU → no match.
+        metrics = per_class_pr_re_f1(preds, gts)
+        assert metrics["f1/pedestrian_crossing"] == 0.0
+
     def test_curbs_use_their_own_threshold(self):
         gts = [_curb((0, 0), (10, 0))]
         # Curb predictions are bucketed under their element-type value when no kind is set.

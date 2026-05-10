@@ -354,6 +354,95 @@ def test_resolve_owning_branch_returns_none_when_aerial_modality_missing_from_br
     assert resolve_owning_branch(head_a, [ground]) is None
 
 
+class _SelfContainedHead(QueryHead):
+    """Head with ``requires_branch_features=False`` — owns its own encoder.
+
+    Records what ``features_per_branch`` it received and emits one element. Used to pin
+    the runner's branch-skip path: when only self-contained heads are enabled, the
+    runner must not call any branch's ``forward_features``.
+    """
+
+    output_element_types = (ElementType.CURB,)
+    requires_branch_features = False
+
+    def __init__(self, name: str, attend_to: list[str]) -> None:
+        super().__init__()
+        self.name = name
+        self.attend_to = attend_to
+        self.received: list[dict] = []
+        self._param = nn.Parameter(torch.zeros(1))
+
+    def forward_inference(self, features_per_branch, sample: Sample) -> list[MapElement]:
+        self.received.append(features_per_branch)
+        return [
+            MapElement(
+                element_type=ElementType.CURB,
+                geometry=Polyline3D(points=np.zeros((2, 3), dtype=np.float64)),
+                attributes={"head": self.name},
+                source=SourceInfo(branch="", head=self.name, sample_id=sample.key),
+            )
+        ]
+
+    def compute_loss(self, features_per_branch, sample):  # pragma: no cover
+        raise NotImplementedError
+
+
+def test_feature_centric_path_skips_branch_forward_when_only_self_contained_heads(tmp_path: Path):
+    """Pin the runner-side speed lever: when every enabled head has
+    ``requires_branch_features=False``, the runner must not invoke any branch's
+    ``forward_features``. Mirrors the trainer's skip path.
+
+    The self-contained head is still dispatched and its emitted elements still get the
+    owning-branch post-stamp so downstream fusion / dedup keeps working.
+    """
+    ground = _SentinelGroundBranch()
+    self_contained = _SelfContainedHead(name="self_contained", attend_to=["ground"])
+    runner = _runner([ground], [self_contained], tmp_path)
+
+    results = runner.run()
+
+    assert ground.feature_calls == 0, "branch.forward_features must not run when no head needs features"
+    assert len(self_contained.received) == 1, "self-contained head must still be dispatched"
+    elements = results[0].export_set
+    assert len(elements) == 1
+    assert elements[0].source.branch == "ground_2_5d", "post-stamp must still fire"
+
+
+def test_feature_centric_path_self_contained_head_receives_empty_features_dict(tmp_path: Path):
+    """The self-contained head sees ``features_per_branch={}`` — pin the contract so head
+    implementations can rely on it (and so no other branch's tensor accidentally leaks in).
+    """
+    ground = _SentinelGroundBranch()
+    self_contained = _SelfContainedHead(name="self_contained", attend_to=["ground"])
+    runner = _runner([ground], [self_contained], tmp_path)
+
+    runner.run()
+
+    assert self_contained.received == [{}]
+
+
+def test_feature_centric_path_runs_branch_when_any_head_requires_features(tmp_path: Path):
+    """Mixed: one self-contained + one feature-consuming head → branch runs once.
+
+    The skip is all-or-nothing: a single feature-consuming head keeps the backbone alive
+    for everyone. Both heads are dispatched.
+    """
+    ground = _SentinelGroundBranch()
+    self_contained = _SelfContainedHead(name="self_contained", attend_to=["ground"])
+    feature_consuming = _RecordingHead("needs_feats", attend_to=["ground"])
+    runner = _runner([ground], [self_contained, feature_consuming], tmp_path)
+
+    runner.run()
+
+    assert ground.feature_calls == 1
+    assert len(self_contained.received) == 1
+    assert len(feature_consuming.received) == 1
+    # The feature-consuming head sees the ground tensor; the self-contained one sees the
+    # same dict (the runner builds one features_per_branch per sample and shares it
+    # across heads — pin that the dict has the expected key shape for both).
+    assert set(feature_consuming.received[0].keys()) == {"ground"}
+
+
 def test_legacy_fallback_path_when_no_heads_provided(tmp_path: Path):
     """``heads=None`` (or empty) → runner uses ``branch.forward(sample)``, NOT ``forward_features``.
 

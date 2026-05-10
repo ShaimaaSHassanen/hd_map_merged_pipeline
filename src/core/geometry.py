@@ -164,6 +164,24 @@ class CropExtent3D:
         return (self.x_min, self.x_max, self.y_min, self.y_max, self.z_min, self.z_max)
 
 
+def unique_vertex_count(xy: np.ndarray, *, tol: float = 1.0) -> int:
+    """Count distinct ``(x, y)`` rows in ``xy``, with two vertices treated as identical
+    when both coords agree within ``tol`` (in the input's own units).
+
+    Implementation snaps each coord to a ``tol``-spaced grid via ``np.round(xy / tol)`` and
+    counts unique rows. ``tol`` choice is up to the caller — pixel-space callers pass
+    ``1.0`` (1-pixel snap); UTM-metres callers pass something like ``1e-6`` (1 µm snap).
+
+    Used to gate degenerate-polygon emission and IoU-metric construction: shapely's
+    ``Polygon`` requires ≥3 unique vertices to build a closing linearring, so consumers
+    check ``unique_vertex_count(xy) >= 3`` before constructing.
+    """
+    if xy.shape[0] == 0:
+        return 0
+    snapped = np.round(xy / tol).astype(np.int64)
+    return int(np.unique(snapped, axis=0).shape[0])
+
+
 __all__ = [
     "BBox2D",
     "CoordFrame",
@@ -173,4 +191,5 @@ __all__ = [
     "Point3D",
     "Polygon3D",
     "Polyline3D",
+    "unique_vertex_count",
 ]

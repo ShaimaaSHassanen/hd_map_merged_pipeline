@@ -35,6 +35,11 @@ dependencies:
       - matplotlib
       - tqdm
       - utm
+      # Image / shape ops for the unified-segmentation head's GT rasterization
+      # (cv2.fillPoly, cv2.polylines) and post-processing (skimage.morphology.skeletonize).
+      # Pure-PyTorch alternatives exist but these are the standard, fast implementations.
+      - opencv-python-headless
+      - scikit-image
       # Config + logging.
       - omegaconf
       - hydra-core

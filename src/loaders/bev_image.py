@@ -24,6 +24,23 @@ BEV_RESOLUTION_M = 0.05
 BEV_HALF_EXTENT_M = BEV_SIZE_PX * BEV_RESOLUTION_M / 2.0  # 25.6 m
 
 
+def vrf_to_pixel(vrf_xy: np.ndarray) -> np.ndarray:
+    """Project ``(N, 2)`` vehicle-frame xy in metres to ``(N, 2)`` BEV pixel ``(col, row)``.
+
+    Convention: BEV is ``BEV_SIZE_PX``² with ego at the centre; vehicle heading points up
+    in the image. VRF +x (forward) → decreasing row; VRF +y (left) → decreasing col.
+    Mirror of :mod:`data.transforms.bev_project`'s point-cloud rasterization — keep the
+    two in sync if either changes.
+
+    Used by the visualizer (`scripts/visualize_inference.py`) and by the segmentation-head
+    GT rasterization path (`heads/unified_seg.py`'s `_rasterize_multiclass_gt`).
+    """
+    centre = BEV_SIZE_PX / 2.0
+    cols = centre - vrf_xy[:, 1] / BEV_RESOLUTION_M
+    rows = centre - vrf_xy[:, 0] / BEV_RESOLUTION_M
+    return np.stack([cols, rows], axis=1)
+
+
 def load(
     sample_pose: "SamplePose",
     dataset_root: Path | str,
@@ -93,4 +110,7 @@ def precompute_missing(
     return written
 
 
-__all__ = ["BEV_HALF_EXTENT_M", "BEV_RESOLUTION_M", "BEV_SIZE_PX", "load", "precompute_missing"]
+__all__ = [
+    "BEV_HALF_EXTENT_M", "BEV_RESOLUTION_M", "BEV_SIZE_PX",
+    "load", "precompute_missing", "vrf_to_pixel",
+]

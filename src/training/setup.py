@@ -114,7 +114,10 @@ def _instantiate_head(
     sig = inspect.signature(HeadCls.__init__)
     if "in_channels" in sig.parameters and "in_channels" not in kwargs:
         kwargs["in_channels"] = in_channels
-    if "decoder" in sig.parameters:
+    # Decoder is None for self-contained heads (e.g. unified-seg owns its own SegFormer
+    # encoder + decoder + class head — no shared geometry decoder needed). Pass through
+    # only when the head's __init__ actually takes a ``decoder`` kwarg.
+    if "decoder" in sig.parameters and decoder is not None:
         kwargs["decoder"] = decoder
     # ``kwargs.dn`` (when present in the head YAML) becomes a DNConfig dataclass — the
     # head's __init__ takes ``dn: DNConfig | None`` not a dict, so we marshal here.
@@ -161,16 +164,26 @@ def build_heads_with_shared_decoders(
       ``loss_weight`` and other per-head metadata without re-loading the YAML.
     """
     head_cfgs = {key: load_config(head_config_path(key)) for key in enabled_head_keys}
-    head_decoder_keys = {key: cfg["decoder"] for key, cfg in head_cfgs.items()}
+    # Heads with ``decoder: null`` are self-contained (own their own encoder + decoder, e.g.
+    # the unified-segmentation head's bundled SegFormer). Skip them when building the
+    # shared decoder pool.
+    head_decoder_keys = {
+        key: cfg["decoder"] for key, cfg in head_cfgs.items() if cfg.get("decoder") is not None
+    }
     decoder_modules = _build_decoders_for_heads(head_decoder_keys)
 
     heads_by_registry_key: dict[str, "nn.Module"] = {}
     for registry_key, head_cfg in head_cfgs.items():
+        head_decoder_key = head_cfg.get("decoder")
+        decoder_for_head = (
+            decoder_modules[_decoder_short_name(head_decoder_key)]
+            if head_decoder_key is not None else None
+        )
         heads_by_registry_key[registry_key] = _instantiate_head(
             registry_key,
             head_cfg,
             in_channels=in_channels,
-            decoder=decoder_modules[_decoder_short_name(head_cfg["decoder"])],
+            decoder=decoder_for_head,
         )
     return heads_by_registry_key, decoder_modules, head_cfgs
 

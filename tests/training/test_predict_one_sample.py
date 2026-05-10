@@ -75,3 +75,97 @@ def test_predict_one_sample_preserves_explicit_non_empty_branch(tmp_path):
     elements = trainer._predict_one_sample(_sample())
     assert len(elements) == 1
     assert elements[0].source.branch == "aerial_3d"
+
+
+def test_predict_one_sample_skips_branch_forward_when_only_self_contained_heads_enabled(monkeypatch, tmp_path):
+    """Pin the validate-time speed lever: when every enabled head has
+    ``requires_branch_features=False``, ``_predict_one_sample`` must not call the branch's
+    ``forward_features``. The self-contained head is still dispatched and its emitted
+    elements still get the post-stamp.
+
+    Mirrors the trainer's loss-time skip path (covered in ``test_query_dispatch.py``) for
+    inference-time validation. Without this gate the validation loop incurs a redundant
+    backbone forward per sample on the unified-seg-only configuration.
+    """
+    branch = make_stub_branch(name="ground_2_5d")
+    self_contained = make_stub_query_head(name="self_contained", requires_branch_features=False)
+    self_contained.forward_inference = lambda features_per_branch, sample: [_element(branch_value="")]
+
+    call_count = {"n": 0}
+    real_forward = branch.forward_features
+
+    def _spy(sample):
+        call_count["n"] += 1
+        return real_forward(sample)
+
+    monkeypatch.setattr(branch, "forward_features", _spy)
+
+    trainer = BranchTrainer(
+        branch=branch,
+        train_dataset=[],
+        val_dataset=None,
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
+        top_level_components={"heads": {"self_contained": self_contained}},
+    )
+    elements = trainer._predict_one_sample(_sample())
+
+    assert call_count["n"] == 0, "branch.forward_features must not run when no head needs features"
+    assert len(elements) == 1, "self-contained head must still be dispatched and emit elements"
+    assert elements[0].source.branch == "ground_2_5d"
+
+
+def test_predict_one_sample_self_contained_head_receives_empty_features_dict(tmp_path):
+    """The self-contained head's ``forward_inference`` receives ``features_per_branch={}``
+    when no branch ran — pin the contract so head implementations can rely on it.
+    """
+    branch = make_stub_branch(name="ground_2_5d")
+    self_contained = make_stub_query_head(name="self_contained", requires_branch_features=False)
+    received: list[dict] = []
+
+    def _capture(features_per_branch, sample):
+        received.append(features_per_branch)
+        return [_element(branch_value="")]
+
+    self_contained.forward_inference = _capture
+
+    trainer = BranchTrainer(
+        branch=branch,
+        train_dataset=[],
+        val_dataset=None,
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
+        top_level_components={"heads": {"self_contained": self_contained}},
+    )
+    trainer._predict_one_sample(_sample())
+
+    assert received == [{}], "self-contained head must see an empty features_per_branch dict"
+
+
+def test_predict_one_sample_runs_branch_when_any_head_requires_features(monkeypatch, tmp_path):
+    """Mixed case: one self-contained head + one feature-consuming head → branch runs once."""
+    branch = make_stub_branch(name="ground_2_5d")
+    self_contained = make_stub_query_head(name="self_contained", requires_branch_features=False)
+    self_contained.forward_inference = lambda features_per_branch, sample: []
+    feature_consuming = make_stub_query_head(name="needs_feats")
+    feature_consuming.forward_inference = lambda features_per_branch, sample: []
+
+    call_count = {"n": 0}
+    real_forward = branch.forward_features
+
+    def _spy(sample):
+        call_count["n"] += 1
+        return real_forward(sample)
+
+    monkeypatch.setattr(branch, "forward_features", _spy)
+
+    trainer = BranchTrainer(
+        branch=branch,
+        train_dataset=[],
+        val_dataset=None,
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
+        top_level_components={
+            "heads": {"self_contained": self_contained, "needs_feats": feature_consuming},
+        },
+    )
+    trainer._predict_one_sample(_sample())
+
+    assert call_count["n"] == 1

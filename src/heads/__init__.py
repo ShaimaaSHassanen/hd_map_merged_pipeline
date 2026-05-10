@@ -14,3 +14,4 @@ from heads import curbs as _curbs  # noqa: F401  (registry side-effects)
 from heads import marking_line as _marking_line  # noqa: F401
 from heads import marking_polygon as _marking_polygon  # noqa: F401
 from heads import road_topology as _road_topology  # noqa: F401
+from heads import unified_seg as _unified_seg  # noqa: F401  (segmentation fallback head)

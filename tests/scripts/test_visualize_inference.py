@@ -339,3 +339,149 @@ def test_visualize_inference_with_mocked_dataset_renders_bev_overlay(tmp_path):
     assert "not found in dataset" not in (proc.stdout + proc.stderr), (
         f"unexpected 'not found' warning for known key {sample_id!r}\nstderr={proc.stderr}"
     )
+
+
+# ─── New layer: lanelet2 OSM round-trip + empty-queue fallback ─────────────────────────
+
+
+def _write_minimal_osm(path: Path) -> None:
+    """Write a tiny lanelet2-shaped OSM XML with one polyline (curbstone) and one polygon
+    (road_marking). Coordinates are picked near the 3DHD CityScenes Hamburg origin so the
+    EPSG:32632 inverse projection lands in the expected UTM-zone-32N regime.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        textwrap.dedent(
+            """
+            <?xml version='1.0' encoding='UTF-8'?>
+            <osm version="0.6" generator="hd-map-pipeline">
+              <node id="1" version="1" lat="53.5521198619" lon="9.9753809523"><tag k="ele" v="0.000"/></node>
+              <node id="2" version="1" lat="53.5521144729" lon="9.9753905340"><tag k="ele" v="0.000"/></node>
+              <node id="3" version="1" lat="53.5521126686" lon="9.9753957559"><tag k="ele" v="0.000"/></node>
+              <way id="10" version="1">
+                <nd ref="1"/>
+                <nd ref="2"/>
+                <nd ref="3"/>
+                <tag k="type" v="curbstone"/>
+                <tag k="hd_map_pipeline:confidence" v="0.7321"/>
+                <tag k="hd_map_pipeline:attr:kind" v="curb_high"/>
+              </way>
+              <node id="4" version="1" lat="53.5520908636" lon="9.9753113898"><tag k="ele" v="0.000"/></node>
+              <node id="5" version="1" lat="53.5520809202" lon="9.9753025742"><tag k="ele" v="0.000"/></node>
+              <node id="6" version="1" lat="53.5520692973" lon="9.9752956120"><tag k="ele" v="0.000"/></node>
+              <way id="20" version="1">
+                <nd ref="4"/>
+                <nd ref="5"/>
+                <nd ref="6"/>
+                <nd ref="4"/>
+                <tag k="type" v="road_marking"/>
+                <tag k="hd_map_pipeline:attr:kind" v="pedestrian_crossing"/>
+              </way>
+            </osm>
+            """
+        ).strip(),
+        encoding="utf-8",
+    )
+
+
+def test_load_osm_elements_round_trips_polyline_and_polygon(tmp_path):
+    """Pin: ``_load_osm_elements`` parses an exporter-shaped OSM and yields well-typed
+    ``MapElement``s.
+
+    Lanelet2 export → re-import is the only way to overlay the exported map on the BEV
+    visualizer. Pre-fix (no loader at all) the visualizer ignored ``hd_map.osm`` and the
+    user only saw ``queue.jsonl``. Asserts: each ``<way>`` becomes one ``MapElement``;
+    ``type`` tag round-trips through the reverse `_OSM_TYPE_TO_ELEMENT`; ``kind`` and
+    ``confidence`` survive; closed ways become ``Polygon3D``, open ones ``Polyline3D``.
+    """
+    osm_path = tmp_path / "hd_map.osm"
+    _write_minimal_osm(osm_path)
+    elements = _VIZ._load_osm_elements(osm_path)
+    assert len(elements) == 2, f"expected one curb polyline + one polygon, got {len(elements)}"
+    by_type = {el.element_type: el for el in elements}
+    assert ElementType.CURB in by_type and ElementType.MARKING_POLYGON in by_type
+    curb = by_type[ElementType.CURB]
+    assert isinstance(curb.geometry, Polyline3D), "curbstone way (open) must round-trip as Polyline3D"
+    assert curb.geometry.points.shape == (3, 3)
+    assert curb.attributes["kind"] == "curb_high"
+    assert curb.confidence == pytest.approx(0.7321)
+    assert curb.source.head == "lanelet2_export"
+    poly = by_type[ElementType.MARKING_POLYGON]
+    assert isinstance(poly.geometry, Polygon3D), "road_marking way (closed) must round-trip as Polygon3D"
+    assert poly.attributes["kind"] == "pedestrian_crossing"
+    # UTM-zone-32N x lands in the ~564 km regime for Hamburg; sanity-check we projected, not echoed lat/lon.
+    assert 500_000 < curb.geometry.points[0, 0] < 600_000
+    assert 5_000_000 < curb.geometry.points[0, 1] < 6_000_000
+
+
+def test_load_osm_elements_returns_empty_when_file_missing(tmp_path):
+    """Missing OSM file is a normal cold-start state — must not raise; just return ``[]``."""
+    assert _VIZ._load_osm_elements(tmp_path / "nope.osm") == []
+
+
+def test_pick_sample_ids_falls_back_to_dataset_keys_when_queue_empty():
+    """Pin: when every emission survives the export threshold, ``review/queue.jsonl`` is
+    empty; the visualizer must still pick sample ids — from the dataset's ``all_keys``
+    fallback — so the user sees BEV underlays with the OSM overlays clipped per-sample.
+
+    Pre-fix the no-fallback path returned ``[]``, ``n=0``, ``cols=ceil(sqrt(0))=0``,
+    triggering ``ZeroDivisionError`` in ``rows = math.ceil(n / cols)``.
+    """
+    fallback = ["KEY/A", "KEY/B", "KEY/C", "KEY/D"]
+    picked = _VIZ._pick_sample_ids({}, requested=None, grid=2, fallback_keys=fallback)
+    assert picked == ["KEY/A", "KEY/B"], "empty queue must draw from fallback_keys when supplied"
+
+
+def test_pick_sample_ids_prefers_queue_keys_over_fallback_when_both_present():
+    """When the queue has elements *and* fallback_keys are supplied, queue wins. The
+    fallback exists only as the empty-queue rescue path — never override the user's
+    actually-queued sample selection.
+    """
+    grouped = {"FROM_QUEUE/1": [_make_element("FROM_QUEUE/1")]}
+    fallback = ["FROM_DATASET/X", "FROM_DATASET/Y"]
+    picked = _VIZ._pick_sample_ids(grouped, requested=None, grid=2, fallback_keys=fallback)
+    assert picked == ["FROM_QUEUE/1"], "queue keys must take precedence over fallback_keys"
+
+
+def test_clip_to_sample_frustum_keeps_in_range_drops_far_away():
+    """Pin: ``_clip_to_sample_frustum`` keeps only elements that have at least one vertex
+    within the BEV crop. Pre-fix the visualizer drew every exported element on every
+    per-sample subplot regardless of distance — projecting ~4000 elements to one
+    sample's pixel space produced unreadable mush.
+    """
+    from loaders.split_index import SamplePose
+    from loaders.bev_image import BEV_HALF_EXTENT_M
+
+    pose = SamplePose(
+        sample_id=1, run_name="T", lat=0.0, lon=0.0, alt=0.0, yaw_deg=0.0,
+        x_utm=100.0, y_utm=200.0, bev_path=None,
+    )
+    near = MapElement(
+        element_type=ElementType.MARKING_LINE,
+        geometry=Polyline3D(points=np.array([[100.0, 200.0, 0.0], [105.0, 200.0, 0.0]], dtype=np.float64), frame="utm"),
+        attributes={}, confidence=0.9, source=None,
+    )
+    far = MapElement(
+        element_type=ElementType.MARKING_LINE,
+        geometry=Polyline3D(
+            points=np.array([
+                [100.0 + BEV_HALF_EXTENT_M + 10, 200.0, 0.0],
+                [100.0 + BEV_HALF_EXTENT_M + 20, 200.0, 0.0],
+            ], dtype=np.float64),
+            frame="utm",
+        ),
+        attributes={}, confidence=0.9, source=None,
+    )
+    kept = _VIZ._clip_to_sample_frustum([near, far], pose)
+    assert kept == [near], "only the in-frustum element should survive"
+
+
+def test_clip_to_sample_frustum_passthrough_when_pose_none():
+    """No pose = no frustum to clip against = identity passthrough. Used by the
+    ``--no-bev`` global render path (no per-sample projection)."""
+    near = MapElement(
+        element_type=ElementType.MARKING_LINE,
+        geometry=Polyline3D(points=np.array([[1.0, 2.0, 0.0], [3.0, 4.0, 0.0]], dtype=np.float64), frame="utm"),
+        attributes={}, confidence=0.5, source=None,
+    )
+    assert _VIZ._clip_to_sample_frustum([near], pose=None) == [near]

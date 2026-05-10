@@ -1,0 +1,25 @@
+# Unified-class BEV semantic-segmentation head — registry key `head:bev_unified_seg`.
+# See `src/heads/unified_seg.py`. End-to-end SegFormer (encoder + decoder + per-class
+# output) bundled into one nn.Module → one .pt file. Per-class deterministic
+# post-processing (skeletonize for polylines; cv2.findContours for polygons) extracts
+# MapElements at inference.
+#
+# Enable by listing this head in `configs/branches/ground.yaml`'s `enabled_heads`
+# (replacing the per-element-type query-based heads). Both architectures coexist on
+# disk; switching is a one-line config flip.
+#
+# See `docs/plans/segmentation_fallback.md` for the full plan + decision criteria.
+
+# This head doesn't use the shared decoders (geometry decoder is the deterministic
+# post-processor in code, not a learned `decoders/<kind>.pt`).
+decoder: null
+loss_weight: 1.0
+kwargs:
+  backbone_variant: MiT-B0           # MiT-B0 / B1 / B2; same backbone choice as the query-based path
+  focal_alpha: 0.25                  # Lin et al. 2017 focal loss positive-class weight
+  focal_gamma: 2.0                   # focal modulator (down-weights easy examples)
+  dice_weight: 0.5                   # multiplier on the Dice loss term (focal + dice_weight * dice)
+  confidence_threshold: 0.5          # per-pixel sigmoid > τ → mask True (input to post-processing)
+  min_polyline_length_px: 5          # filter skeletons shorter than this (noise)
+  min_polygon_area_px: 20            # filter polygon contours smaller than this (noise)
+  simplify_tolerance_px: 1.0         # Ramer-Douglas-Peucker tolerance in BEV pixels (~5cm)

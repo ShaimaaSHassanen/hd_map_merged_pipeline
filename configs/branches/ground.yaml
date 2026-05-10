@@ -13,7 +13,8 @@ backbone_pretrained: true        # ImageNet-pretrained init via HuggingFace; fal
 # `@register_head(...)` under `src/heads/`. Per-head architecture / loss_weight live in
 # `configs/heads/<key_with_colons_as_underscores>.yaml`.
 enabled_heads:
-  - head:curb
-  - head:marking_line
-  - head:marking_polygon
-  - head:road_topology
+  - head:bev_unified_seg
+  # - head:curb
+  # - head:marking_line
+  # - head:marking_polygon
+  # - head:road_topology

@@ -38,16 +38,19 @@ Each head accepts a `DNConfig` (default `enabled=False`). When `dn.enabled and s
 
 ## Concrete heads
 
-| File | Class | Registry key | `output_element_types` | `attend_to` |
-|---|---|---|---|---|
-| [curbs.py](curbs.py) | `CurbsHead` | `head:curb` | `CURB` | `["ground"]` |
-| [marking_line.py](marking_line.py) | `MarkingLineHead` | `head:marking_line` | `MARKING_LINE` (with `attributes.kind`) | `["ground"]` |
-| [marking_polygon.py](marking_polygon.py) | `MarkingPolygonHead` | `head:marking_polygon` | `MARKING_POLYGON` (with `attributes.kind`) | `["ground"]` |
-| [road_topology.py](road_topology.py) | `RoadTopologyHead` | `head:road_topology` | `LANE`, `RELATION` | `["ground"]` |
+| File | Class | Registry key | `output_element_types` | `attend_to` | `requires_branch_features` |
+|---|---|---|---|---|---|
+| [curbs.py](curbs.py) | `CurbsHead` | `head:curb` | `CURB` | `["ground"]` | `True` |
+| [marking_line.py](marking_line.py) | `MarkingLineHead` | `head:marking_line` | `MARKING_LINE` (with `attributes.kind`) | `["ground"]` | `True` |
+| [marking_polygon.py](marking_polygon.py) | `MarkingPolygonHead` | `head:marking_polygon` | `MARKING_POLYGON` (with `attributes.kind`) | `["ground"]` | `True` |
+| [road_topology.py](road_topology.py) | `RoadTopologyHead` | `head:road_topology` | `LANE`, `RELATION` | `["ground"]` | `True` |
+| [unified_seg.py](unified_seg.py) | `UnifiedSegHead` | `head:bev_unified_seg` | `CURB`, `MARKING_LINE`, `MARKING_POLYGON`, `LANE` (per-class via `attributes.kind`) | `["ground"]` | `False` |
 
-Every concrete head's `forward_inference` runs the multi-layer decoder via `_attend(features_per_branch)` then dispatches to the externally-supplied `QueryGeometryDecoder`. `RoadTopologyHead` adds a post-decode endpoint-pairing pass to emit `RELATION` edges. `attend_to` lists stay `["ground"]` until Phase 3 plugs in aerial + camera.
+Every query-based head's `forward_inference` runs the multi-layer decoder via `_attend(features_per_branch)` then dispatches to the externally-supplied `QueryGeometryDecoder`. `RoadTopologyHead` adds a post-decode endpoint-pairing pass to emit `RELATION` edges. `attend_to` lists stay `["ground"]` until Phase 3 plugs in aerial + camera.
 
-The package `__init__.py` imports all four concrete head modules to trigger their `@register_head` side-effects; `src/branches/__init__.py` imports `heads` so the registry is populated whenever the runtime touches branches.
+[`UnifiedSegHead`](unified_seg.py) is the segmentation-fallback alternative — a single `SegformerForSemanticSegmentation` (encoder + MLP decoder + final 1×1 conv to all ground-element classes) bundled into one `nn.Module` that ignores `features_per_branch` and runs its own forward against `Sample.bev_image`. Its `requires_branch_features = False` lets the trainer / runner skip the ground branch's backbone forward whenever every enabled head is self-contained — eliminates roughly half the per-step compute in the unified-seg-only configuration. Per-class post-processing (`skeletonize_to_polylines` for line kinds, `contour_to_polygons` for polygon kinds — both in [_seg_postprocess.py](_seg_postprocess.py)) extracts `MapElement`s deterministically from the multi-class softmax output. See [docs/plans/segmentation_fallback.md](../../docs/plans/segmentation_fallback.md) for when to flip to it.
+
+The package `__init__.py` imports each concrete head module to trigger the `@register_head` side-effects; `src/branches/__init__.py` imports `heads` so the registry is populated whenever the runtime touches branches.
 
 ## Per-head config schema
 

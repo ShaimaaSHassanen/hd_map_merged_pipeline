@@ -139,3 +139,71 @@ def test_compute_batch_losses_with_empty_samples_returns_empty_dict(tmp_path):
     )
     losses = trainer.compute_batch_losses([])
     assert losses == {}
+
+
+def test_compute_batch_losses_skips_branch_forward_when_no_head_requires_features(monkeypatch, tmp_path):
+    """Pin the speed lever: when every enabled head has ``requires_branch_features=False``,
+    the trainer must not call ``branch.forward_features_batch`` at all.
+
+    This is what enables the unified-seg-only configuration to skip the redundant ground
+    backbone forward — it's the dominant per-step cost when the head owns its own
+    encoder. Pre-fix the trainer ran the backbone unconditionally (~50% wasted compute);
+    post-fix it short-circuits before the call.
+    """
+    branch = make_stub_branch()
+    self_contained = make_stub_query_head(
+        name="self_contained_head", loss_value=1.0, requires_branch_features=False,
+    )
+
+    real_forward_batch = branch.forward_features_batch
+    call_count = {"n": 0}
+
+    def _spy(samples):
+        call_count["n"] += 1
+        return real_forward_batch(samples)
+
+    monkeypatch.setattr(branch, "forward_features_batch", _spy)
+
+    trainer = BranchTrainer(
+        branch=branch,
+        train_dataset=[],
+        val_dataset=None,
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
+        top_level_components={"heads": {"self_contained_head": self_contained}},
+    )
+    losses = trainer.compute_batch_losses([_bare_sample()])
+    assert call_count["n"] == 0, "branch.forward_features_batch must not run when no head needs features"
+    assert "self_contained_head" in losses, "self-contained head must still be dispatched"
+
+
+def test_compute_batch_losses_runs_branch_when_any_head_requires_features(monkeypatch, tmp_path):
+    """Mixed case: one self-contained head + one feature-consuming head → branch must run.
+
+    The skip is all-or-nothing on the branch (a single backbone pass serves every consumer);
+    so any head with ``requires_branch_features=True`` keeps the forward alive.
+    """
+    branch = make_stub_branch()
+    self_contained = make_stub_query_head(
+        name="self_contained", loss_value=1.0, requires_branch_features=False,
+    )
+    feature_consuming = make_stub_query_head(name="needs_feats", loss_value=2.0)
+
+    real_forward_batch = branch.forward_features_batch
+    call_count = {"n": 0}
+
+    def _spy(samples):
+        call_count["n"] += 1
+        return real_forward_batch(samples)
+
+    monkeypatch.setattr(branch, "forward_features_batch", _spy)
+
+    trainer = BranchTrainer(
+        branch=branch,
+        train_dataset=[],
+        val_dataset=None,
+        config=TrainerConfig(device="cpu", runs_dir=tmp_path),
+        top_level_components={"heads": {"self_contained": self_contained, "needs_feats": feature_consuming}},
+    )
+    losses = trainer.compute_batch_losses([_bare_sample()])
+    assert call_count["n"] == 1
+    assert {"self_contained", "needs_feats"} <= set(losses.keys())

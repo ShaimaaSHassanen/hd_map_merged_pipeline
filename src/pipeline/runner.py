@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-from branches.base import modality_key, resolve_owning_branch
+from branches.base import head_can_run, head_requires_branch_features, modality_key, resolve_owning_branch
 from confidence.router import ConfidenceRouter
 from core.confidence import ThresholdConfig
 from core.element import MapElement, stamp_source_branch_if_unset
@@ -122,10 +122,16 @@ class PipelineRunner:
         even for multi-modal heads.
         """
         features_per_branch: dict[str, object] = {}
+        any_head_needs_features = any(head_requires_branch_features(h) for h in self.heads)
         for branch in self.branches:
             timing = StageTiming(name=f"features:{branch.name}")
             if self.config.skip_branch_inference:
                 pass
+            elif not any_head_needs_features:
+                log.debug(
+                    "branch %s skipped — no enabled head requires branch features",
+                    branch.name,
+                )
             elif not all(sample.has_field(f) for f in branch.requires):
                 log.debug(
                     "branch %s skipped — sample lacks required fields %s",
@@ -144,12 +150,8 @@ class PipelineRunner:
             timing = StageTiming(name=f"head:{head.name}")
             owning_branch = resolve_owning_branch(head, self.branches)
             owning_name = owning_branch.name if owning_branch is not None else None
-            attended = (
-                head.attended_modalities(features_per_branch)
-                if hasattr(head, "attended_modalities")
-                else [m for m in getattr(head, "attend_to", []) if m in features_per_branch]
-            )
-            if self.config.skip_branch_inference or not attended:
+            skip_head = self.config.skip_branch_inference or not head_can_run(head, features_per_branch)
+            if skip_head:
                 elements: list[MapElement] = []
                 if not self.config.skip_branch_inference:
                     log.debug(

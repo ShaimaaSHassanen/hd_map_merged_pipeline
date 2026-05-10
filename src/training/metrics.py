@@ -27,7 +27,7 @@ from shapely.geometry import Polygon as ShapelyPolygon
 
 from core.element import MapElement
 from core.element_types import ElementType
-from core.geometry import Polygon3D, Polyline3D
+from core.geometry import Polygon3D, Polyline3D, unique_vertex_count
 
 
 @dataclass(frozen=True)
@@ -245,10 +245,18 @@ def _mean_min_vertex_distance(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def _polygon_iou(p: MapElement, g: MapElement) -> float:
-    """2D IoU of two polygon planar projections. ``0.0`` for non-polygon geometries."""
+    """2D IoU of two polygon planar projections. ``0.0`` for non-polygon geometries.
+
+    Returns ``0.0`` for polygons with fewer than 3 unique vertices — shapely's
+    ``Polygon`` constructor raises on degenerate inputs (``A linearring requires at
+    least 4 coordinates``). This is a defence-in-depth: head emitters should also
+    filter degenerate polygons before construction.
+    """
     p_xy = _polygon_xy(p)
     g_xy = _polygon_xy(g)
     if p_xy is None or g_xy is None:
+        return 0.0
+    if unique_vertex_count(p_xy, tol=1e-6) < 3 or unique_vertex_count(g_xy, tol=1e-6) < 3:
         return 0.0
     p_poly = ShapelyPolygon(p_xy)
     g_poly = ShapelyPolygon(g_xy)
@@ -261,6 +269,8 @@ def _polygon_iou(p: MapElement, g: MapElement) -> float:
     inter = p_poly.intersection(g_poly).area
     union = p_poly.union(g_poly).area
     return float(inter / union) if union > 0 else 0.0
+
+
 
 
 def _polygon_xy(el: MapElement) -> np.ndarray | None:

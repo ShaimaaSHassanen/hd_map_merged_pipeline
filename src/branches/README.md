@@ -27,6 +27,7 @@ class QueryHead(nn.Module):                                               # only
     name: str
     output_element_types: tuple[ElementType, ...]
     attend_to: list[str] = ["ground"]                                     # modalities the head's queries cross-attend to
+    requires_branch_features: bool = True                                  # False on self-contained heads (own encoder); gates branch backbone forward
     def forward_inference(self, features_per_branch: dict[str, Tensor], sample) -> list[MapElement]: ...
     def compute_loss(self, features_per_branch: dict[str, Tensor], samples: list[Sample]) -> Tensor: ...
     def freeze_all_except_class(self, class_name: str) -> None: ...        # active-learning hook
@@ -59,6 +60,25 @@ empty (used by both the runner's `_dispatch_feature_centric` and the trainer's
 `_features_per_branch_batch`), but concrete branches should set it explicitly. Heads receive
 `dict[str, Tensor]`, locking in the multi-modal dispatch shape ahead of Phase 3's additional
 branches.
+
+### `QueryHead.requires_branch_features` — gate the branch backbone forward
+
+Defaults to `True` — DETR-style heads cross-attend to backbone features and need them to
+run. A head that owns its own encoder (the SegFormer-based [`UnifiedSegHead`](../heads/unified_seg.py))
+sets it to `False` and ignores `features_per_branch` entirely. When *every* enabled head
+sets `False`, the trainer / runner skips `branch.forward_features(_batch)` for that branch —
+the dominant per-step cost on the ground branch — and `features_per_branch` arrives empty
+at every head. This is the speed lever for unified-seg-only configurations (≈50% faster
+per step in that mode).
+
+The two duck-typed helpers in [base.py](base.py) keep the gate consistent across every
+dispatch site (trainer's `_features_per_branch_batch`, `compute_batch_losses`,
+`_predict_one_sample`; runner's `_dispatch_feature_centric`):
+
+| Helper | Returns | Used by |
+|---|---|---|
+| `head_requires_branch_features(head)` | `getattr(head, "requires_branch_features", True)` | The "should we even run the backbone?" check before `forward_features(_batch)` |
+| `head_can_run(head, features_per_branch)` | `True` if the head doesn't need features OR at least one of its `attend_to` modalities is present | Per-head dispatch gate; combines the `requires_branch_features` exemption with the existing `attended_modalities` check so a self-contained head with empty `features_per_branch` is **not** silently skipped |
 
 ### `Branch.requires` — declared data dependencies
 

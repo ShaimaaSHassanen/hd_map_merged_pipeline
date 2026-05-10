@@ -101,6 +101,96 @@ def test_run_validation_retags_subset_scalars(tmp_path):
     assert not any(tag.startswith("val_subset/") for tag in full_tags)
 
 
+def test_run_validation_writes_n_prediction_images_to_tb(tmp_path):
+    """Pin: ``val_visualize_n_samples=N`` writes exactly N image events tagged
+    ``<scalar_prefix>/predictions/<sample_id>`` to TensorBoard.
+
+    Pre-feature there was no way to see what the model actually predicted at val time
+    — only scalar F1 / loss numbers. This wires the BEV-overlay renderer into the val
+    pass; assert it (a) fires N times, (b) tags them under the right prefix, (c) caps
+    at the budget even when the loader has more samples available.
+    """
+    samples = [_line_sample() for _ in range(5)]
+    loader = DataLoader(samples, batch_size=1, collate_fn=collate_samples)
+    trainer = _perfect_trainer(samples, tmp_path / "ckpt")
+    trainer.config.val_visualize_n_samples = 3
+
+    images: list[tuple[str, int]] = []
+
+    class _Recorder:
+        def add_scalar(self, *args, **kwargs):
+            pass
+
+        def add_image(self, tag, img, step):
+            images.append((tag, int(step)))
+
+        def flush(self):
+            pass
+
+    trainer._writer = _Recorder()
+    trainer._run_validation(loader, epoch=0, global_step=42, subset_size=None, scalar_prefix="val")
+
+    assert len(images) == 3, f"expected 3 image events (budget cap), got {len(images)}"
+    for tag, step in images:
+        assert tag.startswith("val/predictions/"), f"unexpected tag {tag!r}"
+        assert step == 42
+
+
+def test_validate_writes_zero_images_when_budget_zero(tmp_path):
+    """Default ``val_visualize_n_samples=0`` skips image rendering entirely.
+
+    Pin: image events are opt-in. Forgetting to set the knob must not silently slow
+    down the val pass with cv2 rendering or bloat the event file with image frames.
+    """
+    samples = [_line_sample() for _ in range(2)]
+    loader = DataLoader(samples, batch_size=1, collate_fn=collate_samples)
+    trainer = _perfect_trainer(samples, tmp_path / "ckpt")
+    assert trainer.config.val_visualize_n_samples == 0
+
+    images: list = []
+
+    class _Recorder:
+        def add_scalar(self, *args, **kwargs):
+            pass
+
+        def add_image(self, *args, **kwargs):
+            images.append(args)
+
+        def flush(self):
+            pass
+
+    trainer._writer = _Recorder()
+    trainer._run_validation(loader, epoch=0, global_step=0, subset_size=None, scalar_prefix="val")
+    assert images == [], "no image events should fire when val_visualize_n_samples=0"
+
+
+def test_validate_image_prefix_none_skips_rendering_even_with_budget(tmp_path):
+    """When called without ``image_prefix`` (e.g. direct ``validate()`` call from a notebook)
+    the image-write path is skipped — the writer is still safe to be None or absent. Pin
+    that the budget is gated on the prefix being present, not just on the writer.
+    """
+    samples = [_line_sample() for _ in range(2)]
+    loader = DataLoader(samples, batch_size=1, collate_fn=collate_samples)
+    trainer = _perfect_trainer(samples, tmp_path / "ckpt")
+    trainer.config.val_visualize_n_samples = 4
+
+    images: list = []
+
+    class _Recorder:
+        def add_scalar(self, *args, **kwargs):
+            pass
+
+        def add_image(self, *args, **kwargs):
+            images.append(args)
+
+        def flush(self):
+            pass
+
+    trainer._writer = _Recorder()
+    trainer.validate(loader, subset_size=None)  # no image_prefix
+    assert images == [], "validate(image_prefix=None) must not fire image events"
+
+
 def test_run_validation_returns_canonical_keys_for_best_tracker(tmp_path):
     """``_run_validation`` returns the canonical ``val_*`` keyed dict so the best-tracker
     can read ``val_f1/macro`` regardless of subset / full origin.

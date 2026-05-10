@@ -1,6 +1,17 @@
 #!/usr/bin/env python
 """Visualize inference outputs against the BEV image: queue.jsonl + hd_map.osm overlays.
 
+Two layers per subplot:
+
+- **Exported** (from ``<run>/export/lanelet2/hd_map.osm``) — solid lines, full-opacity. The
+  high-confidence outputs that survived the router's export threshold and made it into the
+  Lanelet2 map. For per-sample subplots these are clipped to the sample's BEV frustum
+  (the OSM file is global; only geometry within ±BEV_HALF_EXTENT_M of ego shows up).
+- **Queued** (from ``<run>/review/queue.jsonl``) — dashed lines, confidence-attenuated. The
+  below-threshold outputs awaiting human review.
+
+Examples:
+
   # Auto-pick first sample with queued elements:
   python scripts/visualize_inference.py outputs/run_001
 
@@ -37,11 +48,14 @@ from matplotlib.lines import Line2D
 
 import data.datasets  # noqa: F401  (registry side-effects)
 from core.config import load_config
-from core.element import MapElement
+from core.element import MapElement, SourceInfo
 from core.element_types import ElementType
 from core.geometry import Polygon3D, Polyline3D
 from core.vrf import utm_to_vrf
-from loaders.bev_image import BEV_HALF_EXTENT_M, BEV_RESOLUTION_M, BEV_SIZE_PX
+from loaders.bev_image import (
+    BEV_HALF_EXTENT_M, BEV_RESOLUTION_M, BEV_SIZE_PX,
+    vrf_to_pixel as _bev_vrf_to_pixel,
+)
 from review.queue import ReviewQueue
 from utils.logging import setup_logging
 
@@ -64,22 +78,124 @@ _TYPE_COLORS: dict[ElementType, str] = {
 _DEFAULT_COLOR = "#ffffff"
 
 
+# Reverse of `src/export/lanelet2.py::_ELEMENT_TYPE_TAGS` — maps the OSM `type` tag back to
+# the originating ElementType so the visualizer can re-key exported elements by colour.
+# Subtype is consulted only to disambiguate `line_thin` (lane centerline vs marking line).
+_OSM_TYPE_TO_ELEMENT: dict[str, ElementType] = {
+    "line_thin": ElementType.MARKING_LINE,
+    "road_marking": ElementType.MARKING_POLYGON,
+    "curbstone": ElementType.CURB,
+    "traffic_sign": ElementType.TRAFFIC_SIGN,
+    "traffic_light": ElementType.TRAFFIC_LIGHT,
+    "pole": ElementType.POLE,
+    "construction_obstacle": ElementType.CONSTRUCTION_OBSTACLE,
+    "construction_zone": ElementType.CONSTRUCTION_SITE,
+    "relation": ElementType.RELATION,
+}
+
+
 def _color_for(element_type: ElementType) -> str:
     return _TYPE_COLORS.get(element_type, _DEFAULT_COLOR)
 
 
 def vrf_to_pixel(vrf_xy: np.ndarray) -> np.ndarray:
-    """Project ``(N, 2)`` vehicle-frame xy in meters to ``(N, 2)`` BEV pixel ``(col, row)``.
-
-    Convention: BEV is ``BEV_SIZE_PX``² with ego at the center; vehicle heading points up
-    in the image. VRF +x (forward) → decreasing row; VRF +y (left) → decreasing col.
-    Mirror of :mod:`data.transforms.bev_project`'s point-cloud rasterization at lines 45-46
-    — keep the two in sync if either changes.
+    """Re-export of :func:`loaders.bev_image.vrf_to_pixel` — kept here so the script's
+    test (`tests/scripts/test_visualize_inference.py`) and the head's GT rasterization
+    (`heads/unified_seg.py`) call the same canonical implementation.
     """
-    center = BEV_SIZE_PX / 2.0
-    cols = center - vrf_xy[:, 1] / BEV_RESOLUTION_M
-    rows = center - vrf_xy[:, 0] / BEV_RESOLUTION_M
-    return np.stack([cols, rows], axis=1)
+    return _bev_vrf_to_pixel(vrf_xy)
+
+
+def _load_osm_elements(osm_path: Path, *, source_crs: str = "EPSG:32632") -> list[MapElement]:
+    """Parse a Lanelet2 OSM-XML export into ``MapElement`` objects in UTM coordinates.
+
+    Inverse of :class:`export.lanelet2.Lanelet2Exporter`: walks the XML, resolves each
+    ``<way>``'s node refs back to lat/lon, projects WGS84 → UTM via the same source CRS
+    the exporter used, and re-keys the OSM ``type`` tag back to :class:`ElementType` via
+    :data:`_OSM_TYPE_TO_ELEMENT`. ``hd_map_pipeline:attr:*`` and ``…:confidence`` tags
+    round-trip into ``MapElement.attributes`` and ``.confidence`` respectively.
+
+    Returns an empty list when the file is missing or contains no ways. Each emitted
+    element carries ``SourceInfo(head="lanelet2_export")`` so the rendering layer can
+    distinguish exported geometry from review-queued geometry.
+    """
+    if not osm_path.exists():
+        return []
+    from lxml import etree
+    from pyproj import Transformer
+
+    tree = etree.parse(str(osm_path))
+    root = tree.getroot()
+    nodes: dict[str, tuple[float, float]] = {}
+    for node in root.iter("node"):
+        nid = node.get("id")
+        try:
+            lat = float(node.get("lat"))
+            lon = float(node.get("lon"))
+        except (TypeError, ValueError):
+            continue
+        nodes[nid] = (lat, lon)
+    if not nodes:
+        return []
+    to_utm = Transformer.from_crs("EPSG:4326", source_crs, always_xy=True)
+    elements: list[MapElement] = []
+    for way in root.iter("way"):
+        ref_ids = [nd.get("ref") for nd in way.iter("nd")]
+        latlons = [nodes[r] for r in ref_ids if r in nodes]
+        if len(latlons) < 2:
+            continue
+        tags = {t.get("k"): t.get("v") for t in way.iter("tag")}
+        osm_type = tags.get("type", "")
+        element_type = _OSM_TYPE_TO_ELEMENT.get(osm_type)
+        if element_type is None:
+            continue
+        # `line_thin` doubles as both lane centerlines and marking lines — disambiguate via subtype.
+        if osm_type == "line_thin" and tags.get("subtype") == "lane_centerline":
+            element_type = ElementType.LANE
+        # WGS84 → UTM xy; z stays 0 (the exporter writes ele=0 by default).
+        utm_xy = np.array([to_utm.transform(lon, lat) for lat, lon in latlons], dtype=np.float64)
+        utm_xyz = np.column_stack([utm_xy, np.zeros(len(utm_xy))])
+        attributes: dict = {k.removeprefix("hd_map_pipeline:attr:"): v for k, v in tags.items()
+                            if k.startswith("hd_map_pipeline:attr:")}
+        try:
+            confidence = float(tags.get("hd_map_pipeline:confidence", "0.0"))
+        except ValueError:
+            confidence = 0.0
+        # The exporter emits all closed shapes as ways too — distinguish by whether first/last
+        # node refs match (closed → polygon, otherwise polyline).
+        is_closed = len(ref_ids) >= 4 and ref_ids[0] == ref_ids[-1]
+        geom = Polygon3D(points=utm_xyz[:-1] if is_closed else utm_xyz) if is_closed else Polyline3D(points=utm_xyz)
+        elements.append(MapElement(
+            element_type=element_type,
+            geometry=geom,
+            attributes=attributes,
+            confidence=confidence,
+            source=SourceInfo(branch="", head="lanelet2_export", sample_id=""),
+        ))
+    return elements
+
+
+def _clip_to_sample_frustum(elements: list[MapElement], pose) -> list[MapElement]:
+    """Filter ``elements`` to those with at least one vertex within the BEV crop of ``pose``.
+
+    Exported elements are global (no per-sample id) — when rendering a single sample's BEV,
+    only the geometry that actually falls inside that sample's ±BEV_HALF_EXTENT_M frustum is
+    relevant. Anything else clutters the plot or projects off-axes.
+    """
+    if pose is None:
+        return elements
+    out: list[MapElement] = []
+    for el in elements:
+        geom = el.geometry
+        if not isinstance(geom, (Polyline3D, Polygon3D)):
+            continue
+        if geom.points.shape[0] == 0:
+            continue
+        vrf = utm_to_vrf(geom.points, pose.x_utm, pose.y_utm, pose.yaw_deg)
+        in_frustum = (np.abs(vrf[:, 0]) <= BEV_HALF_EXTENT_M) & (np.abs(vrf[:, 1]) <= BEV_HALF_EXTENT_M)
+        if in_frustum.any():
+            out.append(el)
+    return out
 
 
 def _group_by_sample(elements: Iterable[MapElement]) -> dict[str, list[MapElement]]:
@@ -145,18 +261,25 @@ def _build_legend(ax, present_types: set[ElementType]) -> None:
 def _render_sample(
     ax,
     sample_id: str,
-    elements: list[MapElement],
+    queued_elements: list[MapElement],
     *,
     bev_image: np.ndarray | None,
     pose,
+    exported_elements: list[MapElement] | None = None,
 ) -> None:
     """Render one sample subplot: BEV underlay + per-element overlays + title.
+
+    Two overlay layers: ``exported_elements`` (the lanelet2 / OSM map output, drawn solid
+    and full-opacity — these are the high-confidence outputs that survived the router's
+    export threshold) and ``queued_elements`` (the review-queue.jsonl entries, drawn
+    dashed and confidence-attenuated — below the export threshold, awaiting review).
 
     The title carries the maximum element-vertex distance from the ego pose (in metres) — a
     quick "is the model producing realistic-scale geometry?" sanity check. A degenerate
     head whose geometry decoder hasn't learned scale yet will produce sub-metre extents,
     visible immediately as a tiny number next to the sample id.
     """
+    exported_elements = exported_elements or []
     if bev_image is not None:
         # Display the intensity (red) channel only as grayscale. The 3-channel composite
         # (intensity / max-z / min-z) blends into mush and obscures lane markings; the
@@ -173,16 +296,21 @@ def _render_sample(
         ax.set_aspect("equal")
     in_pixels = bev_image is not None
     present_types: set[ElementType] = set()
-    for el in elements:
-        _draw_element_on_axes(ax, el, pose=pose, in_pixels=in_pixels, style="-")
+    for el in exported_elements:
+        _draw_element_on_axes(ax, el, pose=pose, in_pixels=in_pixels, style="-", base_alpha=1.0)
+        present_types.add(el.element_type)
+    for el in queued_elements:
+        _draw_element_on_axes(ax, el, pose=pose, in_pixels=in_pixels, style="--")
         present_types.add(el.element_type)
     if in_pixels:
         center = BEV_SIZE_PX / 2.0
         ax.plot(center, center, marker="x", color="red", markersize=10, markeredgewidth=2)
     _build_legend(ax, present_types)
-    max_extent_m = _max_distance_from_ego_m(elements, pose) if pose is not None else None
+    all_elements = exported_elements + queued_elements
+    max_extent_m = _max_distance_from_ego_m(all_elements, pose) if pose is not None else None
     extent_str = f", max_ext={max_extent_m:.2f} m" if max_extent_m is not None else ""
-    ax.set_title(f"{sample_id}  ({len(elements)} el{extent_str})", fontsize=9)
+    counts = f"{len(exported_elements)} exp + {len(queued_elements)} q"
+    ax.set_title(f"{sample_id}  ({counts}{extent_str})", fontsize=9)
 
 
 def _max_distance_from_ego_m(elements: list[MapElement], pose) -> float | None:
@@ -207,26 +335,44 @@ def _max_distance_from_ego_m(elements: list[MapElement], pose) -> float | None:
     return max_d if found_any else None
 
 
-def _render_global(ax, elements: list[MapElement]) -> None:
-    """Render a multi-sample UTM scatter — no BEV underlay, all geometries in raw UTM xy."""
+def _render_global(
+    ax,
+    queued_elements: list[MapElement],
+    *,
+    exported_elements: list[MapElement] | None = None,
+) -> None:
+    """Render a multi-sample UTM scatter — no BEV underlay, all geometries in raw UTM xy.
+
+    Exported elements (from the OSM export) are drawn solid + full-opacity; queued
+    elements (review-queue.jsonl) are drawn dashed + confidence-attenuated.
+    """
+    exported_elements = exported_elements or []
     present_types: set[ElementType] = set()
-    for el in elements:
-        _draw_element_on_axes(ax, el, in_pixels=False, style="-")
+    for el in exported_elements:
+        _draw_element_on_axes(ax, el, in_pixels=False, style="-", base_alpha=1.0)
+        present_types.add(el.element_type)
+    for el in queued_elements:
+        _draw_element_on_axes(ax, el, in_pixels=False, style="--")
         present_types.add(el.element_type)
     ax.set_aspect("equal")
     ax.set_xlabel("UTM x (m)")
     ax.set_ylabel("UTM y (m)")
     ax.grid(True, alpha=0.3)
     _build_legend(ax, present_types)
-    ax.set_title(f"global UTM view — {len(elements)} elements")
+    ax.set_title(f"global UTM — {len(exported_elements)} exported + {len(queued_elements)} queued")
 
 
 def _load_dataset_index(pipeline_cfg_path: Path):
-    """Load the dataset declared in pipeline.yaml and return a key → sample lookup.
+    """Load the dataset declared in pipeline.yaml and return a (lookup, all_keys) pair.
 
-    Returns ``None`` when the dataset can't be constructed (e.g. data root missing on this
-    machine) so the caller can fall back to ``--no-bev`` rendering. The full ``key → index``
-    map is built up-front; cost is one dict comprehension over the dataset's pose list.
+    Returns ``(None, [])`` when the dataset can't be constructed (e.g. data root missing on
+    this machine) so the caller can fall back to ``--no-bev`` rendering. The full
+    ``key → index`` map is built up-front; cost is one dict comprehension over the
+    dataset's pose list.
+
+    ``all_keys`` is the dataset's full sample-id list in load order — used when the review
+    queue is empty (e.g. every emitted element met the export threshold) and the visualizer
+    still needs sample ids to render against.
     """
     from data.datasets.base import dataset_from_config
 
@@ -235,13 +381,14 @@ def _load_dataset_index(pipeline_cfg_path: Path):
         dataset = dataset_from_config(cfg["dataset"])
     except Exception as e:
         log.warning("could not load dataset from %s: %s — falling back to no-BEV mode", pipeline_cfg_path, e)
-        return None
+        return None, []
 
     poses = getattr(dataset, "_poses", None)
     if poses is None:
         log.warning("dataset has no ``_poses`` index — falling back to no-BEV mode")
-        return None
+        return None, []
     key_to_index: dict[str, int] = {pose.key: i for i, pose in enumerate(poses)}
+    all_keys = [pose.key for pose in poses]
 
     def lookup(sample_id: str):
         idx = key_to_index.get(sample_id)
@@ -249,22 +396,36 @@ def _load_dataset_index(pipeline_cfg_path: Path):
             return None
         return dataset[idx]
 
-    return lookup
+    return lookup, all_keys
 
 
-def _pick_sample_ids(grouped: dict[str, list[MapElement]], requested: str | None, grid: int) -> list[str]:
-    """Decide which sample ids to render based on CLI flags."""
+def _pick_sample_ids(
+    grouped: dict[str, list[MapElement]],
+    requested: str | None,
+    grid: int,
+    *,
+    fallback_keys: list[str] | None = None,
+) -> list[str]:
+    """Decide which sample ids to render based on CLI flags.
+
+    Prefer queue-keyed sample ids (those bear element overlays out of the box); when the
+    queue is empty (every emission met the export threshold and went straight to the OSM
+    map, leaving review/queue.jsonl empty) and ``fallback_keys`` is supplied, fall back
+    to the dataset's first ``grid`` keys so the user still sees BEV underlays + clipped
+    exported overlays.
+    """
     if requested is not None:
-        if requested not in grouped:
+        if requested not in grouped and requested not in (fallback_keys or []):
             raise SystemExit(
-                f"sample id {requested!r} not found in queue.jsonl. "
-                f"Available (first 10): {list(grouped)[:10]}"
+                f"sample id {requested!r} not found in queue.jsonl or dataset. "
+                f"Available (first 10 in queue): {list(grouped)[:10]}"
             )
         return [requested]
     candidates = [s for s in grouped if s]  # drop the "" bucket
-    if grid > 1:
-        return candidates[:grid]
-    return candidates[:1]
+    if not candidates and fallback_keys:
+        candidates = list(fallback_keys)
+    n = max(1, grid)
+    return candidates[:n]
 
 
 def _figsize_for(n: int) -> tuple[float, float]:
@@ -292,17 +453,30 @@ def main() -> int:
     queued = list(ReviewQueue(queue_path))
     log.info("loaded %d elements from %s", len(queued), queue_path)
 
+    osm_path = args.run_dir / "export" / "lanelet2" / "hd_map.osm"
+    exported = _load_osm_elements(osm_path)
+    if exported:
+        log.info("loaded %d elements from %s", len(exported), osm_path)
+    elif osm_path.exists():
+        log.info("no recognised ways in %s", osm_path)
+    else:
+        log.info("no OSM export at %s — rendering queue.jsonl only", osm_path)
+
     if args.no_bev:
         fig, ax = plt.subplots(figsize=(10, 10))
-        _render_global(ax, queued)
+        _render_global(ax, queued, exported_elements=exported)
     else:
         grouped = _group_by_sample(queued)
-        sample_ids = _pick_sample_ids(grouped, args.sample_id, args.grid)
-        lookup = _load_dataset_index(args.pipeline_config)
+        lookup, all_keys = _load_dataset_index(args.pipeline_config)
+        sample_ids = _pick_sample_ids(grouped, args.sample_id, args.grid, fallback_keys=all_keys)
         if lookup is None:
             log.warning("dataset unavailable — falling back to --no-bev")
             fig, ax = plt.subplots(figsize=(10, 10))
-            _render_global(ax, queued)
+            _render_global(ax, queued, exported_elements=exported)
+        elif not sample_ids:
+            log.warning("no sample ids to render (empty queue + empty dataset) — falling back to --no-bev")
+            fig, ax = plt.subplots(figsize=(10, 10))
+            _render_global(ax, queued, exported_elements=exported)
         else:
             n = len(sample_ids)
             cols = math.ceil(math.sqrt(n))
@@ -318,7 +492,14 @@ def main() -> int:
                 else:
                     bev = sample.bev_image
                     pose = sample.sample_pose
-                _render_sample(ax, sample_id, grouped[sample_id], bev_image=bev, pose=pose)
+                _render_sample(
+                    ax,
+                    sample_id,
+                    grouped.get(sample_id, []),
+                    bev_image=bev,
+                    pose=pose,
+                    exported_elements=_clip_to_sample_frustum(exported, pose),
+                )
             for j in range(n, rows * cols):
                 axes[j // cols][j % cols].axis("off")
 

@@ -164,6 +164,7 @@ def make_stub_query_head(
     predict_gt: bool = False,
     attend_to: list[str] | None = None,
     output_element_types: tuple[ElementType, ...] = (ElementType.CURB,),
+    requires_branch_features: bool = True,
 ):
     """Build a minimal :class:`QueryHead` stub for trainer / runner tests.
 
@@ -190,6 +191,7 @@ def make_stub_query_head(
     _StubQueryHead.name = name
     _StubQueryHead.output_element_types = output_element_types
     _StubQueryHead.attend_to = list(attend_to) if attend_to is not None else ["ground"]
+    _StubQueryHead.requires_branch_features = bool(requires_branch_features)
 
     def _init(self) -> None:
         nn.Module.__init__(self)

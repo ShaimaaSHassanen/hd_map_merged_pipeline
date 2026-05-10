@@ -34,7 +34,7 @@ from torch import nn, optim
 from torch.utils.data import DataLoader, Subset
 from tqdm.auto import tqdm
 
-from branches.base import Branch, modality_key
+from branches.base import Branch, head_can_run, head_requires_branch_features, modality_key
 from core.element import MapElement, stamp_source_branch_if_unset
 from core.element_types import ElementType
 from data.collate import collate_samples
@@ -202,6 +202,12 @@ class TrainerConfig:
     val_every_n_steps_subset: int | None = None
     val_every_n_steps_full: int | None = None
     val_subset_size: int = 64                 # samples in subset val
+    # Number of validation samples per pass to render as BEV+overlay images and write to
+    # TensorBoard under ``<prefix>/predictions/<sample_id>``. ``0`` disables the feature
+    # (cheap default — image events bloat event files faster than scalars). Bump to ~4-8
+    # when you want the IMAGES tab to show what the model is actually predicting on
+    # disk, alongside the F1 / loss scalars in the SCALARS tab.
+    val_visualize_n_samples: int = 0
 
     # ─── Logging ─────────────────────────────────────────────────────────────
     log_every_n_steps: int = 50
@@ -255,6 +261,7 @@ class TrainerConfig:
             val_every_n_steps_subset=training_cfg.get("val_every_n_steps_subset"),
             val_every_n_steps_full=training_cfg.get("val_every_n_steps_full"),
             val_subset_size=int(training_cfg.get("val_subset_size", 64)),
+            val_visualize_n_samples=int(training_cfg.get("val_visualize_n_samples", 0)),
             dry_run=dry_run_override or bool(training_cfg.get("dry_run", False)),
             loss_weights=loss_weights or {},
             device=str(training_cfg.get("device", "auto")),
@@ -415,6 +422,16 @@ class BranchTrainer:
                 else:
                     module.eval()
 
+    def _any_enabled_head_requires_branch_features(self) -> bool:
+        """True iff at least one enabled head reads from ``features_per_branch``.
+
+        Self-contained heads (``QueryHead.requires_branch_features = False``) own their
+        own encoder and ignore the branch features. When *every* enabled head is
+        self-contained, the branch backbone forward is wasted compute — skip it.
+        """
+        heads = self.top_level_components.get("heads", {})
+        return any(head_requires_branch_features(h) for h in heads.values())
+
     def _features_per_branch_batch(self, samples: list) -> dict[str, torch.Tensor]:
         """Run available branches and key the result by modality.
 
@@ -422,8 +439,13 @@ class BranchTrainer:
         fields the branch declares in ``Branch.requires``. Mixed batches (some samples
         with the modality, some without) skip the branch — caller is responsible for
         sorting samples into homogeneous batches per modality availability.
+
+        Skipped entirely when no enabled head needs branch features (e.g. only the
+        unified-seg head is enabled) — eliminates a redundant backbone forward per step.
         """
         out: dict[str, torch.Tensor] = {}
+        if not self._any_enabled_head_requires_branch_features():
+            return out
         if _branch_runnable_on(self.branch, samples):
             out[modality_key(self.branch)] = self.branch.forward_features_batch(samples)
         return out
@@ -434,14 +456,16 @@ class BranchTrainer:
         Mirrors the pipeline runner's per-sample path: extract available branch features,
         dispatch to every head whose ``attend_to`` overlaps the available modalities, and
         post-stamp ``SourceInfo.branch`` with the owning branch's name on elements emitted
-        with ``branch=""``. Heads with no available modalities are skipped.
+        with ``branch=""``. Heads with no available modalities are skipped — except heads
+        with ``requires_branch_features=False``, which run unconditionally because they
+        own their own encoder.
         """
         features_per_branch: dict[str, torch.Tensor] = {}
-        if _branch_runnable_on(self.branch, [sample]):
+        if self._any_enabled_head_requires_branch_features() and _branch_runnable_on(self.branch, [sample]):
             features_per_branch[modality_key(self.branch)] = self.branch.forward_features(sample)
         elements: list[MapElement] = []
         for head in self.top_level_components.get("heads", {}).values():
-            if not head.attended_modalities(features_per_branch):
+            if not head_can_run(head, features_per_branch):
                 continue
             elements.extend(
                 stamp_source_branch_if_unset(
@@ -470,7 +494,7 @@ class BranchTrainer:
         features_per_branch = self._features_per_branch_batch(samples)
         losses: dict[str, torch.Tensor] = {}
         for head_name, head in heads.items():
-            if not head.attended_modalities(features_per_branch):
+            if not head_can_run(head, features_per_branch):
                 continue
             losses[head_name] = head.compute_loss(features_per_branch, samples)
         return losses
@@ -689,7 +713,12 @@ class BranchTrainer:
         doc); a non-None value runs the cheap tiered-validation subset and tags scalars
         under ``val_subset/*`` so they don't poison the canonical ``val/*`` series.
         """
-        metrics = self.validate(val_loader, subset_size=subset_size)
+        metrics = self.validate(
+            val_loader,
+            subset_size=subset_size,
+            image_prefix=scalar_prefix,
+            global_step=global_step,
+        )
         if not metrics:
             return {}
         # ``validate()`` returns flat keys like ``"val_loss/curbs"`` and ``"val_f1/macro"``
@@ -739,11 +768,39 @@ class BranchTrainer:
                 file=sys.stderr,
             )
 
+    def _write_prediction_image(
+        self,
+        sample: Sample,
+        predictions: list[MapElement],
+        *,
+        prefix: str,
+        global_step: int,
+    ) -> None:
+        """Render one BEV+overlay image and emit it under ``<prefix>/predictions/<sample_id>``.
+
+        Late-imported so the trainer doesn't pull cv2 / numpy-array shaping into the hot
+        scalar path on runs that leave ``val_visualize_n_samples=0`` (the default).
+        """
+        if self._writer is None:
+            return
+        from training.tb_visualizations import render_sample_predictions
+
+        try:
+            img_chw = render_sample_predictions(
+                sample, predictions, gt_elements=sample.gt_elements,
+            )
+        except Exception:  # noqa: BLE001  visualisation must never break training
+            return
+        sample_tag = sample.key.replace("/", "_")
+        self._writer.add_image(f"{prefix}/predictions/{sample_tag}", img_chw, global_step)
+
     def validate(
         self,
         val_loader: DataLoader,
         *,
         subset_size: int | None = None,
+        image_prefix: str | None = None,
+        global_step: int = 0,
     ) -> dict[str, float]:
         """Per-head val loss + per-``kind`` precision / recall / F1.
 
@@ -763,6 +820,11 @@ class BranchTrainer:
         per_sample_metrics: list[dict[str, float]] = []
         gt_kind_counts: Counter[str] = Counter()
         seen_samples = 0
+        viz_budget = (
+            self.config.val_visualize_n_samples
+            if image_prefix is not None and self._writer is not None
+            else 0
+        )
 
         with torch.no_grad():
             for batch in val_loader:
@@ -782,6 +844,11 @@ class BranchTrainer:
                     per_sample_metrics.append(
                         compute_per_sample_metrics(preds, sample.gt_elements or [])
                     )
+                    if viz_budget > 0:
+                        self._write_prediction_image(
+                            sample, preds, prefix=image_prefix, global_step=global_step,
+                        )
+                        viz_budget -= 1
                     for el in sample.gt_elements or []:
                         if el.element_type in (
                             ElementType.MARKING_LINE,

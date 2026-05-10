@@ -22,11 +22,16 @@ branches:
 
 # Top-level head registry keys. Each head's own `attend_to` declares which branches' features
 # it consumes. Aerial-only heads (traffic_sign, pole, construction) land in Phase 3.
+#
+# Currently configured for the unified-seg fallback (one SegFormer for all ground classes).
+# To re-enable the DETR-style per-element heads, swap the list for:
+#   - head:curb
+#   - head:marking_line
+#   - head:marking_polygon
+#   - head:road_topology
+# Mixing both is supported but doubles per-step compute; pick one path.
 heads:
-  - head:curb
-  - head:marking_line
-  - head:marking_polygon
-  - head:road_topology
+  - head:bev_unified_seg
 
 exporters: [lanelet2, nds]
 

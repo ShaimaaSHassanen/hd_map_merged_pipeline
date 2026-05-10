@@ -14,6 +14,7 @@ Framework-level abstractions that everything else depends on. **No ML, no IO, no
 | `UnifiedDescriptor` | [descriptor.py](descriptor.py) | THMA Eq. (1) wrapper — list of `MapElement`s plus the `(s_i, V_i)` activation/descriptor matrix. |
 | `ConfidenceScore` / `ThresholdConfig` | [confidence.py](confidence.py) | Normalized scores and per-class (with per-shape fallback) routing thresholds. |
 | `BBox2D` / `CropExtent3D` | [geometry.py](geometry.py) | Geometric helpers for region queries and VRF crops (defaults match 3DHDNet §III-C). |
+| `unique_vertex_count(xy, *, tol)` | [geometry.py](geometry.py) | Count distinct `(x, y)` rows under a `tol`-spaced snap. Callers gate degenerate-polygon construction on `unique_vertex_count(xy) >= 3` since shapely's `Polygon` linearring needs ≥3 unique vertices — used by the unified-seg head's `contour_to_polygons` (pixel-tol `1.0`) and the polygon-IoU metric (UTM-tol `1e-6`). |
 
 `MapElement` is sacrosanct — every branch head emits it, every exporter consumes it. Schema changes should go through the `schema-keeper` agent.
 
