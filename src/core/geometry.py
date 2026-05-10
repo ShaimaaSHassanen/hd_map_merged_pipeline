@@ -164,6 +164,86 @@ class CropExtent3D:
         return (self.x_min, self.x_max, self.y_min, self.y_max, self.z_min, self.z_max)
 
 
+def arc_length_xy(pts: np.ndarray) -> float:
+    """Total arc length of a polyline along its xy projection (z ignored).
+
+    ``pts`` is ``(N, 2)`` or ``(N, 3+)`` — only the first two columns are used. Returns
+    the sum of consecutive segment lengths, in the input's own units (metres for UTM).
+    Returns ``0.0`` for fewer than 2 points.
+    """
+    if pts.shape[0] < 2:
+        return 0.0
+    return float(np.linalg.norm(np.diff(pts[:, :2], axis=0), axis=1).sum())
+
+
+def resample_by_arc_length(
+    pts: np.ndarray,
+    *,
+    num_points: int | None = None,
+    step: float | None = None,
+    closed: bool = False,
+) -> np.ndarray:
+    """Resample a polyline by arc length. Single helper that subsumes the per-callsite
+    "fixed N samples" / "fixed step in metres" variants used by GT target builders,
+    aggregation cleanup, and stitching.
+
+    Exactly one of ``num_points`` (count-based) or ``step`` (metric-based) must be set.
+    ``closed=True`` treats the polyline as a polygon (appends a closing segment from
+    the last vertex back to the first before resampling).
+
+    The output preserves ``pts``'s dimensionality — ``(N, 2)`` input → ``(M, 2)`` output;
+    ``(N, 3)`` input → ``(M, 3)`` output (interpolated z, no z preservation).
+    """
+    if (num_points is None) == (step is None):
+        raise ValueError("specify exactly one of num_points or step")
+    if pts.shape[0] < 2:
+        return pts.copy()
+    if closed:
+        pts = np.vstack([pts, pts[:1]])
+    diffs = np.diff(pts[:, :2], axis=0)
+    seg_lens = np.linalg.norm(diffs, axis=1)
+    cum = np.concatenate([[0.0], np.cumsum(seg_lens)])
+    total = cum[-1]
+    if total <= 0:
+        return pts[:1].copy()
+    if num_points is not None:
+        n = max(2, int(num_points))
+    else:
+        n = max(2, int(np.ceil(total / step)) + 1)
+    targets = np.linspace(0.0, total, n)
+    out = np.stack(
+        [np.interp(targets, cum, pts[:, d]) for d in range(pts.shape[1])],
+        axis=1,
+    )
+    return out
+
+
+def polygon_area_xy(pts: np.ndarray) -> float:
+    """Shoelace area of a polygon over its xy projection (z ignored).
+
+    ``pts`` is ``(N, 2)`` or ``(N, 3+)``. Returns the unsigned area in input² units
+    (m² for UTM-metres input). Returns ``0.0`` for fewer than 3 vertices.
+    """
+    if pts.shape[0] < 3:
+        return 0.0
+    x, y = pts[:, 0], pts[:, 1]
+    return float(0.5 * abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+
+
+def polyline_chamfer_xy(a: np.ndarray, b: np.ndarray) -> float:
+    """Symmetric mean-min Chamfer distance between two polylines' xy projections.
+
+    Mean of: (a → b) mean of min-distances, and (b → a) mean of min-distances. Used
+    by per-class metric matching and by the aggregator's near-parallel-duplicate
+    dedup. Returns ``inf`` for either-empty input.
+    """
+    if a.shape[0] == 0 or b.shape[0] == 0:
+        return float("inf")
+    diffs = a[:, None, :2] - b[None, :, :2]
+    dists = np.sqrt((diffs ** 2).sum(axis=2))
+    return float((dists.min(axis=1).mean() + dists.min(axis=0).mean()) / 2.0)
+
+
 def unique_vertex_count(xy: np.ndarray, *, tol: float = 1.0) -> int:
     """Count distinct ``(x, y)`` rows in ``xy``, with two vertices treated as identical
     when both coords agree within ``tol`` (in the input's own units).
@@ -191,5 +271,9 @@ __all__ = [
     "Point3D",
     "Polygon3D",
     "Polyline3D",
+    "arc_length_xy",
+    "polygon_area_xy",
+    "polyline_chamfer_xy",
+    "resample_by_arc_length",
     "unique_vertex_count",
 ]

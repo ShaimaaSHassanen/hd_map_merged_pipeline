@@ -21,15 +21,22 @@ from utils.logging import setup_logging
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True, help="Path to a configs/dataset/*.yaml")
+    parser.add_argument("--split", default="train",
+                        help="Dataset split to load (the dataset YAML omits this; the trainer / "
+                             "runner injects it at runtime).")
     parser.add_argument("--limit", type=int, default=5, help="Max samples to load")
     parser.add_argument("--precompute-bev", action="store_true", help="Render and cache missing BEV PNGs")
     args = parser.parse_args()
 
     setup_logging()
-    cfg = OmegaConf.to_container(OmegaConf.load(args.config), resolve=True)
+    raw = OmegaConf.to_container(OmegaConf.load(args.config), resolve=True)
+    # Dataset YAMLs wrap config under a top-level `dataset:` key so they're includes-mergeable
+    # into pipeline.yaml. Unwrap here; default to the whole dict for legacy flat configs.
+    dataset_cfg = raw.get("dataset", raw)
+    dataset_cfg.setdefault("split", args.split)
 
-    dataset = dataset_from_config(cfg)
-    print(f"Dataset: {cfg['name']}, total samples: {len(dataset)}")
+    dataset = dataset_from_config(dataset_cfg)
+    print(f"Dataset: {dataset_cfg['name']} (split={dataset_cfg['split']}), total samples: {len(dataset)}")
 
     for i in range(min(args.limit, len(dataset))):
         sample = dataset[i]

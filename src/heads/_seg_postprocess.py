@@ -38,6 +38,7 @@ def skeletonize_to_polylines(
     *,
     min_length_px: int = 5,
     simplify_tolerance_px: float = 1.0,
+    split_branches: bool = False,
 ) -> list[np.ndarray]:
     """Binary mask → list of ``(M, 2)`` pixel-coord polylines, one per connected component.
 
@@ -47,6 +48,13 @@ def skeletonize_to_polylines(
     walk from the longest endpoint, then simplified to ``simplify_tolerance_px`` pixels
     via Ramer-Douglas-Peucker (`cv2.approxPolyDP`).
 
+    ``split_branches=True`` removes branch-point pixels (skeleton pixels with > 2
+    8-connected neighbours) BEFORE connected-components labelling, so a Y-junction in
+    the skeleton becomes three separate polyline segments instead of one tangled walk.
+    Used by the offline aggregator where junction topology matters; the per-sample
+    head leaves it ``False`` because per-frame junctions are usually too small to be
+    visible at sample scale.
+
     Returns an empty list if the mask is empty or every blob is too small.
     """
     if mask.dtype != np.uint8:
@@ -54,6 +62,10 @@ def skeletonize_to_polylines(
     if mask.sum() == 0:
         return []
     skeleton = skeletonize(mask > 0).astype(np.uint8)
+    if split_branches:
+        neighbours = _count_skeleton_neighbours(skeleton)
+        skeleton = skeleton.copy()
+        skeleton[(skeleton.astype(bool)) & (neighbours > 2)] = 0
     labeled, n_components = label(skeleton, connectivity=2, return_num=True)
     out: list[np.ndarray] = []
     for comp_id in range(1, n_components + 1):
@@ -68,6 +80,19 @@ def skeletonize_to_polylines(
         simplified = cv2.approxPolyDP(as_cv, simplify_tolerance_px, closed=False)
         out.append(simplified.reshape(-1, 2).astype(np.float64))
     return out
+
+
+def _count_skeleton_neighbours(skel: np.ndarray) -> np.ndarray:
+    """For each pixel, count 8-connected neighbours that are also skeleton pixels.
+
+    Used to detect branch points (count > 2) and endpoints (count == 1). The 3x3
+    convolution sums the centre + 8 neighbours, then we subtract the centre back out.
+    """
+    from scipy.ndimage import convolve
+    skel_b = skel.astype(np.uint8)
+    kernel = np.ones((3, 3), dtype=np.uint8)
+    total = convolve(skel_b, kernel, mode="constant", cval=0)
+    return total - skel_b
 
 
 def contour_to_polygons(

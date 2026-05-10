@@ -59,6 +59,41 @@ def test_skeletonize_to_polylines_empty_mask_returns_empty():
     assert skeletonize_to_polylines(np.zeros((32, 32), dtype=np.uint8)) == []
 
 
+def test_skeletonize_split_branches_separates_y_junction():
+    """A Y-junction skeleton emits **one** polyline without ``split_branches`` (the greedy
+    walk follows whichever branch comes first and stops at the junction) but **three**
+    after splitting at the branch point.
+
+    The aggregator passes ``split_branches=True`` so junction topology survives across
+    tile boundaries; the per-sample head leaves it ``False`` because per-frame junctions
+    are typically too small to be visible at sample scale. This regression test fixes
+    the contract so a future refactor can't silently flip the default and merge every
+    junction back into one polyline.
+    """
+    # Build a Y-shaped 1-pixel-wide skeleton: a vertical stem at x=32 (rows 10..32) plus two
+    # diagonal branches splaying out from row 32 — one to the upper-right, one to the
+    # upper-left.
+    mask = np.zeros((64, 64), dtype=np.uint8)
+    mask[10:33, 32] = 1                                 # vertical stem
+    for k in range(20):                                 # right branch
+        mask[32 + k, 32 + k] = 1
+    for k in range(20):                                 # left branch
+        mask[32 + k, 32 - k] = 1
+
+    without_split = skeletonize_to_polylines(mask, min_length_px=3, simplify_tolerance_px=0.5)
+    with_split = skeletonize_to_polylines(mask, min_length_px=3, simplify_tolerance_px=0.5, split_branches=True)
+
+    # Without splitting the entire Y connects via the junction → one component.
+    assert len(without_split) == 1, (
+        f"expected 1 component without split_branches, got {len(without_split)}"
+    )
+    # Splitting removes the > 2-neighbour pixel(s) at the junction → three components
+    # (stem + two branches).
+    assert len(with_split) >= 3, (
+        f"expected ≥ 3 components after split_branches=True, got {len(with_split)}"
+    )
+
+
 def test_contour_to_polygons_handles_filled_square():
     """A 20×20 filled square → one polygon contour."""
     mask = np.zeros((64, 64), dtype=np.uint8)
@@ -282,3 +317,29 @@ def test_unified_seg_forward_inference_returns_list_of_map_elements(unified_head
     elements = unified_head.forward_inference({"ground": torch.zeros(1)}, sample)
     assert isinstance(elements, list)
     assert all(isinstance(e, MapElement) for e in elements)
+
+
+def test_unified_seg_forward_dense_returns_per_class_unit_range_arrays(unified_head):
+    """``forward_dense`` is the aggregator's entry point — pin the schema it returns.
+
+    The aggregator iterates ``masks_per_class[class]`` and splats each into a UTM tile
+    raster, so the dict must (a) be keyed by class name, (b) cover every class in the
+    head's ``classes`` list, (c) produce ``(BEV_SIZE_PX, BEV_SIZE_PX)`` arrays, and
+    (d) be in ``[0, 1]`` (sigmoid output — the accumulator's ``np.maximum`` semantics
+    assume probability-like values).
+    """
+    from loaders.bev_image import BEV_SIZE_PX
+
+    sample = _gt_sample()
+    masks = unified_head.forward_dense({"ground": torch.zeros(1)}, sample)
+    assert isinstance(masks, dict)
+    assert set(masks.keys()) == set(unified_head.classes)
+    for cls, mask in masks.items():
+        assert isinstance(mask, np.ndarray), f"class {cls!r} mask is {type(mask).__name__}"
+        assert mask.shape == (BEV_SIZE_PX, BEV_SIZE_PX), (
+            f"class {cls!r} mask shape {mask.shape} != ({BEV_SIZE_PX}, {BEV_SIZE_PX})"
+        )
+        assert mask.dtype.kind == "f", f"class {cls!r} mask dtype {mask.dtype} is not float"
+        assert mask.min() >= 0.0 and mask.max() <= 1.0, (
+            f"class {cls!r} mask values out of [0, 1]: min={mask.min()} max={mask.max()}"
+        )

@@ -10,8 +10,16 @@ unused at inference (the head owns its own SegFormer encoder); the per-shape
 `PolylineDecoder` / `PolygonDecoder` are also not used (post-processing is deterministic).
 
 Per-class kind dispatch (polyline vs polygon vs lane-with-topology) lives in
-`CLASS_TO_KIND`; it drives which post-processing primitive (`skeletonize_to_polylines`
-vs `contour_to_polygons`) runs on each output channel.
+``CLASS_TO_KIND`` (single source of truth in :mod:`core.class_taxonomy`, imported here);
+it drives which post-processing primitive (``skeletonize_to_polylines`` vs
+``contour_to_polygons``) runs on each output channel. The same dispatch is reused by the
+offline raster aggregator in :mod:`aggregation`.
+
+Two inference entry points:
+- ``forward_inference`` — per-sample BEV → ``MapElement`` list (the standard runner path).
+- ``forward_dense`` — per-sample BEV → ``dict[class_name, (H, W) float]`` of sigmoid
+  masks, consumed by the multi-frame aggregator to splat predictions into a global UTM
+  raster before extraction. The runner only invokes it when ``aggregation.enabled``.
 
 The lane-topology relation extraction is **left as TODO for Stage 2** of this fallback's
 implementation — currently lanes are emitted as plain polylines without
@@ -33,68 +41,25 @@ from torch.nn import functional as F
 from branches.base import QueryHead
 
 log = logging.getLogger(__name__)
-from core.element import MapElement, SourceInfo
+from core.class_taxonomy import (  # noqa: E402  imports below are after `log` for clarity
+    CLASS_TO_ELEMENT_TYPE,
+    CLASS_TO_KIND,
+    make_seg_map_element,
+)
+from core.element import MapElement
 from core.element_types import ElementType
 from core.geometry import Polygon3D, Polyline3D
-from core.vrf import vrf_to_utm
+from core.vrf import bev_pixel_to_utm
 from data.sample import Sample
 from heads._constants import GROUND_MODALITY
-from heads._seg_postprocess import (
-    contour_to_polygons,
-    pixel_polyline_to_vrf,
-    skeletonize_to_polylines,
-)
+from heads._seg_postprocess import contour_to_polygons, skeletonize_to_polylines
 
 
-# Per-class post-processing kind. Drives which primitive runs on each output channel
-# at inference time.
-CLASS_TO_KIND: dict[str, str] = {
-    # Curbs (polyline). Names match the 3DHD taxonomy — the loader passes ``cls`` from
-    # ``Curbs.json`` (``high_curb``/``low_curb``) straight through to ``attributes.kind``,
-    # so the head's class names must match exactly or the rasterization silently drops
-    # every GT curb and the metric buckets predictions and GT under different keys.
-    "high_curb": "polyline",
-    "low_curb": "polyline",
-    # Line markings (polyline)
-    "solid": "polyline",
-    "dashed": "polyline",
-    "stop_line": "polyline",
-    # Lane centerlines (polyline; topology relations derived in Stage 2)
-    "lane": "polyline",
-    # Polygon markings
-    "pedestrian_crossing": "polygon",
-    "chevron": "polygon",
-    "arrow_left": "polygon",
-    "arrow_straight": "polygon",
-    "arrow_right": "polygon",
-    "arrow_straight_left": "polygon",
-    "arrow_straight_right": "polygon",
-    "arrow_deflection_left": "polygon",
-    "arrow_deflection_right": "polygon",
-    "arrow_left_right": "polygon",
-    "bicycle_crossing": "polygon",
-}
-
-# Per-kind ElementType for the emitted MapElement.
-_KIND_TO_ELEMENT_TYPE: dict[str, ElementType] = {
-    "high_curb": ElementType.CURB,
-    "low_curb": ElementType.CURB,
-    "solid": ElementType.MARKING_LINE,
-    "dashed": ElementType.MARKING_LINE,
-    "stop_line": ElementType.MARKING_LINE,
-    "lane": ElementType.LANE,
-    "pedestrian_crossing": ElementType.MARKING_POLYGON,
-    "chevron": ElementType.MARKING_POLYGON,
-    "arrow_left": ElementType.MARKING_POLYGON,
-    "arrow_straight": ElementType.MARKING_POLYGON,
-    "arrow_right": ElementType.MARKING_POLYGON,
-    "arrow_straight_left": ElementType.MARKING_POLYGON,
-    "arrow_straight_right": ElementType.MARKING_POLYGON,
-    "arrow_deflection_left": ElementType.MARKING_POLYGON,
-    "arrow_deflection_right": ElementType.MARKING_POLYGON,
-    "arrow_left_right": ElementType.MARKING_POLYGON,
-    "bicycle_crossing": ElementType.MARKING_POLYGON,
-}
+# Re-exported back-compat alias — ``CLASS_TO_ELEMENT_TYPE`` is the public name in
+# ``core.class_taxonomy``; keep ``_KIND_TO_ELEMENT_TYPE`` here so existing tests that
+# reach into the head's internals don't break. New callers should import from
+# ``core.class_taxonomy``.
+_KIND_TO_ELEMENT_TYPE = CLASS_TO_ELEMENT_TYPE
 
 
 def _focal_loss(
@@ -235,6 +200,26 @@ class UnifiedSegHead(QueryHead):
 
     # ─── Inference path ─────────────────────────────────────────────────────
 
+    def forward_dense(
+        self,
+        features_per_branch: dict[str, torch.Tensor],
+        sample: Sample,
+    ) -> dict[str, np.ndarray]:
+        """Per-class sigmoid mask in BEV pixel space, ``dict[class_name, (H, W) float]``.
+
+        Used by the offline raster aggregator (``src/aggregation/``) to splat per-sample
+        predictions into a global UTM grid before extraction. The aggregator skips heads
+        that don't expose this method, so it's optional — only dense-prediction heads
+        (this one) need to implement it.
+        """
+        bev = self._stack_bev([sample]).to(self._model_device())
+        with torch.no_grad():
+            logits = self.model(pixel_values=bev).logits
+            if logits.shape[-2:] != bev.shape[-2:]:
+                logits = F.interpolate(logits, size=bev.shape[-2:], mode="bilinear", align_corners=False)
+            masks = torch.sigmoid(logits)[0].cpu().numpy()  # (num_classes, H, W)
+        return {cls: masks[i] for i, cls in enumerate(self.classes)}
+
     def forward_inference(
         self,
         features_per_branch: dict[str, torch.Tensor],
@@ -247,45 +232,32 @@ class UnifiedSegHead(QueryHead):
                 logits = F.interpolate(logits, size=bev.shape[-2:], mode="bilinear", align_corners=False)
             masks = torch.sigmoid(logits)[0].cpu().numpy()  # (num_classes, H, W)
         elements: list[MapElement] = []
-        source = SourceInfo(branch="", head=self.name, sample_id=sample.key)
         pose = sample.sample_pose
         for cls_idx, cls_name in enumerate(self.classes):
             mask = masks[cls_idx] > self.confidence_threshold
             if mask.sum() == 0:
                 continue
             kind = CLASS_TO_KIND[cls_name]
-            element_type = _KIND_TO_ELEMENT_TYPE[cls_name]
             confidence = float(masks[cls_idx][mask].mean())
             if kind == "polyline":
-                for pixel_polyline in skeletonize_to_polylines(
+                pixel_geometries = skeletonize_to_polylines(
                     mask.astype(np.uint8),
                     min_length_px=self.min_polyline_length_px,
                     simplify_tolerance_px=self.simplify_tolerance_px,
-                ):
-                    vrf_xyz = pixel_polyline_to_vrf(pixel_polyline)
-                    utm_xyz = vrf_to_utm(vrf_xyz, pose.x_utm, pose.y_utm, pose.yaw_deg)
-                    elements.append(MapElement(
-                        element_type=element_type,
-                        geometry=Polyline3D(points=utm_xyz),
-                        attributes={"kind": cls_name},
-                        confidence=confidence,
-                        source=source,
-                    ))
+                )
             else:  # polygon
-                for pixel_polygon in contour_to_polygons(
+                pixel_geometries = contour_to_polygons(
                     mask.astype(np.uint8),
                     min_area_px=self.min_polygon_area_px,
                     simplify_tolerance_px=self.simplify_tolerance_px,
-                ):
-                    vrf_xyz = pixel_polyline_to_vrf(pixel_polygon)
-                    utm_xyz = vrf_to_utm(vrf_xyz, pose.x_utm, pose.y_utm, pose.yaw_deg)
-                    elements.append(MapElement(
-                        element_type=element_type,
-                        geometry=Polygon3D(points=utm_xyz),
-                        attributes={"kind": cls_name},
-                        confidence=confidence,
-                        source=source,
-                    ))
+                )
+            for pixel_polyline in pixel_geometries:
+                utm_xyz = bev_pixel_to_utm(pixel_polyline, pose)
+                elements.append(make_seg_map_element(
+                    cls_name, utm_xyz, confidence,
+                    source_head=self.name,
+                    sample_id=sample.key,
+                ))
         # TODO (Stage 2): derive RELATION elements from the predicted "lane" polylines via
         # the existing `road_topology._pair_endpoints` logic.
         return elements
@@ -325,8 +297,8 @@ class UnifiedSegHead(QueryHead):
         """
         import cv2
 
-        from core.vrf import utm_to_vrf
-        from loaders.bev_image import BEV_SIZE_PX, vrf_to_pixel
+        from core.vrf import utm_to_bev_pixel
+        from loaders.bev_image import BEV_SIZE_PX
 
         B = len(samples)
         targets = np.zeros((B, len(self.classes), BEV_SIZE_PX, BEV_SIZE_PX), dtype=np.float32)
@@ -349,8 +321,7 @@ class UnifiedSegHead(QueryHead):
                 pts_utm = el.geometry.points
                 if pts_utm.shape[0] == 0:
                     continue
-                pts_vrf = utm_to_vrf(pts_utm, pose.x_utm, pose.y_utm, pose.yaw_deg)
-                pts_px = vrf_to_pixel(pts_vrf[:, :2]).astype(np.int32)
+                pts_px = utm_to_bev_pixel(pts_utm, pose).astype(np.int32)
                 if isinstance(el.geometry, Polyline3D):
                     cv2.polylines(targets[b, cls_idx], [pts_px.reshape(-1, 1, 2)], False, 1.0, thickness=2)
                 elif isinstance(el.geometry, Polygon3D):

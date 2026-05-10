@@ -78,6 +78,39 @@ _TYPE_COLORS: dict[ElementType, str] = {
 _DEFAULT_COLOR = "#ffffff"
 
 
+# Per-class colour palette — finer-grained than ``_TYPE_COLORS``. Looked up first by
+# ``MapElement.attributes["kind"]``; falls back to the per-type colour above when no
+# kind is set. Colours chosen to be distinguishable on the dark BEV underlay and to
+# group related classes by hue (curbs in greens, lane markings in yellows / oranges,
+# polygon markings in cyans / blues, lanes in purple).
+_KIND_COLORS: dict[str, str] = {
+    # Curbs (lime greens)
+    "high_curb": "#aed581",
+    "low_curb": "#7cb342",
+    # Lane markings (warm yellows / oranges)
+    "solid": "#ffd54f",
+    "dashed": "#ffb74d",
+    "stop_line": "#ff7043",
+    # Lane centerlines (purple)
+    "lane": "#ba68c8",
+    # Polygon markings (cyans / blues / pinks)
+    "pedestrian_crossing": "#4fc3f7",
+    "chevron": "#26c6da",
+    "bicycle_crossing": "#80deea",
+    "arrow_left": "#9575cd",
+    "arrow_right": "#7e57c2",
+    "arrow_straight": "#5e35b1",
+    "arrow_straight_left": "#673ab7",
+    "arrow_straight_right": "#512da8",
+    "arrow_deflection_left": "#9fa8da",
+    "arrow_deflection_right": "#7986cb",
+    "arrow_left_right": "#3949ab",
+    "negation": "#ec407a",
+    "symbol": "#ab47bc",
+    "text": "#e91e63",
+}
+
+
 # Reverse of `src/export/lanelet2.py::_ELEMENT_TYPE_TAGS` — maps the OSM `type` tag back to
 # the originating ElementType so the visualizer can re-key exported elements by colour.
 # Subtype is consulted only to disambiguate `line_thin` (lane centerline vs marking line).
@@ -94,8 +127,18 @@ _OSM_TYPE_TO_ELEMENT: dict[str, ElementType] = {
 }
 
 
-def _color_for(element_type: ElementType) -> str:
-    return _TYPE_COLORS.get(element_type, _DEFAULT_COLOR)
+def _color_for_element(el: MapElement) -> str:
+    """Colour for one ``MapElement`` — prefers per-kind colour, falls back to per-type.
+
+    Lookup precedence: ``_KIND_COLORS[el.attributes["kind"]]`` → ``_TYPE_COLORS[el.element_type]``
+    → ``_DEFAULT_COLOR``. So an element with no ``kind`` set still gets a sensible
+    colour from its ``element_type`` (matching the legacy single-colour-per-type
+    behaviour).
+    """
+    kind = (el.attributes or {}).get("kind")
+    if kind and kind in _KIND_COLORS:
+        return _KIND_COLORS[kind]
+    return _TYPE_COLORS.get(el.element_type, _DEFAULT_COLOR)
 
 
 def vrf_to_pixel(vrf_xy: np.ndarray) -> np.ndarray:
@@ -242,20 +285,30 @@ def _draw_element_on_axes(
     if isinstance(geom, Polygon3D):
         # Close the polygon so the patch reads as a closed shape.
         pts = np.vstack([pts, pts[:1]])
-    color = _color_for(el.element_type)
+    color = _color_for_element(el)
     confidence = el.confidence if el.confidence is not None else 0.5
     alpha = base_alpha if base_alpha is not None else max(0.2, min(1.0, confidence + 0.1))
     ax.plot(pts[:, 0], pts[:, 1], color=color, linestyle=style, alpha=alpha, linewidth=1.5)
 
 
-def _build_legend(ax, present_types: set[ElementType]) -> None:
-    """Attach a legend listing only the element types actually drawn."""
+def _build_legend(ax, present_kinds: set[str]) -> None:
+    """Attach a legend listing only the per-class kinds actually drawn.
+
+    ``present_kinds`` are :attr:`MapElement.attributes`'s ``kind`` value (or, when
+    a kind isn't set, the element type's ``.value`` as a fallback so legacy elements
+    still get a legend entry).
+    """
     handles = [
-        Line2D([0], [0], color=_color_for(t), lw=2.0, label=t.value)
-        for t in sorted(present_types, key=lambda t: t.value)
+        Line2D([0], [0], color=_KIND_COLORS.get(k, _DEFAULT_COLOR), lw=2.0, label=k)
+        for k in sorted(present_kinds)
     ]
     if handles:
-        ax.legend(handles=handles, loc="lower right", framealpha=0.7, fontsize=8)
+        ax.legend(handles=handles, loc="lower right", framealpha=0.7, fontsize=7)
+
+
+def _kind_label(el: MapElement) -> str:
+    """The legend key for one element — its ``kind`` if set, otherwise the type value."""
+    return (el.attributes or {}).get("kind") or el.element_type.value
 
 
 def _render_sample(
@@ -295,17 +348,17 @@ def _render_sample(
         ax.set_ylabel("UTM y (m)")
         ax.set_aspect("equal")
     in_pixels = bev_image is not None
-    present_types: set[ElementType] = set()
+    present_kinds: set[str] = set()
     for el in exported_elements:
         _draw_element_on_axes(ax, el, pose=pose, in_pixels=in_pixels, style="-", base_alpha=1.0)
-        present_types.add(el.element_type)
+        present_kinds.add(_kind_label(el))
     for el in queued_elements:
         _draw_element_on_axes(ax, el, pose=pose, in_pixels=in_pixels, style="--")
-        present_types.add(el.element_type)
+        present_kinds.add(_kind_label(el))
     if in_pixels:
         center = BEV_SIZE_PX / 2.0
         ax.plot(center, center, marker="x", color="red", markersize=10, markeredgewidth=2)
-    _build_legend(ax, present_types)
+    _build_legend(ax, present_kinds)
     all_elements = exported_elements + queued_elements
     max_extent_m = _max_distance_from_ego_m(all_elements, pose) if pose is not None else None
     extent_str = f", max_ext={max_extent_m:.2f} m" if max_extent_m is not None else ""
@@ -347,18 +400,18 @@ def _render_global(
     elements (review-queue.jsonl) are drawn dashed + confidence-attenuated.
     """
     exported_elements = exported_elements or []
-    present_types: set[ElementType] = set()
+    present_kinds: set[str] = set()
     for el in exported_elements:
         _draw_element_on_axes(ax, el, in_pixels=False, style="-", base_alpha=1.0)
-        present_types.add(el.element_type)
+        present_kinds.add(_kind_label(el))
     for el in queued_elements:
         _draw_element_on_axes(ax, el, in_pixels=False, style="--")
-        present_types.add(el.element_type)
+        present_kinds.add(_kind_label(el))
     ax.set_aspect("equal")
     ax.set_xlabel("UTM x (m)")
     ax.set_ylabel("UTM y (m)")
     ax.grid(True, alpha=0.3)
-    _build_legend(ax, present_types)
+    _build_legend(ax, present_kinds)
     ax.set_title(f"global UTM — {len(exported_elements)} exported + {len(queued_elements)} queued")
 
 
@@ -434,12 +487,111 @@ def _figsize_for(n: int) -> tuple[float, float]:
     return (5.0 * cols, 5.0 * rows)
 
 
+def _stitch_global_bev(
+    lookup, all_keys: list[str], *, max_samples: int | None = None,
+    resolution_m: float = 0.05,
+) -> tuple[np.ndarray, tuple[float, float, float, float]] | None:
+    """Stitch every sample's BEV intensity channel into one global UTM raster.
+
+    Reuses :class:`aggregation.RasterAccumulator`'s splat machinery, but with a single
+    "bev" pseudo-class instead of the unified-seg head's per-class output. Returns
+    ``(stitched (H, W) uint8, (x_min_utm, y_min_utm, x_max_utm, y_max_utm))`` or
+    ``None`` when no samples could be loaded.
+
+    For Corniche (~5 km × 30 m of road area), the stitched canvas is ~150 k m² × 400
+    cells/m² ≈ 60M cells = ~60 MB at uint8 — fits in RAM. For 300 km we'd need tile-
+    based streaming (TODO; not in this implementation).
+    """
+    from aggregation import RasterAccumulator, TileGrid
+    from data.sample import Sample
+    from loaders.bev_image import BEV_HALF_EXTENT_M
+
+    keys_to_use = all_keys if max_samples is None else all_keys[:max_samples]
+    if not keys_to_use:
+        return None
+    samples: list[Sample] = []
+    for key in keys_to_use:
+        s = lookup(key)
+        if s is None or s.bev_image is None:
+            continue
+        samples.append(s)
+    if not samples:
+        return None
+
+    margin = BEV_HALF_EXTENT_M * 1.5
+    x_min = min(s.sample_pose.x_utm for s in samples) - margin
+    y_min = min(s.sample_pose.y_utm for s in samples) - margin
+    x_max = max(s.sample_pose.x_utm for s in samples) + margin
+    y_max = max(s.sample_pose.y_utm for s in samples) + margin
+    grid = TileGrid.from_utm_extent(
+        x_min, y_min, x_max, y_max,
+        tile_size_m=max(x_max - x_min, y_max - y_min),  # one giant tile — keeps things simple
+        halo_m=0.0, resolution_m=resolution_m,
+    )
+    acc = RasterAccumulator(grid, classes=["bev"])
+    for s in samples:
+        # Use only the intensity (red) channel of the BEV — same as `_render_sample`.
+        intensity = s.bev_image[..., 0] if s.bev_image.ndim == 3 else s.bev_image
+        normalised = intensity.astype(np.float32) / 255.0
+        acc.add_sample(s, {"bev": normalised})
+
+    # One tile total → fetch its raster directly.
+    tile_idx, raster = next(iter(acc.tiles_with_data()))
+    bev_canvas = (raster[0] * 255.0).clip(0, 255).astype(np.uint8)
+    log.info("stitched %d samples into %dx%d global BEV", len(samples), bev_canvas.shape[1], bev_canvas.shape[0])
+    return bev_canvas, (grid.processing_extent(tile_idx))
+
+
+def _render_global_stitched(
+    ax,
+    bev_canvas: np.ndarray,
+    canvas_extent_utm: tuple[float, float, float, float],
+    elements: list[MapElement],
+) -> None:
+    """Render the stitched-BEV underlay with all aggregated/exported MapElements drawn on top.
+
+    Element coords are projected from UTM into the canvas's pixel space using the same
+    arithmetic the per-sample renderer would use, just on the canvas extent rather than a
+    sample's local BEV.
+    """
+    x_min, y_min, x_max, y_max = canvas_extent_utm
+    H, W = bev_canvas.shape[:2]
+    ax.imshow(bev_canvas, cmap="gray", origin="upper", extent=(x_min, x_max, y_min, y_max))
+    present_kinds: set[str] = set()
+    for el in elements:
+        geom = el.geometry
+        if not isinstance(geom, (Polyline3D, Polygon3D)):
+            continue
+        if geom.points.shape[0] == 0:
+            continue
+        pts = geom.points[:, :2]
+        if isinstance(geom, Polygon3D):
+            pts = np.vstack([pts, pts[:1]])
+        color = _color_for_element(el)
+        confidence = el.confidence if el.confidence is not None else 0.5
+        alpha = max(0.4, min(1.0, confidence + 0.2))
+        ax.plot(pts[:, 0], pts[:, 1], color=color, linestyle="-", alpha=alpha, linewidth=1.0)
+        present_kinds.add(_kind_label(el))
+    ax.set_xlim(x_min, x_max)
+    ax.set_ylim(y_min, y_max)
+    ax.set_aspect("equal")
+    ax.set_xlabel("UTM x (m)")
+    ax.set_ylabel("UTM y (m)")
+    ax.set_title(f"global stitched BEV — {len(elements)} elements")
+    _build_legend(ax, present_kinds)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("run_dir", type=Path, help="Inference output directory (contains review/queue.jsonl)")
     parser.add_argument("--sample-id", default=None, help="Render this exact sample id (overrides --grid)")
     parser.add_argument("--grid", type=int, default=1, help="Render this many samples in a grid (default: 1)")
     parser.add_argument("--no-bev", action="store_true", help="Skip the dataset; render UTM xy only (single global plot)")
+    parser.add_argument("--global-bev", action="store_true",
+                        help="Stitch every sample's BEV intensity channel into one canvas + draw all aggregated "
+                             "MapElements on top. Single panel, no per-sample subplots. Useful for end-to-end map review.")
+    parser.add_argument("--global-bev-max-samples", type=int, default=None,
+                        help="Cap the number of samples stitched in --global-bev (default: all)")
     parser.add_argument("--pipeline-config", type=Path, default=Path("configs/pipeline.yaml"))
     parser.add_argument("--out", type=Path, default=None, help="Save the figure to this path instead of showing it")
     args = parser.parse_args()
@@ -462,7 +614,20 @@ def main() -> int:
     else:
         log.info("no OSM export at %s — rendering queue.jsonl only", osm_path)
 
-    if args.no_bev:
+    if args.global_bev:
+        lookup, all_keys = _load_dataset_index(args.pipeline_config)
+        if lookup is None:
+            raise SystemExit("--global-bev requires a working dataset; pipeline.yaml load failed")
+        stitched = _stitch_global_bev(
+            lookup, all_keys, max_samples=args.global_bev_max_samples,
+        )
+        if stitched is None:
+            raise SystemExit("--global-bev: no samples could be loaded")
+        bev_canvas, canvas_extent = stitched
+        all_elements = (exported or []) + queued
+        fig, ax = plt.subplots(figsize=(16, 16))
+        _render_global_stitched(ax, bev_canvas, canvas_extent, all_elements)
+    elif args.no_bev:
         fig, ax = plt.subplots(figsize=(10, 10))
         _render_global(ax, queued, exported_elements=exported)
     else:

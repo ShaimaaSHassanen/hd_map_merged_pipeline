@@ -73,5 +73,35 @@ confidence:
 fusion:
   distance_threshold_m: 0.5
 
+# Multi-frame raster aggregation — fuses per-sample predictions from heads that expose
+# `forward_dense` (currently `head:bev_unified_seg`) into a globally coherent map.
+# When `enabled: true`, per-sample MapElements are diverted into a global UTM raster,
+# skeletonised + extracted + cross-tile-stitched into one MapElement per real-world
+# feature; the noisy per-sample fragments do NOT reach queue.jsonl / OSM. Set
+# `emit_per_sample: true` to keep per-sample output for debugging alongside aggregated.
+# See [src/aggregation/README.md](../src/aggregation/README.md).
+aggregation:
+  enabled: true                   # set false to fall back to per-sample output (legacy)
+  tile_size_m: 100.0              # core tile size; tile count = ceil(extent / tile_size_m)
+  halo_m: 10.0                    # overlap between adjacent tiles for cross-tile stitching
+  resolution_m: 0.05              # match BEV input resolution; no precision loss
+  confidence_threshold: 0.5       # per-class sigmoid > τ → mask True (input to skeletonization)
+  stitch_distance_m: 1.0          # max distance between cross-tile polyline endpoints to stitch
+  morph_close_kernel_px: 5        # bridge ≤ this-px gaps between parallel detections of same element
+                                  # (5 px = 25 cm; safely below the smallest expected gap between distinct lanes)
+  emit_per_sample: false          # debug knob — keep per-sample queue.jsonl alongside aggregated
+
+  # Geometric-prior post-processing applied after cross-tile stitching. See
+  # [src/aggregation/cleanup.py](../src/aggregation/cleanup.py).
+  cleanup:
+    enabled: true                 # set false to skip cleanup (raw stitched output reaches the exporter)
+    near_distance_m: 0.5          # "near" threshold for one-sided coverage dedup; must be < typical
+                                  # parallel-lane separation (~3.5 m) to avoid conflating distinct lanes
+    min_overlap_fraction: 0.7     # ≥ this fraction of one polyline within near_distance of the other
+                                  # → treat as duplicate; drop the lower-conf / shorter one
+    smooth_factor: 0.0            # 0 = no smoothing; 0.1-0.3 = light moving-average for zigzag removal
+    max_segment_angle_deg: 90.0   # drop polylines that turn > this between adjacent segments (scribble guard)
+    max_convex_hull_ratio: 1.5    # drop polygons with hull-area / polygon-area > this (degenerate-shape guard)
+
 out_dir: outputs/run_001
 skip_branch_inference: false  # set true to bypass branch inference (smoke runs on stubbed branches)

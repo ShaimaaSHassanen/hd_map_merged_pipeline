@@ -476,6 +476,184 @@ def test_clip_to_sample_frustum_keeps_in_range_drops_far_away():
     assert kept == [near], "only the in-frustum element should survive"
 
 
+def test_color_for_element_uses_kind_when_set():
+    """Pin: when ``attributes["kind"]`` is in ``_KIND_COLORS``, the per-kind colour wins
+    over the per-type colour. This is what gives the user the finer-grained palette
+    (e.g. ``low_curb`` differs from ``high_curb`` even though both are CURB).
+    """
+    el = MapElement(
+        element_type=ElementType.CURB,
+        geometry=Polyline3D(points=np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)),
+        attributes={"kind": "low_curb"},
+        confidence=0.5,
+        source=None,
+    )
+    assert _VIZ._color_for_element(el) == _VIZ._KIND_COLORS["low_curb"]
+    assert _VIZ._color_for_element(el) != _VIZ._TYPE_COLORS[ElementType.CURB], (
+        "low_curb has its own per-kind colour distinct from the generic CURB type colour"
+    )
+
+
+def test_color_for_element_falls_back_to_type_when_no_kind():
+    """Pin: an element with no ``kind`` attribute falls back to the per-type colour;
+    the legacy single-colour-per-type behaviour still works for elements that
+    bypass the per-class taxonomy.
+    """
+    el = MapElement(
+        element_type=ElementType.LANE,
+        geometry=Polyline3D(points=np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)),
+        attributes={},  # no "kind" key
+        confidence=0.5,
+        source=None,
+    )
+    assert _VIZ._color_for_element(el) == _VIZ._TYPE_COLORS[ElementType.LANE]
+
+
+def test_color_for_element_falls_back_to_type_when_kind_unknown():
+    """An unrecognised ``kind`` value (not in ``_KIND_COLORS``) still falls back to
+    per-type — keeps the script robust to taxonomy drift.
+    """
+    el = MapElement(
+        element_type=ElementType.MARKING_LINE,
+        geometry=Polyline3D(points=np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)),
+        attributes={"kind": "_does_not_exist_"},
+        confidence=0.5,
+        source=None,
+    )
+    assert _VIZ._color_for_element(el) == _VIZ._TYPE_COLORS[ElementType.MARKING_LINE]
+
+
+def test_color_for_element_default_when_type_and_kind_unknown(monkeypatch):
+    """Sanity: when the element's type isn't in ``_TYPE_COLORS`` AND no kind matches,
+    the function returns the white default.
+
+    Simulated by temporarily clearing ``_TYPE_COLORS`` so the lookup misses — the
+    real palette covers every current ElementType, so this is the only way to reach
+    the default branch.
+    """
+    monkeypatch.setattr(_VIZ, "_TYPE_COLORS", {})
+    el = MapElement(
+        element_type=ElementType.LANE,
+        geometry=Polyline3D(points=np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)),
+        attributes={},
+        confidence=0.5,
+        source=None,
+    )
+    assert _VIZ._color_for_element(el) == _VIZ._DEFAULT_COLOR
+
+
+def test_visualize_inference_global_bev_smoke_with_mocked_dataset(tmp_path):
+    """``--global-bev`` smoke: same stub-dataset machinery as the per-sample BEV test;
+    asserts the new branch doesn't crash and produces a PNG with the stitched canvas.
+
+    Skipped implicitly — if matplotlib import-fails this whole module is already
+    skipped; if the stub dataset can't register the script falls back to the
+    SystemExit path, which we'd see as a non-zero rc.
+    """
+    sample_id = "STUB/000007"
+    run_dir = tmp_path / "run"
+    ReviewQueue(run_dir / "review" / "queue.jsonl").append(_make_sample_elements(sample_id))
+
+    stub_pkg = tmp_path / "stubpkg_global"
+    stub_pkg.mkdir()
+    (stub_pkg / "__init__.py").write_text(
+        textwrap.dedent(
+            """
+            import numpy as np
+            from dataclasses import dataclass
+            from pathlib import Path
+
+            from core.registry import register_dataset
+            from data.point_cloud import PointCloud
+            from data.sample import Sample
+            from loaders.bev_image import BEV_SIZE_PX
+            from loaders.split_index import SamplePose
+
+
+            @dataclass
+            class _StubCfg:
+                root: Path = Path(".")
+
+
+            @register_dataset("stub_viz_global")
+            class _StubDataset:
+                def __init__(self, config: _StubCfg) -> None:
+                    self.config = config
+                    self._poses = [
+                        SamplePose(
+                            sample_id=7,
+                            run_name="STUB",
+                            lat=0.0, lon=0.0, alt=0.0,
+                            yaw_deg=0.0, x_utm=0.0, y_utm=0.0,
+                            bev_path=None,
+                        ),
+                    ]
+
+                def __len__(self) -> int:
+                    return len(self._poses)
+
+                def __getitem__(self, i: int) -> Sample:
+                    pose = self._poses[i]
+                    bev = np.full((BEV_SIZE_PX, BEV_SIZE_PX, 3), 200, dtype=np.uint8)
+                    pc = PointCloud(
+                        x=np.zeros(0), y=np.zeros(0), z=np.zeros(0),
+                        intensity=np.zeros(0, dtype=np.float32),
+                        is_ground=np.zeros(0, dtype=bool),
+                        frame="vrf",
+                    )
+                    return Sample(
+                        sample_pose=pose,
+                        point_cloud=pc,
+                        voxel_grid=None,
+                        bev_image=bev,
+                        gt_elements=None,
+                    )
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    pipeline_yaml = tmp_path / "pipeline.yaml"
+    pipeline_yaml.write_text("dataset:\n  name: stub_viz_global\n", encoding="utf-8")
+
+    out_png = tmp_path / "viz_global.png"
+    env = {
+        **os.environ,
+        "MPLBACKEND": "Agg",
+        "PYTHONPATH": os.pathsep.join([str(tmp_path), str(_REPO_ROOT / "src"), os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep),
+    }
+    runner = textwrap.dedent(
+        f"""
+        import sys
+        sys.path.insert(0, {str(_SCRIPT_PATH.parent)!r})
+        import _bootstrap  # noqa: F401
+        import stubpkg_global  # noqa: F401  (registry side-effect)
+        sys.argv = [
+            'visualize_inference.py',
+            {str(run_dir)!r},
+            '--global-bev',
+            '--global-bev-max-samples', '1',
+            '--pipeline-config', {str(pipeline_yaml)!r},
+            '--out', {str(out_png)!r},
+        ]
+        import runpy
+        runpy.run_path({str(_SCRIPT_PATH)!r}, run_name='__main__')
+        """
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", runner],
+        cwd=_REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0 and "no samples could be loaded" in (proc.stdout + proc.stderr):
+        pytest.skip("global-bev stub dataset could not be loaded in this env")
+    assert proc.returncode == 0, f"--global-bev failed:\nstdout={proc.stdout}\nstderr={proc.stderr}"
+    assert out_png.exists(), f"PNG not written; stderr={proc.stderr}"
+    assert out_png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "output is not a valid PNG"
+
+
 def test_clip_to_sample_frustum_passthrough_when_pose_none():
     """No pose = no frustum to clip against = identity passthrough. Used by the
     ``--no-bev`` global render path (no per-sample projection)."""

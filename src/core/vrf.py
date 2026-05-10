@@ -6,10 +6,18 @@ Both transforms are pure 2D rotate-translate (z is passed through unchanged) —
 of any specific modality or branch, and used at every seam where geometry crosses between
 the world frame (UTM, dataset-side) and the branch-internal frame (VRF, model-side).
 
+This module also exposes the composed BEV-pixel helpers ``utm_to_bev_pixel`` and
+``bev_pixel_to_utm`` that fold the VRF rotate-translate together with the BEV pixel
+projection in :mod:`loaders.bev_image`. Centralizing the two-step composition removes
+the recurring "UTM → VRF → pixel" / "pixel → VRF → UTM" inlined idiom across heads,
+GT rasterization, and the offline aggregator.
+
 Used by:
 
 - Per-element ground-truth extractors (UTM GT → VRF target).
 - Query-based detection heads' inference path (VRF prediction → UTM ``MapElement``).
+- The unified-seg head's deterministic post-processing (pixel skeletons → UTM polylines).
+- The offline raster aggregator's tile extractor (:mod:`aggregation.extractor`).
 - Aerial / camera modality target extractors and inference paths once those branches land.
 """
 from __future__ import annotations
@@ -58,4 +66,31 @@ def vrf_to_utm(
     return np.stack([x_utm, y_utm, pts[:, 2]], axis=1)
 
 
-__all__ = ["utm_to_vrf", "vrf_to_utm"]
+def utm_to_bev_pixel(utm_xyz: np.ndarray, pose) -> np.ndarray:
+    """Project UTM ``(N, 3)`` xyz to BEV ``(N, 2)`` ``(col, row)`` pixel coords.
+
+    Composes :func:`utm_to_vrf` with :func:`loaders.bev_image.vrf_to_pixel`. Returns
+    integer-pixel space (caller can ``.astype(np.int32)`` for ``cv2.polylines``). Used
+    by every site that rasterizes UTM geometry into the per-sample BEV — GT
+    rasterization, visualizer overlay, anything that needs pixel coords for a single
+    sample's frame.
+    """
+    from loaders.bev_image import vrf_to_pixel
+    vrf_xyz = utm_to_vrf(utm_xyz, pose.x_utm, pose.y_utm, pose.yaw_deg)
+    return vrf_to_pixel(vrf_xyz[:, :2])
+
+
+def bev_pixel_to_utm(pixel_xy: np.ndarray, pose) -> np.ndarray:
+    """Inverse of :func:`utm_to_bev_pixel` — BEV ``(N, 2)`` pixel coords → UTM ``(N, 3)`` xyz.
+
+    Composes the inverse pixel-to-VRF projection (z is implicit at 0; BEV is 2.5D, the
+    vertical channel encodes height not vertex z) with :func:`vrf_to_utm`. Used by
+    every site that lifts pixel-space output back to UTM — head inference, aggregation
+    extraction, deterministic post-processing.
+    """
+    from heads._seg_postprocess import pixel_polyline_to_vrf
+    vrf_xyz = pixel_polyline_to_vrf(pixel_xy)
+    return vrf_to_utm(vrf_xyz, pose.x_utm, pose.y_utm, pose.yaw_deg)
+
+
+__all__ = ["bev_pixel_to_utm", "utm_to_bev_pixel", "utm_to_vrf", "vrf_to_utm"]

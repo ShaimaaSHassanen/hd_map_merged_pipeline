@@ -17,9 +17,9 @@ import numpy as np
 from core.element import MapElement
 from core.element_types import ElementType
 from core.geometry import Polygon3D, Polyline3D
-from core.vrf import utm_to_vrf
+from core.vrf import utm_to_bev_pixel
 from data.sample import Sample
-from loaders.bev_image import BEV_SIZE_PX, vrf_to_pixel
+from loaders.bev_image import BEV_SIZE_PX
 
 
 # RGB colours per element type (mirrors `scripts/visualize_inference.py::_TYPE_COLORS` so
@@ -104,8 +104,7 @@ def _draw_one(
     pts_utm = geom.points
     if pts_utm.shape[0] == 0:
         return
-    pts_vrf = utm_to_vrf(pts_utm, pose.x_utm, pose.y_utm, pose.yaw_deg)
-    pts_px = vrf_to_pixel(pts_vrf[:, :2]).astype(np.int32)
+    pts_px = utm_to_bev_pixel(pts_utm, pose).astype(np.int32)
     pts_cv = pts_px.reshape(-1, 1, 2)
     if isinstance(geom, Polygon3D):
         if fill:
